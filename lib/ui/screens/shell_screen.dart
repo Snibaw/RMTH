@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/theme/book_theme.dart';
-import '../widgets/bookmark_ribbons.dart';
+import '../widgets/book_tabs.dart';
 
 class ShellScreen extends StatelessWidget {
   const ShellScreen({super.key, required this.navigationShell});
@@ -12,11 +11,11 @@ class ShellScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: BookColors.leather,
+      backgroundColor: BookTabs.background,
       body: navigationShell,
-      bottomNavigationBar: BookmarkRibbons(
+      bottomNavigationBar: BookTabs(
         currentIndex: navigationShell.currentIndex,
-        // Toucher le marque-page actif revient au début de la section.
+        // Toucher l'onglet actif revient au début de la section.
         onSelected: (index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex),
       ),
     );

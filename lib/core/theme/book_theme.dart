@@ -2,38 +2,48 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 abstract final class BookColors {
-  static const paper = Color(0xFFF4ECDD);
-  static const paperLight = Color(0xFFFAF5EA);
-  static const paperShade = Color(0xFFE8DAC0);
-  static const paperEdge = Color(0xFFD5C2A0);
-  static const line = Color(0xFFDCCDB2);
+  // Papier crème et doux, comme dans la V1.
+  static const paper = Color(0xFFF3EDDF);
+  static const paperLight = Color(0xFFFBF7EE);
+  static const paperShade = Color(0xFFEBE3CF);
+  static const paperEdge = Color(0xFFDCCFB5);
+  static const line = Color(0xFFE4D9C4);
 
-  static const ink = Color(0xFF2F2521);
-  static const inkSoft = Color(0xFF6B5A4D);
-  static const inkFaint = Color(0xFFA28F7B);
+  // Encre brune adoucie plutôt que noire.
+  static const ink = Color(0xFF4A3D35);
+  static const inkSoft = Color(0xFF7D6C60);
+  static const inkFaint = Color(0xFFAD9C8B);
 
-  static const gold = Color(0xFFAE8A52);
-  static const goldLight = Color(0xFFD9BE86);
-  static const seal = Color(0xFF8E3B2E);
-  static const leather = Color(0xFF4E3123);
-  static const leatherDark = Color(0xFF34201A);
+  static const gold = Color(0xFFC3936A);
+  static const goldLight = Color(0xFFE6CDA8);
+  static const seal = Color(0xFFD9786A);
+  static const leather = Color(0xFFA97D5E);
+  static const leatherDark = Color(0xFF6E5241);
 
-  static const terracotta = Color(0xFFB4694B);
-  static const sage = Color(0xFF7A9070);
-  static const rose = Color(0xFFAE6F7B);
-  static const slate = Color(0xFF64809C);
-  static const plum = Color(0xFF85698F);
-  static const ochre = Color(0xFFC0954A);
+  // Couleurs pastel des onglets et accents.
+  static const terracotta = Color(0xFFD38E68);
+  static const sage = Color(0xFF8DAE85);
+  static const rose = Color(0xFFD48A9A);
+  static const slate = Color(0xFF82A3C2);
+  static const plum = Color(0xFFB39BD1);
+  static const ochre = Color(0xFFE2B866);
 
-  static const chapterPalette = [terracotta, rose, slate, sage, ochre, plum];
+  static const chapterPalette = [
+    Color(0xFFF4A77E),
+    Color(0xFFF28FA2),
+    Color(0xFF86BDEB),
+    Color(0xFF9CC08F),
+    Color(0xFFE8C26A),
+    Color(0xFFB7A0D8),
+  ];
   static const peoplePalette = [
-    Color(0xFFA9785A),
-    Color(0xFF7E9470),
-    Color(0xFFB4806A),
-    Color(0xFFAC6F7F),
-    Color(0xFF6F8BA5),
-    Color(0xFF8E7A9E),
-    Color(0xFF9C8A5E),
+    Color(0xFFBF9B7F),
+    Color(0xFF9FB997),
+    Color(0xFFCCA27E),
+    Color(0xFFCB94A3),
+    Color(0xFF8DA9BB),
+    Color(0xFFB5A0C4),
+    Color(0xFFAB9A7F),
   ];
   static const spinePalette = [
     Color(0xFF6E2F2A),
@@ -47,41 +57,52 @@ abstract final class BookColors {
   static Color chapter(int index) => chapterPalette[index.abs() % chapterPalette.length];
   static Color person(int id) => peoplePalette[id.abs() % peoplePalette.length];
   static Color spine(int id) => spinePalette[id.abs() % spinePalette.length];
+
+  /// Version plus foncée d'une couleur pastel, pour l'utiliser comme couleur de texte lisible.
+  static Color deepen(Color color, [double amount = 0.38]) => Color.lerp(color, ink, amount)!;
 }
 
+/// Lora (serif robuste, grand œil) pour la lecture, Nunito pour les petites capitales.
+/// Les tailles passées sont réduites pour garder les gabarits d'origine.
 abstract final class BookText {
-  static TextStyle display({double size = 32, Color color = BookColors.ink, bool italic = true}) =>
-      GoogleFonts.cormorantGaramond(
-        fontSize: size,
-        fontWeight: FontWeight.w700,
+  static const _serifScale = 0.86;
+
+  static TextStyle display({double size = 32, Color color = BookColors.ink, bool italic = false}) =>
+      GoogleFonts.lora(
+        fontSize: size * _serifScale,
+        fontWeight: FontWeight.w600,
         fontStyle: italic ? FontStyle.italic : FontStyle.normal,
         color: color,
-        height: 1.1,
+        height: 1.2,
       );
 
   static TextStyle heading({double size = 23, Color color = BookColors.ink}) =>
-      GoogleFonts.cormorantGaramond(fontSize: size, fontWeight: FontWeight.w700, color: color, height: 1.15);
+      GoogleFonts.lora(fontSize: size * _serifScale, fontWeight: FontWeight.w600, color: color, height: 1.25);
 
   static TextStyle question({double size = 21, Color color = BookColors.ink}) =>
-      GoogleFonts.cormorantGaramond(fontSize: size, fontWeight: FontWeight.w600, color: color, height: 1.2);
+      GoogleFonts.lora(fontSize: size * _serifScale, fontWeight: FontWeight.w600, color: color, height: 1.3);
 
   static TextStyle body({double size = 16.5, Color color = BookColors.ink}) =>
-      GoogleFonts.ebGaramond(fontSize: size, color: color, height: 1.5);
+      GoogleFonts.lora(fontSize: size * 0.92, color: color, height: 1.5);
 
   static TextStyle prose({double size = 16.5, Color color = BookColors.ink}) =>
-      GoogleFonts.ebGaramond(fontSize: size, color: color, height: 1.55, fontStyle: FontStyle.italic);
+      GoogleFonts.lora(fontSize: size * 0.92, color: color, height: 1.6, fontStyle: FontStyle.italic);
 
   static TextStyle caption({double size = 13.5, Color color = BookColors.inkSoft}) =>
-      GoogleFonts.ebGaramond(fontSize: size, color: color, fontStyle: FontStyle.italic, height: 1.35);
+      GoogleFonts.lora(fontSize: size * 0.9, color: color, fontStyle: FontStyle.italic, height: 1.4);
 
   static TextStyle label({double size = 11.5, Color color = BookColors.gold}) =>
-      GoogleFonts.ebGaramond(fontSize: size, color: color, fontWeight: FontWeight.w600, letterSpacing: 2.2);
+      GoogleFonts.nunito(fontSize: size, color: color, fontWeight: FontWeight.w800, letterSpacing: 1.3);
 
   static TextStyle number({double size = 44, Color color = BookColors.terracotta}) =>
-      GoogleFonts.cormorantGaramond(fontSize: size, fontWeight: FontWeight.w600, color: color, height: 1);
+      GoogleFonts.lora(fontSize: size * _serifScale, fontWeight: FontWeight.w600, color: color, height: 1);
 
   static TextStyle dropCap({Color color = BookColors.seal}) =>
-      GoogleFonts.cormorantGaramond(fontWeight: FontWeight.w700, color: color, height: 1);
+      GoogleFonts.lora(fontWeight: FontWeight.w700, color: color, height: 1);
+
+  /// Écriture manuscrite, pour les notes et post-it.
+  static TextStyle hand({double size = 24, Color color = BookColors.ink}) =>
+      GoogleFonts.caveat(fontSize: size, color: color, fontWeight: FontWeight.w600, height: 1.15);
 }
 
 abstract final class BookTheme {
@@ -101,13 +122,13 @@ abstract final class BookTheme {
     final base = ThemeData(useMaterial3: true, colorScheme: scheme);
     return base.copyWith(
       scaffoldBackgroundColor: BookColors.paper,
-      textTheme: GoogleFonts.ebGaramondTextTheme(base.textTheme).apply(
+      textTheme: GoogleFonts.loraTextTheme(base.textTheme).apply(
         bodyColor: BookColors.ink,
         displayColor: BookColors.ink,
       ),
       textSelectionTheme: const TextSelectionThemeData(
         cursorColor: BookColors.terracotta,
-        selectionColor: Color(0x40B4694B),
+        selectionColor: Color(0x40D38E68),
         selectionHandleColor: BookColors.terracotta,
       ),
       dividerColor: BookColors.line,
@@ -125,7 +146,7 @@ abstract final class BookTheme {
           backgroundColor: BookColors.leather,
           foregroundColor: BookColors.paperLight,
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           textStyle: BookText.body(size: 16).copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.4),
         ),
       ),

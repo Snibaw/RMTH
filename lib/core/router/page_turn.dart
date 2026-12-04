@@ -1,82 +1,192 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// Transition « page tournée » : la nouvelle page pivote autour de la reliure (bord gauche)
-/// et se pose sur la précédente, qui s'assombrit légèrement.
+import '../theme/book_theme.dart';
+
+/// Transition « page tournée ».
+///
+/// En avançant (parent → enfant), la page actuelle se soulève par le coin inférieur droit et se
+/// replie vers la gauche en se gondolant, ce qui découvre la nouvelle page dessous.
+/// En reculant, l'animation se joue à l'envers : la page revient de la gauche vers la droite.
 CustomTransitionPage<void> pageTurnPage(GoRouterState state, Widget child) {
   return CustomTransitionPage<void>(
     key: state.pageKey,
     child: child,
-    transitionDuration: const Duration(milliseconds: 560),
-    reverseTransitionDuration: const Duration(milliseconds: 440),
+    transitionDuration: const Duration(milliseconds: 720),
+    reverseTransitionDuration: const Duration(milliseconds: 620),
     transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-        PageTurnTransition(animation: animation, secondaryAnimation: secondaryAnimation, child: child),
+        PageTurnTransition(animation: animation, child: child),
   );
 }
 
 class PageTurnTransition extends StatelessWidget {
-  const PageTurnTransition({
-    super.key,
-    required this.animation,
-    required this.secondaryAnimation,
-    required this.child,
-  });
+  const PageTurnTransition({super.key, required this.animation, required this.child});
 
   final Animation<double> animation;
-  final Animation<double> secondaryAnimation;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: Listenable.merge([animation, secondaryAnimation]),
+      animation: animation,
       child: child,
       builder: (context, child) {
-        final t = Curves.easeOutCubic.transform(animation.value);
-        final covered = Curves.easeOut.transform(secondaryAnimation.value);
-        final angle = (1 - t) * (math.pi / 2.3);
-
-        Widget page = Stack(
-          fit: StackFit.passthrough,
-          children: [
-            child!,
-            if (t < 0.999)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.black.withValues(alpha: 0.28 * (1 - t)),
-                          Colors.black.withValues(alpha: 0.05 * (1 - t)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (covered > 0.001)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: ColoredBox(color: Colors.black.withValues(alpha: 0.16 * covered)),
-                ),
-              ),
-          ],
+        final p = Curves.easeInOutCubic.transform(animation.value.clamp(0.0, 1.0));
+        if (p >= 0.999) return child!;
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final curl = PageCurl(constraints.biggest, p);
+            return Stack(
+              fit: StackFit.passthrough,
+              children: [
+                ClipPath(clipper: _RevealClipper(curl), child: child),
+                Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _CurlPainter(curl)))),
+              ],
+            );
+          },
         );
-
-        if (angle > 0.0005) {
-          page = Transform(
-            alignment: Alignment.centerLeft,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0012)
-              ..rotateY(angle),
-            child: page,
-          );
-        }
-        return page;
       },
     );
   }
+}
+
+/// Géométrie de la page qui se replie, pour une progression [p] entre 0 (rien de découvert)
+/// et 1 (nouvelle page entièrement découverte).
+class PageCurl {
+  PageCurl(this.size, this.p) {
+    final w = size.width;
+    final h = size.height;
+    const margin = 0.32;
+    final center = w * (1 + margin) - p * w * (1 + 2 * margin);
+    final lift = math.sin(math.pi * p);
+
+    // Le bas de la page part en premier : le pli est penché.
+    final slant = w * 0.30 * lift;
+    foldTop = Offset(center + slant / 2, 0);
+    foldBottom = Offset(center - slant / 2, h);
+    final bow = w * 0.05 * lift;
+    foldControl = Offset((foldTop.dx + foldBottom.dx) / 2 + bow, h / 2);
+
+    // Le rabat (dos de la page) est plus large en bas, et plus bombé que le pli : la page se gondole.
+    final flap = w * 0.24 * math.pow(lift, 0.8).toDouble();
+    edgeTop = Offset(foldTop.dx - flap * 0.55, 0);
+    edgeBottom = Offset(foldBottom.dx - flap * 1.15, h);
+    edgeControl = Offset((edgeTop.dx + edgeBottom.dx) / 2 - bow * 1.8, h / 2);
+
+    final along = foldTop - foldBottom;
+    final length = along.distance == 0 ? 1.0 : along.distance;
+    normal = Offset(-along.dy, along.dx) / length; // vers la droite
+    foldMid = _quadMid(foldBottom, foldControl, foldTop);
+    edgeMid = _quadMid(edgeBottom, edgeControl, edgeTop);
+    this.lift = lift;
+  }
+
+  final Size size;
+  final double p;
+  late final double lift;
+  late final Offset foldTop, foldBottom, foldControl;
+  late final Offset edgeTop, edgeBottom, edgeControl;
+  late final Offset normal, foldMid, edgeMid;
+
+  static Offset _quadMid(Offset a, Offset c, Offset b) => a * 0.25 + c * 0.5 + b * 0.25;
+
+  /// Zone où la nouvelle page est visible : à droite du pli.
+  Path get revealed {
+    final far = size.width * 3;
+    return Path()
+      ..moveTo(foldTop.dx, 0)
+      ..lineTo(far, 0)
+      ..lineTo(far, size.height)
+      ..lineTo(foldBottom.dx, size.height)
+      ..quadraticBezierTo(foldControl.dx, foldControl.dy, foldTop.dx, 0)
+      ..close();
+  }
+
+  /// Le rabat : le dos de l'ancienne page, entre le pli et le bord replié.
+  Path get flap => Path()
+    ..moveTo(foldTop.dx, 0)
+    ..quadraticBezierTo(foldControl.dx, foldControl.dy, foldBottom.dx, size.height)
+    ..lineTo(edgeBottom.dx, size.height)
+    ..quadraticBezierTo(edgeControl.dx, edgeControl.dy, edgeTop.dx, 0)
+    ..close();
+
+  Path get edge => Path()
+    ..moveTo(edgeBottom.dx, size.height)
+    ..quadraticBezierTo(edgeControl.dx, edgeControl.dy, edgeTop.dx, 0);
+}
+
+class _RevealClipper extends CustomClipper<Path> {
+  _RevealClipper(this.curl);
+
+  final PageCurl curl;
+
+  @override
+  Path getClip(Size size) => curl.revealed;
+
+  @override
+  bool shouldReclip(_RevealClipper oldClipper) => oldClipper.curl.p != curl.p || oldClipper.curl.size != curl.size;
+}
+
+class _CurlPainter extends CustomPainter {
+  _CurlPainter(this.curl);
+
+  final PageCurl curl;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (curl.lift < 0.002) return;
+    final lift = curl.lift;
+
+    // Ombre portée par la page soulevée sur la nouvelle page.
+    canvas.save();
+    canvas.clipPath(curl.revealed);
+    final shadowEnd = curl.foldMid + curl.normal * (size.width * 0.16 * lift + 8);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = ui.Gradient.linear(curl.foldMid, shadowEnd, [
+          Colors.black.withValues(alpha: 0.30 * lift),
+          Colors.black.withValues(alpha: 0.08 * lift),
+          Colors.transparent,
+        ], const [0, 0.35, 1]),
+    );
+    canvas.restore();
+
+    final flap = curl.flap;
+
+    // Ombre douce du rabat sur l'ancienne page.
+    canvas.drawPath(
+      flap.shift(Offset(-6 * lift, 3 * lift)),
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.22 * lift)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
+    );
+
+    // Dos de la page, ombré comme un cylindre : creux au pli, reflet au milieu, bord légèrement sombre.
+    canvas.drawPath(
+      flap,
+      Paint()
+        ..shader = ui.Gradient.linear(curl.foldMid, curl.edgeMid, [
+          Color.lerp(BookColors.paperShade, Colors.black, 0.10)!,
+          BookColors.paperShade,
+          const Color(0xFFFFFCF5),
+          BookColors.paper,
+          Color.lerp(BookColors.paperShade, Colors.black, 0.06)!,
+        ], const [0, 0.12, 0.45, 0.8, 1]),
+    );
+
+    canvas.drawPath(
+      curl.edge,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..color = BookColors.paperEdge.withValues(alpha: 0.8),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CurlPainter oldDelegate) => oldDelegate.curl.p != curl.p || oldDelegate.curl.size != curl.size;
 }

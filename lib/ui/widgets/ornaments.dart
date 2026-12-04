@@ -76,7 +76,7 @@ class ChapterLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = 'CHAPITRE ${toRoman(number)}${suffix == null ? '' : '  ·  $suffix'}';
-    return Text(text, style: BookText.label(color: color));
+    return Text(text, style: BookText.label(color: BookColors.deepen(color, 0.3)));
   }
 }
 
@@ -330,40 +330,20 @@ class LeaderLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final scaler = MediaQuery.textScalerOf(context);
-        double measure(String text, TextStyle style) {
-          final painter = TextPainter(
-            text: TextSpan(text: text, style: style),
-            textDirection: TextDirection.ltr,
-            textScaler: scaler,
-            maxLines: 1,
-          )..layout();
-          final width = painter.width;
-          painter.dispose();
-          return width;
-        }
-
-        final available = constraints.maxWidth - measure(trailing, trailingStyle) - 24;
-        final titleWidth = math.max(0.0, math.min(measure(title, titleStyle) + 1, available));
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            SizedBox(
-              width: titleWidth,
-              child: Text(title, style: titleStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(6, 0, 6, 7),
-                child: CustomPaint(size: const Size.fromHeight(2), painter: _DotsPainter()),
-              ),
-            ),
-            Text(trailing, style: trailingStyle, maxLines: 1),
-          ],
-        );
-      },
+    // Pas de mesure manuelle du titre : les polices Google se chargent après coup,
+    // une mesure faite avant leur arrivée tronquait les titres (« Enfan… »).
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Flexible(child: Text(title, style: titleStyle)),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 7),
+            child: CustomPaint(size: const Size.fromHeight(2), painter: _DotsPainter()),
+          ),
+        ),
+        Text(trailing, style: trailingStyle, maxLines: 1),
+      ],
     );
   }
 }
