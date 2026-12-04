@@ -1,35 +1,32 @@
-# Gradle files
-.gradle/
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
 build/
-.kotlin/
+coverage/
 
-# Local configuration file (sdk path, etc)
-local.properties
-
-# Log/OS Files
-*.log
-
-# Android Studio generated files and folders
-captures/
-.externalNativeBuild/
-.cxx/
-*.aab
-*.apk
-output-metadata.json
-
-# IntelliJ
-*.iml
-.idea/
-misc.xml
-deploymentTargetDropDown.xml
-render.experimental.xml
-
-# Keystore files
+# Android
+android/.gradle/
+android/captures/
+android/local.properties
+android/key.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
 *.jks
 *.keystore
+*.apk
+*.aab
 
-# Google Services (e.g. APIs or Firebase)
-google-services.json
+# IDE
+.idea/
+*.iml
+.vscode/
+*.log
 
-# Android Profiling
-*.hprof
+# OS
+.DS_Store
+Thumbs.db
