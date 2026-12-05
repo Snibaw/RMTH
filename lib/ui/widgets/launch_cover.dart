@@ -129,7 +129,8 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
                   ],
                 );
               },
-              child: _Cover(name: name),
+              // Hors de l'appli (posée par-dessus), il faut un Material pour un texte sans soulignement.
+              child: Material(type: MaterialType.transparency, child: _Cover(name: name)),
             ),
           );
         },
@@ -138,7 +139,7 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
   }
 }
 
-/// La couverture : une toile lin rosé très doux, une reliure plus sombre à gauche, et une étiquette crème.
+/// La couverture : une toile bleu ardoise, une reliure plus sombre à gauche, et une étiquette crème.
 class _Cover extends StatelessWidget {
   const _Cover({required this.name});
 
@@ -146,8 +147,8 @@ class _Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const cloth = Color(0xFFC9B3A7);
-    const clothDeep = Color(0xFFB09A8E);
+    const cloth = Color(0xFF5E7586);
+    const clothDeep = Color(0xFF4A5F6F);
     const gilt = Color(0xFFF3DDB3);
     const label = Color(0xFFFFF8EA);
     return DecoratedBox(
@@ -155,7 +156,7 @@ class _Cover extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFD6C3B8), cloth, clothDeep],
+          colors: [Color(0xFF7189A0), cloth, clothDeep],
           stops: [0, 0.55, 1],
         ),
       ),
@@ -172,7 +173,7 @@ class _Cover extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [clothDeep.withValues(alpha: 1), const Color(0xFFBDA699), clothDeep.withValues(alpha: 0.0)],
+                  colors: [clothDeep.withValues(alpha: 1), const Color(0xFF53697A), clothDeep.withValues(alpha: 0.0)],
                   stops: const [0, 0.7, 1],
                 ),
               ),
@@ -231,9 +232,9 @@ class _Cover extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const Spacer(flex: 4),
+                    const SizedBox(height: 48),
                     const _BobbingHint(color: label),
-                    const SizedBox(height: 26),
+                    const Spacer(flex: 4),
                   ],
                 ),
               ),

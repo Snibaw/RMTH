@@ -115,7 +115,7 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
             child: Stack(
               children: [
                 child ?? const SizedBox.shrink(),
-                if (offline) const Positioned(top: 0, left: 0, right: 0, child: OfflineRibbon()),
+                if (offline) const Positioned(top: 0, left: 0, right: 0, child: Material(type: MaterialType.transparency, child: OfflineRibbon())),
                 if (_showCover) LaunchCover(onOpened: () => setState(() => _showCover = false)),
               ],
             ),
