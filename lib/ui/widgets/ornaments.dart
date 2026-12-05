@@ -139,9 +139,10 @@ class ProgressThread extends StatelessWidget {
   }
 }
 
-/// Sceau de cire : marque les pages déjà écrites par le lecteur.
+/// Pastille ronde et douce (couleur pastel, coche blanche) : marque les pages déjà écrites,
+/// et sert de médaillon décoratif ailleurs.
 class WaxSeal extends StatelessWidget {
-  const WaxSeal({super.key, this.size = 30, this.color = BookColors.seal, this.child});
+  const WaxSeal({super.key, this.size = 30, this.color = BookColors.terracotta, this.child});
 
   final double size;
   final Color color;
@@ -149,65 +150,26 @@ class WaxSeal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    return Container(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _WaxSealPainter(color),
-        child: Center(
-          child: child ?? Icon(Icons.check_rounded, size: size * 0.5, color: BookColors.paperLight.withValues(alpha: 0.9)),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(color, Colors.white, 0.18)!, color],
         ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: size > 36 ? 2.5 : 1.6),
+        boxShadow: [
+          BoxShadow(color: Color.lerp(color, BookColors.ink, 0.4)!.withValues(alpha: 0.25), blurRadius: 4, offset: const Offset(0, 1.5)),
+        ],
+      ),
+      child: Center(
+        child: child ?? Icon(Icons.check_rounded, size: size * 0.6, color: Colors.white),
       ),
     );
   }
-}
-
-class _WaxSealPainter extends CustomPainter {
-  _WaxSealPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final radius = size.width / 2;
-    final path = Path();
-    const bumps = 14;
-    for (var i = 0; i <= 72; i++) {
-      final angle = i / 72 * 2 * math.pi;
-      final wobble = 1 + 0.06 * math.sin(angle * bumps) + 0.025 * math.sin(angle * 5 + 1);
-      final point = center + Offset(math.cos(angle), math.sin(angle)) * radius * 0.94 * wobble;
-      if (i == 0) {
-        path.moveTo(point.dx, point.dy);
-      } else {
-        path.lineTo(point.dx, point.dy);
-      }
-    }
-    path.close();
-
-    canvas.drawShadow(path, Colors.black, 2, false);
-    final rect = Rect.fromCircle(center: center, radius: radius);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.35, -0.4),
-          colors: [Color.lerp(color, Colors.white, 0.25)!, color, Color.lerp(color, Colors.black, 0.3)!],
-          stops: const [0, 0.55, 1],
-        ).createShader(rect),
-    );
-    canvas.drawCircle(
-      center,
-      radius * 0.62,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = Colors.black.withValues(alpha: 0.18),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_WaxSealPainter oldDelegate) => oldDelegate.color != color;
 }
 
 /// Morceau de ruban adhésif, pour les notes « collées » dans le livre.
@@ -225,7 +187,7 @@ class TapeStrip extends StatelessWidget {
         width: width,
         height: 22,
         decoration: BoxDecoration(
-          color: const Color(0xFFE9DDB8).withValues(alpha: 0.75),
+          color: const Color(0xFFEDD3C6).withValues(alpha: 0.85),
           border: Border.symmetric(
             vertical: BorderSide(color: BookColors.paperEdge.withValues(alpha: 0.5)),
           ),

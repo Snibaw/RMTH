@@ -43,7 +43,7 @@ class PageTurnTransition extends StatelessWidget {
               fit: StackFit.passthrough,
               children: [
                 ClipPath(clipper: _RevealClipper(curl), child: child),
-                Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _CurlPainter(curl)))),
+                Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: CurlPainter(curl)))),
               ],
             );
           },
@@ -130,8 +130,9 @@ class _RevealClipper extends CustomClipper<Path> {
   bool shouldReclip(_RevealClipper oldClipper) => oldClipper.curl.p != curl.p || oldClipper.curl.size != curl.size;
 }
 
-class _CurlPainter extends CustomPainter {
-  _CurlPainter(this.curl);
+/// Ombres et rabat (dos de la page) dessinés au-dessus de la page qui se tourne.
+class CurlPainter extends CustomPainter {
+  CurlPainter(this.curl);
 
   final PageCurl curl;
 
@@ -188,5 +189,5 @@ class _CurlPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CurlPainter oldDelegate) => oldDelegate.curl.p != curl.p || oldDelegate.curl.size != curl.size;
+  bool shouldRepaint(CurlPainter oldDelegate) => oldDelegate.curl.p != curl.p || oldDelegate.curl.size != curl.size;
 }

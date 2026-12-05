@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -11,72 +13,102 @@ class _TabItem {
   final Color color;
 }
 
-/// Barre de navigation : des intercalaires pastel qui dépassent sous la tranche des pages du livre.
-/// L'onglet actif sort un peu plus que les autres.
+/// Barre de navigation : sous la page affichée, on voit la tranche de plusieurs pages empilées.
+/// Chaque marque-page est accroché à une de ces pages, de plus en plus profonde de gauche à droite,
+/// ce qui donne du relief. Tous les marque-pages ont la même largeur et finissent à la même hauteur.
 class BookTabs extends StatelessWidget {
   const BookTabs({super.key, required this.currentIndex, required this.onSelected});
 
   final int currentIndex;
   final ValueChanged<int> onSelected;
 
-  static const _items = [
+  static const items = [
     _TabItem('Accueil', Icons.home_outlined, Color(0xFFC9946C)),
-    _TabItem('Archives', Icons.search_rounded, Color(0xFF8AAA80)),
-    _TabItem('Familles', Icons.people_outline_rounded, Color(0xFFCB8595)),
-    _TabItem('Profil', Icons.person_outline_rounded, Color(0xFF7F9DBA)),
+    _TabItem('Archives', Icons.search_rounded, Color(0xFF86A67C)),
+    _TabItem('Familles', Icons.people_outline_rounded, Color(0xFFC98293)),
+    _TabItem('Profil', Icons.person_outline_rounded, Color(0xFF7B99B7)),
   ];
 
-  static const _barHeight = 80.0;
-  static const _pageStack = 9.0;
+  /// Hauteur visible de la tranche de chaque page du dessous.
+  static const _strip = 6.0;
+  static const _pages = 4;
+  static const _tabBottom = 76.0;
 
-  static const background = Color(0xFFE4D6BC);
+  /// Couleur de la table sous le livre.
+  static const background = Color(0xFFCDB894);
+
+  static const _pageColors = [Color(0xFFEFE7D6), Color(0xFFE9E0CC), Color(0xFFE3D8C2), Color(0xFFDCD0B8)];
 
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return Container(
-      height: _barHeight + bottomInset,
-      color: background,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: 10,
-            right: 10,
-            top: 0,
-            height: _barHeight,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = 0; i < _items.length; i++)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: _Tab(item: _items[i], selected: i == currentIndex, onTap: () => onSelected(i)),
-                    ),
+    // Les marque-pages descendent sous la barre gestuelle : moins de vide en bas.
+    final tabsEnd = _tabBottom + bottomInset * 0.45;
+
+    return SizedBox(
+      height: _tabBottom + bottomInset,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const margin = 12.0;
+          const gap = 6.0;
+          final tabWidth = (constraints.maxWidth - 2 * margin - gap * (items.length - 1)) / items.length;
+
+          // Du plus profond au plus proche : marque-page puis la page qui le recouvre en haut.
+          final layers = <Widget>[];
+          for (var page = _pages; page >= 1; page--) {
+            final tabIndex = page - 1;
+            if (tabIndex < items.length) {
+              final top = math.max(0.0, page * _strip - 10);
+              layers.add(
+                Positioned(
+                  left: margin + tabIndex * (tabWidth + gap),
+                  width: tabWidth,
+                  top: top,
+                  height: tabsEnd - top,
+                  child: _Tab(
+                    item: items[tabIndex],
+                    selected: tabIndex == currentIndex,
+                    bottomPadding: bottomInset * 0.45,
+                    onTap: () => onSelected(tabIndex),
                   ),
-              ],
-            ),
-          ),
-          // Tranche des pages : les onglets semblent glissés dessous.
-          const Positioned(left: 0, right: 0, top: 0, height: _pageStack, child: _PageStackEdge()),
-        ],
+                ),
+              );
+            }
+            layers.add(
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: page * _strip,
+                child: IgnorePointer(
+                  child: CustomPaint(painter: _PageEdgePainter(_pageColors[page - 1], inset: page * 1.5)),
+                ),
+              ),
+            );
+          }
+
+          return ColoredBox(
+            color: background,
+            child: Stack(clipBehavior: Clip.none, children: layers),
+          );
+        },
       ),
     );
   }
 }
 
 class _Tab extends StatelessWidget {
-  const _Tab({required this.item, required this.selected, required this.onTap});
+  const _Tab({required this.item, required this.selected, required this.bottomPadding, required this.onTap});
 
   final _TabItem item;
   final bool selected;
+  final double bottomPadding;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? item.color : Color.lerp(item.color, BookTabs.background, 0.28)!;
-    const radius = BorderRadius.vertical(bottom: Radius.circular(16));
+    final color = selected ? item.color : Color.lerp(item.color, const Color(0xFFE8DCC4), 0.2)!;
+    final foreground = Colors.white.withValues(alpha: selected ? 1 : 0.9);
     return Semantics(
       button: true,
       selected: selected,
@@ -84,50 +116,45 @@ class _Tab extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutBack,
-            height: selected ? 70 : 62,
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color.lerp(color, Colors.black, 0.08)!, color, Color.lerp(color, Colors.white, 0.06)!],
-                stops: const [0, 0.35, 1],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: BookColors.leatherDark.withValues(alpha: selected ? 0.28 : 0.14),
-                  blurRadius: selected ? 8 : 4,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          decoration: BoxDecoration(
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color.lerp(color, Colors.black, 0.10)!, color, Color.lerp(color, Colors.white, 0.05)!],
+              stops: const [0, 0.3, 1],
             ),
-            padding: const EdgeInsets.only(top: 12, left: 2, right: 2, bottom: 4),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(item.icon, size: 22, color: Colors.white.withValues(alpha: selected ? 1 : 0.88)),
-                const SizedBox(height: 3),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    item.label.toUpperCase(),
-                    maxLines: 1,
-                    textScaler: TextScaler.noScaling,
-                    style: GoogleFonts.nunito(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                      color: Colors.white.withValues(alpha: selected ? 1 : 0.9),
-                    ),
+            boxShadow: [
+              BoxShadow(
+                color: BookColors.leatherDark.withValues(alpha: selected ? 0.30 : 0.16),
+                blurRadius: selected ? 7 : 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          padding: EdgeInsets.only(top: 10, bottom: bottomPadding + 6, left: 4, right: 4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Icon(item.icon, size: 23, color: foreground),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  item.label.toUpperCase(),
+                  maxLines: 1,
+                  textScaler: TextScaler.noScaling,
+                  style: GoogleFonts.nunito(
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w900 : FontWeight.w800,
+                    letterSpacing: 0.4,
+                    color: foreground,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -135,36 +162,37 @@ class _Tab extends StatelessWidget {
   }
 }
 
-/// Quelques feuillets superposés en bas de la page, arrondis comme un livre.
-class _PageStackEdge extends StatelessWidget {
-  const _PageStackEdge();
+/// Tranche d'une page du dessous : bord arrondi, petite ombre portée.
+class _PageEdgePainter extends CustomPainter {
+  _PageEdgePainter(this.color, {required this.inset});
 
-  @override
-  Widget build(BuildContext context) => CustomPaint(painter: _PageStackPainter());
-}
+  final Color color;
+  final double inset;
 
-class _PageStackPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    const layers = [Color(0xFFEFE7D5), Color(0xFFEDE4D1), Color(0xFFE6DBC5)];
-    for (var i = layers.length - 1; i >= 0; i--) {
-      final inset = i * 3.0;
-      final bottom = size.height - (layers.length - 1 - i) * 2.6;
-      final rect = RRect.fromRectAndCorners(
-        Rect.fromLTRB(inset, 0, size.width - inset, bottom),
-        bottomLeft: const Radius.circular(14),
-        bottomRight: const Radius.circular(14),
-      );
-      canvas.drawRRect(
-        rect.shift(const Offset(0, 1.2)),
-        Paint()
-          ..color = BookColors.leatherDark.withValues(alpha: 0.12)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
-      );
-      canvas.drawRRect(rect, Paint()..color = layers[i]);
-    }
+    final rect = RRect.fromRectAndCorners(
+      Rect.fromLTRB(inset, 0, size.width - inset, size.height),
+      bottomLeft: const Radius.circular(12),
+      bottomRight: const Radius.circular(12),
+    );
+    canvas.drawRRect(
+      rect.shift(const Offset(0, 1.5)),
+      Paint()
+        ..color = BookColors.leatherDark.withValues(alpha: 0.22)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.6),
+    );
+    canvas.drawRRect(rect, Paint()..color = color);
+    // Liseré clair : le bord de la feuille accroche la lumière.
+    canvas.drawLine(
+      Offset(inset + 10, size.height - 0.8),
+      Offset(size.width - inset - 10, size.height - 0.8),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.35)
+        ..strokeWidth = 0.8,
+    );
   }
 
   @override
-  bool shouldRepaint(_PageStackPainter oldDelegate) => false;
+  bool shouldRepaint(_PageEdgePainter oldDelegate) => oldDelegate.color != color || oldDelegate.inset != inset;
 }

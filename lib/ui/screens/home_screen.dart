@@ -96,15 +96,14 @@ class _HomeContent extends ConsumerWidget {
   }
 }
 
-/// La question du jour, sur un vrai post-it : papier pastel (couleur du jour), écriture manuscrite,
-/// bout de washi tape et coin corné.
+/// La question du jour, sur un post-it jaune pâle scotché en haut, écrit à la main.
 class _DailyNote extends StatelessWidget {
   const _DailyNote({required this.library});
 
   final Library library;
 
-  static const _noteColors = [Color(0xFFFFF1A8), Color(0xFFFFDCE3), Color(0xFFD9F1D2), Color(0xFFD7EAFB)];
-  static const _tapeColors = [Color(0xFFF5B8C6), Color(0xFFA9D3F0), Color(0xFFF7CE8A), Color(0xFFBFDDB0)];
+  static const _noteColor = Color(0xFFFCEFC7);
+  static const _handInk = Color(0xFF5B4636);
 
   @override
   Widget build(BuildContext context) {
@@ -129,25 +128,32 @@ class _DailyNote extends StatelessWidget {
     }
 
     final now = DateTime.now();
-    final day = now.difference(DateTime(2020)).inDays;
-    final noteColor = _noteColors[day % _noteColors.length];
-    final tapeColor = _tapeColors[(day + 1) % _tapeColors.length];
     final chapter = library.chapterNumber(question.categoryId);
     final category = library.categoryOf(question);
     final familyAnswers = library.answersFor(question.id).length;
-    final handInk = BookColors.deepen(noteColor, 0.78);
+    const handInk = _handInk;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Transform.rotate(
-        angle: -0.025,
+        angle: -0.015,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            CustomPaint(
-              painter: _PostItPainter(noteColor),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color.lerp(_noteColor, Colors.white, 0.35)!, _noteColor],
+                ),
+                borderRadius: BorderRadius.circular(3),
+                boxShadow: [
+                  BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.14), blurRadius: 10, offset: const Offset(1, 5)),
+                ],
+              ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+                padding: const EdgeInsets.fromLTRB(22, 30, 22, 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -192,129 +198,12 @@ class _DailyNote extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned(top: -12, left: 18, child: _WashiTape(color: tapeColor)),
+            const Positioned(top: -12, left: 0, right: 0, child: Center(child: TapeStrip(width: 96))),
           ],
         ),
       ),
     );
   }
-}
-
-/// Post-it : papier légèrement ombré en bas, coin inférieur droit corné.
-class _PostItPainter extends CustomPainter {
-  _PostItPainter(this.color);
-
-  final Color color;
-
-  static const _fold = 26.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final note = Path()
-      ..moveTo(0, 0)
-      ..lineTo(w, 0)
-      ..lineTo(w, h - _fold)
-      ..quadraticBezierTo(w - 4, h - 6, w - _fold, h)
-      ..lineTo(0, h)
-      ..close();
-
-    // Ombre plus marquée en bas : le papier se décolle un peu.
-    canvas.drawPath(
-      note.shift(const Offset(2, 5)),
-      Paint()
-        ..color = BookColors.leatherDark.withValues(alpha: 0.16)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
-    );
-    canvas.drawPath(
-      note,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color.lerp(color, Colors.white, 0.25)!, color, Color.lerp(color, Colors.black, 0.04)!],
-          stops: const [0, 0.25, 1],
-        ).createShader(Offset.zero & size),
-    );
-    // Bande collante un peu plus mate en haut.
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, 14), Paint()..color = Colors.black.withValues(alpha: 0.025));
-
-    // Coin corné.
-    final corner = Path()
-      ..moveTo(w, h - _fold)
-      ..quadraticBezierTo(w - _fold * 0.75, h - _fold * 0.8, w - _fold, h)
-      ..quadraticBezierTo(w - 4, h - 6, w, h - _fold)
-      ..close();
-    canvas.drawPath(
-      corner.shift(const Offset(-1.5, -1.5)),
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.12)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
-    );
-    canvas.drawPath(
-      corner,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.bottomRight,
-          end: Alignment.topLeft,
-          colors: [Color.lerp(color, Colors.black, 0.12)!, Color.lerp(color, Colors.white, 0.35)!],
-        ).createShader(Rect.fromLTWH(w - _fold, h - _fold, _fold, _fold)),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_PostItPainter oldDelegate) => oldDelegate.color != color;
-}
-
-/// Bout de washi tape à rayures, posé de travers.
-class _WashiTape extends StatelessWidget {
-  const _WashiTape({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Transform.rotate(
-      angle: -0.18,
-      child: CustomPaint(size: const Size(92, 24), painter: _WashiPainter(color)),
-    );
-  }
-}
-
-class _WashiPainter extends CustomPainter {
-  _WashiPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Bords dentelés, comme un ruban déchiré à la main.
-    final path = Path()..moveTo(0, 0);
-    path.lineTo(size.width, 0);
-    for (var y = 0.0; y <= size.height; y += 4) {
-      path.lineTo(size.width - ((y ~/ 4).isEven ? 2.5 : 0), y);
-    }
-    path.lineTo(0, size.height);
-    for (var y = size.height; y >= 0; y -= 4) {
-      path.lineTo((y ~/ 4).isEven ? 2.5 : 0, y);
-    }
-    path.close();
-
-    canvas.save();
-    canvas.clipPath(path);
-    canvas.drawRect(Offset.zero & size, Paint()..color = color.withValues(alpha: 0.82));
-    final stripe = Paint()
-      ..color = Colors.white.withValues(alpha: 0.35)
-      ..strokeWidth = 4;
-    for (var x = -size.height; x < size.width; x += 11) {
-      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), stripe);
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_WashiPainter oldDelegate) => oldDelegate.color != color;
 }
 
 /// Entrée du sommaire : une fiche pastel avec liseré de la couleur du chapitre.

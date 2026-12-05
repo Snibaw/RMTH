@@ -109,7 +109,7 @@ class _QuestionEntry extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(child: Text(question.fullTitle, style: BookText.question(size: 20.5))),
-                if (mine != null) ...[const SizedBox(width: 10), const WaxSeal(size: 26)],
+                if (mine != null) ...[const SizedBox(width: 10), WaxSeal(size: 24, color: color)],
               ],
             ),
             const SizedBox(height: 8),

@@ -39,10 +39,10 @@ class MemoryCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'CHAPITRE ${toRoman(chapter)}  ·  PAGE ${library.pageNumber(question.id)}',
-                    style: BookText.label(size: 10.5, color: color),
+                    style: BookText.label(size: 10.5, color: BookColors.deepen(color, 0.3)),
                   ),
                 ),
-                if (mine) const WaxSeal(size: 22),
+                if (mine) WaxSeal(size: 22, color: color),
               ],
             ),
             const SizedBox(height: 6),

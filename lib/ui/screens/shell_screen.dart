@@ -1,23 +1,196 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/router/page_turn.dart';
+import '../../core/theme/book_theme.dart';
 import '../widgets/book_tabs.dart';
 
-class ShellScreen extends StatelessWidget {
+class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
+  State<ShellScreen> createState() => _ShellScreenState();
+}
+
+/// Changer d'onglet, c'est changer de chapitre : plusieurs pages se tournent d'affilée
+/// (vers la gauche pour un onglet plus à droite, vers la droite sinon).
+class _ShellScreenState extends State<ShellScreen> with SingleTickerProviderStateMixin {
+  static const _flipDuration = Duration(milliseconds: 300);
+
+  final _contentKey = GlobalKey();
+  late final AnimationController _controller = AnimationController(vsync: this)
+    ..addStatusListener((status) {
+      if (status == AnimationStatus.completed) _endFlip();
+    });
+
+  ui.Image? _snapshot;
+  int _flips = 0;
+  bool _forward = true;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _snapshot?.dispose();
+    super.dispose();
+  }
+
+  bool _switching = false;
+
+  Future<void> _select(int index) async {
+    final shell = widget.navigationShell;
+    final current = shell.currentIndex;
+    if (index == current) {
+      // Toucher l'onglet actif revient au début de la section.
+      shell.goBranch(index, initialLocation: true);
+      return;
+    }
+    if (_switching) return;
+    _switching = true;
+
+    _endFlip();
+    var image = _takeSnapshot();
+    if (image == null) {
+      // Une image en cours de peinture ne peut pas être capturée : on attend la fin de la frame.
+      await SchedulerBinding.instance.endOfFrame;
+      if (mounted) image = _takeSnapshot();
+    }
+    _switching = false;
+    if (!mounted) {
+      image?.dispose();
+      return;
+    }
+    shell.goBranch(index);
+    if (image == null) return;
+
+    setState(() {
+      _snapshot = image;
+      _forward = index > current;
+      _flips = 1 + (index - current).abs().clamp(1, 3);
+    });
+    _controller
+      ..duration = _flipDuration * _flips
+      ..forward(from: 0);
+  }
+
+  ui.Image? _takeSnapshot() {
+    try {
+      final boundary = _contentKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      return boundary?.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(context));
+    } catch (_) {
+      // Page pas encore peinte : on change d'onglet sans animation.
+      return null;
+    }
+  }
+
+  void _endFlip() {
+    if (_snapshot == null) return;
+    _controller.stop();
+    final image = _snapshot;
+    if (mounted) setState(() => _snapshot = null);
+    image?.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final snapshot = _snapshot;
     return Scaffold(
       backgroundColor: BookTabs.background,
-      body: navigationShell,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          RepaintBoundary(key: _contentKey, child: widget.navigationShell),
+          if (snapshot != null)
+            Positioned.fill(
+              child: AbsorbPointer(
+                child: AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, _) => CustomPaint(
+                    painter: _ChapterFlipPainter(
+                      snapshot: snapshot,
+                      flips: _flips,
+                      forward: _forward,
+                      value: _controller.value,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
       bottomNavigationBar: BookTabs(
-        currentIndex: navigationShell.currentIndex,
-        // Toucher l'onglet actif revient au début de la section.
-        onSelected: (index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex),
+        currentIndex: widget.navigationShell.currentIndex,
+        onSelected: _select,
       ),
     );
   }
+}
+
+/// Pages de la séquence : 0 = capture de l'ancien onglet, puis des pages blanches,
+/// et la dernière est le nouvel onglet, réellement affiché sous l'animation.
+class _ChapterFlipPainter extends CustomPainter {
+  _ChapterFlipPainter({required this.snapshot, required this.flips, required this.forward, required this.value});
+
+  final ui.Image snapshot;
+  final int flips;
+  final bool forward;
+  final double value;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = Curves.easeInOutSine.transform(value) * flips;
+    final step = math.min(s.floor(), flips - 1);
+    final local = Curves.easeInOutSine.transform((s - step).clamp(0.0, 1.0));
+
+    // En avançant, la page du dessus (à gauche du pli) part vers la gauche et découvre la suivante.
+    // En reculant, la page suivante revient de la gauche et recouvre l'actuelle.
+    final leftPage = forward ? step : step + 1;
+    final rightPage = forward ? step + 1 : step;
+    final curl = PageCurl(size, forward ? local : 1 - local);
+
+    final full = Path()..addRect(Offset.zero & size);
+    final revealed = curl.revealed;
+
+    canvas.save();
+    canvas.clipPath(Path.combine(PathOperation.difference, full, revealed));
+    _paintPage(canvas, size, leftPage);
+    canvas.restore();
+
+    canvas.save();
+    canvas.clipPath(revealed);
+    _paintPage(canvas, size, rightPage);
+    canvas.restore();
+
+    CurlPainter(curl).paint(canvas, size);
+  }
+
+  void _paintPage(Canvas canvas, Size size, int page) {
+    final rect = Offset.zero & size;
+    if (page >= flips) return; // le vrai onglet est dessous
+    if (page == 0) {
+      paintImage(canvas: canvas, rect: rect, image: snapshot, fit: BoxFit.fill, filterQuality: FilterQuality.medium);
+      return;
+    }
+    canvas.drawRect(rect, Paint()..color = BookColors.paper);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0.1, -0.2),
+          radius: 1.25,
+          colors: [Colors.transparent, BookColors.paperShade.withValues(alpha: 0.55)],
+          stops: const [0.55, 1],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ChapterFlipPainter oldDelegate) =>
+      oldDelegate.value != value || oldDelegate.snapshot != snapshot || oldDelegate.flips != flips;
 }
