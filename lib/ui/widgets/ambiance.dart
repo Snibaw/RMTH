@@ -199,43 +199,8 @@ class _DustPainter extends CustomPainter {
   bool shouldRepaint(_DustPainter oldDelegate) => false;
 }
 
-/// Saisons et fêtes : un petit dessin posé sur le coin de la page.
-class SeasonalSprig extends StatelessWidget {
-  const SeasonalSprig({super.key, required this.now});
-
-  final DateTime now;
-
-  static (String, String)? motifFor(DateTime d) {
-    if (d.month == 12 && d.day >= 24 && d.day <= 26) return ('🎄', 'Joyeux Noël');
-    if (d.month == 1 && d.day == 1) return ('✨', 'Bonne année');
-    if (d.month == 5 && d.day == 1) return ('🌼', 'Un brin de muguet');
-    if (d.month == 2 && d.day == 14) return ('💌', 'Pour les amoureux');
-    if (d.month == 12) return ('🌿', 'Un brin de houx');
-    if (d.month == 10 && d.day == 31) return ('🎃', 'Halloween');
-    if (d.month >= 9 && d.month <= 11) return ('🍂', 'L\'automne');
-    if (d.month >= 3 && d.month <= 5) return ('🌸', 'Le printemps');
-    if (d.month >= 6 && d.month <= 8) return ('🌻', 'L\'été');
-    return ('❄️', 'L\'hiver');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final motif = motifFor(now);
-    if (motif == null) return const SizedBox.shrink();
-    return Tooltip(
-      message: motif.$2,
-      child: Transform.rotate(
-        angle: 0.25,
-        child: Text(motif.$1, style: const TextStyle(fontSize: 30), textScaler: TextScaler.noScaling),
-      ),
-    );
-  }
-}
-
 /// Petit mot manuscrit en marge, selon le moment.
 String marginWordFor(DateTime now, {required bool returning, required bool writtenToday}) {
-  if (now.month == 12 && now.day >= 24 && now.day <= 25) return 'Joyeux Noël !';
-  if (now.month == 1 && now.day <= 2) return 'Bonne année !';
   final h = now.hour;
   if (writtenToday) return 'Une page de plus, bravo.';
   if (returning) return 'Bon retour !';

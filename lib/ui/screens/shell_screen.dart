@@ -10,9 +10,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/router/page_turn.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
-import '../../state/local_store.dart';
-import '../../state/providers.dart';
-import '../widgets/memory_card.dart' show isNewAnswer;
 import '../widgets/book_tabs.dart';
 
 class ShellScreen extends ConsumerStatefulWidget {
@@ -113,15 +110,6 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
     image?.dispose();
   }
 
-  /// Pastille de cire sur l'onglet Familles quand il y a du courrier ou des pages nouvelles.
-  Set<int> _badges() {
-    final invitations = ref.watch(invitationsProvider).valueOrNull ?? const [];
-    final library = ref.watch(libraryProvider).valueOrNull;
-    final store = ref.watch(localStoreProvider);
-    final news = library != null && library.answers.any((a) => isNewAnswer(a, store));
-    return {if (invitations.isNotEmpty || news) 2};
-  }
-
   @override
   Widget build(BuildContext context) {
     final snapshot = _snapshot;
@@ -153,7 +141,6 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
       bottomNavigationBar: BookTabs(
         currentIndex: widget.navigationShell.currentIndex,
         onSelected: _select,
-        badges: _badges(),
         shakeTick: _shakeTick,
       ),
     );

@@ -25,9 +25,7 @@ CustomTransitionPage<void> pageTurnPage(GoRouterState state, Widget child, {bool
     reverseTransitionDuration: none ? Duration.zero : Duration(milliseconds: full ? 620 : 200),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       if (!full) return FadeTransition(opacity: animation, child: child);
-      return _EdgeSwipeBack(
-        child: PageTurnTransition(animation: animation, backward: back, child: child),
-      );
+      return PageTurnTransition(animation: animation, backward: back, child: child);
     },
   );
 }
@@ -46,9 +44,7 @@ class PageTurnTransition extends StatelessWidget {
       child: child,
       builder: (context, child) {
         final raw = animation.value.clamp(0.0, 1.0);
-        // Pendant un glissement du doigt, la page suit le doigt sans courbe d'accélération.
-        final dragging = Navigator.maybeOf(context)?.userGestureInProgress ?? false;
-        final p = dragging ? raw : Curves.easeInOutCubic.transform(raw);
+        final p = Curves.easeInOutCubic.transform(raw);
         if (p >= 0.999) return child!;
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -63,88 +59,6 @@ class PageTurnTransition extends StatelessWidget {
           },
         );
       },
-    );
-  }
-}
-
-/// Glisser depuis le bord gauche de la page la ramène vers la droite, comme une vraie page qu'on
-/// retourne : la courbure suit le doigt, et relâcher avant la moitié annule le geste.
-class _EdgeSwipeBack extends StatefulWidget {
-  const _EdgeSwipeBack({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_EdgeSwipeBack> createState() => _EdgeSwipeBackState();
-}
-
-class _EdgeSwipeBackState extends State<_EdgeSwipeBack> {
-  AnimationController? _controller;
-  NavigatorState? _navigator;
-
-  void _start(DragStartDetails details) {
-    final route = ModalRoute.of(context);
-    if (route == null || !route.isCurrent || !route.isActive) return;
-    final navigator = Navigator.of(context);
-    if (!navigator.canPop()) return;
-    // ignore: invalid_use_of_protected_member
-    _controller = route.controller;
-    _navigator = navigator..didStartUserGesture();
-  }
-
-  void _update(DragUpdateDetails details) {
-    final controller = _controller;
-    if (controller == null) return;
-    final width = context.size?.width ?? 1;
-    controller.value = (controller.value - details.primaryDelta! / width).clamp(0.0, 1.0);
-  }
-
-  void _end(DragEndDetails details) {
-    final controller = _controller;
-    final navigator = _navigator;
-    _controller = null;
-    _navigator = null;
-    if (controller == null || navigator == null) return;
-    final velocity = details.primaryVelocity ?? 0;
-    final goBack = velocity > 600 || (velocity > -600 && controller.value < 0.55);
-    if (goBack) {
-      navigator.pop();
-    } else {
-      controller.animateTo(1, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
-    }
-    if (controller.isAnimating) {
-      late AnimationStatusListener listener;
-      listener = (status) {
-        navigator.didStopUserGesture();
-        controller.removeStatusListener(listener);
-      };
-      controller.addStatusListener(listener);
-    } else {
-      navigator.didStopUserGesture();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final edge = MediaQuery.paddingOf(context).left + 22;
-    return Stack(
-      fit: StackFit.passthrough,
-      children: [
-        widget.child,
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: edge,
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onHorizontalDragStart: _start,
-            onHorizontalDragUpdate: _update,
-            onHorizontalDragEnd: _end,
-            onHorizontalDragCancel: () => _end(DragEndDetails(primaryVelocity: 0)),
-          ),
-        ),
-      ],
     );
   }
 }

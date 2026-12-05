@@ -20,6 +20,7 @@ import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/memory_card.dart';
+import '../widgets/page_swipe.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
 
@@ -191,35 +192,25 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
             padding: EdgeInsets.only(top: 18),
             child: EmptyNote('Personne d\'autre n\'a encore écrit cette page.'),
           ),
-        const SizedBox(height: 10),
-        _PageTurner(
-          previous: previous,
-          next: next,
-          onPrevious: () => _goTo(previous, back: true),
-          onNext: () => _goTo(next, back: false),
-        ),
         PageFooter(page),
       ],
     );
 
-    // Glisser depuis le bord droit tourne la page suivante.
-    return Stack(
-      fit: StackFit.expand,
+    // Glisser vers la gauche : page suivante ; vers la droite : page précédente.
+    return Column(
       children: [
-        content,
-        if (next != null)
-          Positioned(
-            right: 0,
-            top: 0,
-            bottom: 0,
-            width: 22,
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onHorizontalDragEnd: (details) {
-                if ((details.primaryVelocity ?? 0) < -250) _goTo(next, back: false);
-              },
-            ),
+        Expanded(
+          child: HorizontalPageSwipe(
+            onNext: next == null ? null : () => _goTo(next, back: false),
+            onPrevious: previous == null ? null : () => _goTo(previous, back: true),
+            child: content,
           ),
+        ),
+        PageTurnerBar(
+          color: color,
+          onPrevious: previous == null ? null : () => _goTo(previous, back: true),
+          onNext: next == null ? null : () => _goTo(next, back: false),
+        ),
       ],
     );
   }
@@ -245,55 +236,6 @@ class _FilterChip extends StatelessWidget {
       side: BorderSide(color: selected ? BookColors.rose : BookColors.line),
       shape: const StadiumBorder(),
     );
-  }
-}
-
-/// Flèches « page précédente / suivante » en bas de page.
-class _PageTurner extends StatelessWidget {
-  const _PageTurner({required this.previous, required this.next, required this.onPrevious, required this.onNext});
-
-  final Question? previous;
-  final Question? next;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget side(Question? q, bool forward, VoidCallback onTap) {
-      if (q == null) return const Expanded(child: SizedBox.shrink());
-      return Expanded(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-            child: Column(
-              crossAxisAlignment: forward ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (!forward) const Icon(Icons.chevron_left_rounded, size: 20, color: BookColors.gold),
-                    Text(forward ? 'PAGE SUIVANTE' : 'PAGE PRÉCÉDENTE', style: BookText.label(size: 10.5)),
-                    if (forward) const Icon(Icons.chevron_right_rounded, size: 20, color: BookColors.gold),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  q.shortTitle.isNotEmpty ? q.shortTitle : q.fullTitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: forward ? TextAlign.right : TextAlign.left,
-                  style: BookText.caption(size: 14),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Row(children: [side(previous, false, onPrevious), const SizedBox(width: 12), side(next, true, onNext)]);
   }
 }
 
@@ -422,7 +364,6 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
     final answer = widget.answer;
     final library = widget.library;
     final author = library.person(answer.userId);
-    final bookmarked = store.isBookmarked(answer.id);
     final note = store.marginNote(answer.id);
     final question = library.question(answer.questionId);
 
@@ -467,9 +408,8 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
             IlluminatedDropCap(text: answer.text, style: BookText.prose(size: widget.mine ? 17.5 : 16.5), color: widget.color),
             const SizedBox(height: 10),
             Row(
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Text(readingTime(answer.text), style: BookText.caption(size: 13, color: BookColors.inkFaint)),
-                const Spacer(),
                 if (widget.mine)
                   GestureDetector(
                     onTap: () => setState(() => _showFullDate = !_showFullDate),
@@ -489,26 +429,7 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            sheet,
-            // Coin corné en haut à droite : on le touche pour mettre la page en signet.
-            Positioned(
-              top: -6,
-              right: -8,
-              child: _DogEar(
-                folded: bookmarked,
-                color: widget.color,
-                onTap: () {
-                  BookFeedback.tap();
-                  store.toggleBookmark(answer.id);
-                  showBookToast(bookmarked ? 'Signet retiré.' : 'Page cornée : elle est dans tes signets (Archives).');
-                },
-              ),
-            ),
-          ],
-        ),
+        sheet,
         if (note != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -617,94 +538,6 @@ class _TornEdgeClipper extends CustomClipper<Path> {
 }
 
 /// Coin de page : replié quand la page est en signet.
-class _DogEar extends StatelessWidget {
-  const _DogEar({required this.folded, required this.color, required this.onTap});
-
-  final bool folded;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: folded ? 'Retirer le signet' : 'Mettre en signet',
-      child: GestureDetector(
-        onTap: onTap,
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Align(
-            alignment: Alignment.topRight,
-            child: AnimatedContainer(
-              duration: BookMotion.scaled(const Duration(milliseconds: 260)),
-              curve: Curves.easeOutBack,
-              width: folded ? 34 : 22,
-              height: folded ? 34 : 22,
-              child: CustomPaint(painter: _DogEarPainter(folded, color)),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DogEarPainter extends CustomPainter {
-  _DogEarPainter(this.folded, this.color);
-
-  final bool folded;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final flap = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    if (!folded) {
-      canvas.drawPath(
-        Path()
-          ..moveTo(0, 0)
-          ..lineTo(size.width, 0)
-          ..lineTo(size.width, size.height)
-          ..close(),
-        Paint()..color = BookColors.paperShade.withValues(alpha: 0.7),
-      );
-      canvas.drawLine(
-        Offset.zero,
-        Offset(size.width, size.height),
-        Paint()
-          ..color = BookColors.paperEdge
-          ..strokeWidth = 1,
-      );
-      return;
-    }
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, 0)
-        ..lineTo(size.width, 0)
-        ..lineTo(size.width, size.height)
-        ..close(),
-      Paint()..color = BookColors.paper,
-    );
-    canvas.drawShadow(flap, Colors.black, 3, false);
-    canvas.drawPath(
-      flap,
-      Paint()
-        ..shader = LinearGradient(
-          colors: [Color.lerp(color, Colors.white, 0.3)!, color],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ).createShader(Offset.zero & size),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_DogEarPainter oldDelegate) => oldDelegate.folded != folded || oldDelegate.color != color;
-}
-
 /// Lettrine enluminée : un petit cadre décoré dans la couleur du chapitre.
 class IlluminatedDropCap extends StatelessWidget {
   const IlluminatedDropCap({super.key, required this.text, required this.style, required this.color});

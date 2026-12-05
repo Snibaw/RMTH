@@ -589,7 +589,7 @@ class _Portrait extends StatelessWidget {
           width: 78,
           child: Column(
             children: [
-              // Petit polaroïd légèrement incliné, punaisé.
+              // Petit polaroïd légèrement incliné.
               Transform.rotate(
                 angle: (label.hashCode % 7 - 3) * 0.018,
                 child: Stack(
@@ -605,14 +605,6 @@ class _Portrait extends StatelessWidget {
                         boxShadow: [BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.15), blurRadius: 4, offset: const Offset(1, 2))],
                       ),
                       child: child,
-                    ),
-                    Positioned(
-                      top: -4,
-                      child: Container(
-                        width: 9,
-                        height: 9,
-                        decoration: const BoxDecoration(color: BookColors.seal, shape: BoxShape.circle),
-                      ),
                     ),
                   ],
                 ),

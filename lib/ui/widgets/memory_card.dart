@@ -31,7 +31,6 @@ class MemoryCard extends ConsumerWidget {
     final author = library.person(answer.userId);
     final mine = answer.userId == library.me.id;
     final isNew = !mine && isNewAnswer(answer, store);
-    final bookmarked = store.isBookmarked(answer.id);
     final note = store.marginNote(answer.id);
 
     final card = Padding(
@@ -87,13 +86,12 @@ class MemoryCard extends ConsumerWidget {
         ),
       ),
     );
-    if (!isNew && !bookmarked) return card;
+    if (!isNew) return card;
     return Stack(
       clipBehavior: Clip.none,
       children: [
         card,
-        if (isNew) const Positioned(top: 8, right: -4, child: NewRibbon()),
-        if (bookmarked) Positioned(top: -4, right: isNew ? 74 : 22, child: const BookmarkRibbon()),
+        const Positioned(top: 8, right: -4, child: NewRibbon()),
       ],
     );
   }

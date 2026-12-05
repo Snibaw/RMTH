@@ -31,23 +31,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   static const _intro = [
     (
       Icons.auto_stories_rounded,
-      'Ton livre',
-      'Chaque question est une page à remplir avec tes souvenirs : ton enfance, tes amours, '
-          'tes recettes, tes voyages… Tu écris comme tu raconterais à voix haute.',
+      'Le livre de tes souvenirs',
+      'Ton enfance, tes premiers amours, la cuisine de ta grand-mère, les voyages qui t\'ont changé… '
+          'Ici, chaque page garde un morceau de ta vie. Tu écris comme si tu racontais à un proche, '
+          'assis à côté de toi.',
       BookColors.terracotta,
     ),
     (
       Icons.family_restroom_rounded,
       'Ta famille',
-      'Tes proches écrivent aussi leur livre. Réunis dans une même famille, vous lisez les pages '
-          'des uns et des autres : le livre de la famille se remplit à plusieurs mains.',
+      'Tes proches racontent aussi leurs souvenirs, et vous lisez les pages des uns et des autres. '
+          'Page après page, vos histoires se répondent et tissent la mémoire de votre famille, '
+          'celle qu\'on transmettra aux suivants.',
       BookColors.rose,
     ),
     (
       Icons.wb_sunny_outlined,
-      'Un souvenir par jour',
-      'Chaque jour, un post-it te propose une question. Quelques lignes suffisent : '
-          'au fil des semaines, ton histoire prend forme.',
+      'Un souvenir à la fois',
+      'Chaque jour, une petite question t\'attend sur un post-it. Quelques lignes suffisent : '
+          'un souvenir après l\'autre, tu laisses à ceux que tu aimes un peu de ton histoire.',
       BookColors.sage,
     ),
   ];

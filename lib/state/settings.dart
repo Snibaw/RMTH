@@ -25,12 +25,7 @@ class AppSettings {
     this.reminderEnabled = false,
     this.reminderHour = 18,
     this.reminderMinute = 0,
-    this.reminderDays = const {1, 2, 3, 4, 5, 6, 7},
-    this.eveningNudge = false,
-    this.dailyChapters = const {},
-    this.ambientDust = true,
-    this.seasonal = true,
-    this.coverOnLaunch = true,
+    this.familyNotify = false,
   });
 
   /// Multiplicateur de la taille du texte, de 0,9 à 1,5, en plus du réglage du téléphone.
@@ -40,19 +35,14 @@ class AppSettings {
   final AnimationLevel animations;
   final bool sounds;
   final bool haptics;
+
+  /// Rappel quotidien : une notification par jour tant que le souvenir du jour n'est pas écrit.
   final bool reminderEnabled;
   final int reminderHour;
   final int reminderMinute;
 
-  /// Jours du rappel, 1 = lundi … 7 = dimanche.
-  final Set<int> reminderDays;
-  final bool eveningNudge;
-
-  /// Chapitres d'où vient le souvenir du jour ; vide = « surprends-moi ».
-  final Set<int> dailyChapters;
-  final bool ambientDust;
-  final bool seasonal;
-  final bool coverOnLaunch;
+  /// Prévenir quand un proche écrit une nouvelle page.
+  final bool familyNotify;
 
   AppSettings copyWith({
     double? textScale,
@@ -64,12 +54,7 @@ class AppSettings {
     bool? reminderEnabled,
     int? reminderHour,
     int? reminderMinute,
-    Set<int>? reminderDays,
-    bool? eveningNudge,
-    Set<int>? dailyChapters,
-    bool? ambientDust,
-    bool? seasonal,
-    bool? coverOnLaunch,
+    bool? familyNotify,
   }) =>
       AppSettings(
         textScale: textScale ?? this.textScale,
@@ -81,12 +66,7 @@ class AppSettings {
         reminderEnabled: reminderEnabled ?? this.reminderEnabled,
         reminderHour: reminderHour ?? this.reminderHour,
         reminderMinute: reminderMinute ?? this.reminderMinute,
-        reminderDays: reminderDays ?? this.reminderDays,
-        eveningNudge: eveningNudge ?? this.eveningNudge,
-        dailyChapters: dailyChapters ?? this.dailyChapters,
-        ambientDust: ambientDust ?? this.ambientDust,
-        seasonal: seasonal ?? this.seasonal,
-        coverOnLaunch: coverOnLaunch ?? this.coverOnLaunch,
+        familyNotify: familyNotify ?? this.familyNotify,
       );
 
   Map<String, Object> toJson() => {
@@ -99,19 +79,12 @@ class AppSettings {
         'reminderEnabled': reminderEnabled,
         'reminderHour': reminderHour,
         'reminderMinute': reminderMinute,
-        'reminderDays': reminderDays.toList(),
-        'eveningNudge': eveningNudge,
-        'dailyChapters': dailyChapters.toList(),
-        'ambientDust': ambientDust,
-        'seasonal': seasonal,
-        'coverOnLaunch': coverOnLaunch,
+        'familyNotify': familyNotify,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     T pick<T extends Enum>(List<T> values, Object? name, T fallback) =>
         values.where((v) => v.name == name).firstOrNull ?? fallback;
-    Set<int> ints(Object? value, Set<int> fallback) =>
-        value is List ? value.whereType<num>().map((e) => e.toInt()).toSet() : fallback;
     const d = AppSettings();
     return AppSettings(
       textScale: (json['textScale'] as num?)?.toDouble().clamp(0.9, 1.5) ?? d.textScale,
@@ -120,15 +93,11 @@ class AppSettings {
       animations: pick(AnimationLevel.values, json['animations'], d.animations),
       sounds: json['sounds'] as bool? ?? d.sounds,
       haptics: json['haptics'] as bool? ?? d.haptics,
-      reminderEnabled: json['reminderEnabled'] as bool? ?? d.reminderEnabled,
+      // L'ancienne « relance du soir » devient le rappel quotidien.
+      reminderEnabled: (json['reminderEnabled'] as bool? ?? false) || (json['eveningNudge'] as bool? ?? false),
       reminderHour: (json['reminderHour'] as num?)?.toInt() ?? d.reminderHour,
       reminderMinute: (json['reminderMinute'] as num?)?.toInt() ?? d.reminderMinute,
-      reminderDays: ints(json['reminderDays'], d.reminderDays),
-      eveningNudge: json['eveningNudge'] as bool? ?? d.eveningNudge,
-      dailyChapters: ints(json['dailyChapters'], d.dailyChapters),
-      ambientDust: json['ambientDust'] as bool? ?? d.ambientDust,
-      seasonal: json['seasonal'] as bool? ?? d.seasonal,
-      coverOnLaunch: json['coverOnLaunch'] as bool? ?? d.coverOnLaunch,
+      familyNotify: json['familyNotify'] as bool? ?? d.familyNotify,
     );
   }
 }

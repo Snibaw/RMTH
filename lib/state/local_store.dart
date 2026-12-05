@@ -36,7 +36,6 @@ class LocalStore extends ChangeNotifier {
   static const _spineColorsKey = 'spineColors';
   static const _shelfOrderKey = 'shelfOrder';
   static const _stampsKey = 'stampsSeen';
-  static const _coverKey = 'coverShownOn';
   static const _backupNoteKey = 'backupNoteDismissed';
   static const _onboardingKey = 'onboardingDone';
   static const _seenKey = 'seenAnswers';
@@ -74,11 +73,6 @@ class LocalStore extends ChangeNotifier {
     await _prefs.setBool(_onboardingKey, true);
     notifyListeners();
   }
-
-  /// La couverture du livre s'affiche une fois par jour au lancement.
-  bool shouldShowCover(DateTime now) => _prefs.getString(_coverKey) != _day(now);
-
-  void markCoverShown(DateTime now) => _prefs.setString(_coverKey, _day(now));
 
   bool get backupNoteDismissed => _prefs.getBool(_backupNoteKey) ?? false;
 
@@ -134,19 +128,8 @@ class LocalStore extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  // Signets et notes de marge
+  // Notes de marge
   // ---------------------------------------------------------------------------
-
-  List<int> get bookmarks => [...?_prefs.getStringList(_bookmarksKey)?.map(int.tryParse).whereType<int>()];
-
-  bool isBookmarked(int answerId) => bookmarks.contains(answerId);
-
-  void toggleBookmark(int answerId) {
-    final list = bookmarks;
-    list.contains(answerId) ? list.remove(answerId) : list.insert(0, answerId);
-    _prefs.setStringList(_bookmarksKey, [for (final id in list) '$id']);
-    notifyListeners();
-  }
 
   Map<String, dynamic> get _notes {
     try {

@@ -14,7 +14,6 @@ import '../../data/models/models.dart';
 import '../../state/daily.dart';
 import '../../state/local_store.dart';
 import '../../state/providers.dart';
-import '../../state/settings.dart';
 import '../widgets/ambiance.dart';
 import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
@@ -51,7 +50,6 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
   Widget build(BuildContext context) {
     final library = widget.library;
     final store = ref.watch(localStoreProvider);
-    final settings = ref.watch(settingsProvider);
     final now = DateTime.now();
     final me = library.me;
     final firstName = me.firstname.isNotEmpty ? me.firstname : me.displayName;
@@ -88,16 +86,6 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
                 ],
               ),
             ),
-            Column(
-              children: [
-                IconButton(
-                  tooltip: 'Réglages',
-                  onPressed: () => context.push('/reglages'),
-                  icon: const Icon(Icons.settings_outlined, color: BookColors.inkSoft),
-                ),
-                if (settings.seasonal) SeasonalSprig(now: now),
-              ],
-            ),
           ],
         ),
         Padding(
@@ -112,10 +100,10 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
           ),
         ),
         if (quote != null) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 24),
           _QuoteOfTheDay(text: quote.$1, author: library.person(quote.$2.userId), onTap: () => context.openQuestion(quote.$2.questionId)),
         ],
-        const SizedBox(height: 22),
+        const SizedBox(height: 34),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -135,7 +123,7 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
             AvatarStack(people: library.knownPeople, size: 32),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 26),
         Row(
           children: [
             Expanded(
@@ -169,21 +157,21 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
           ),
         ],
         if (news.isNotEmpty) ...[
-          const SizedBox(height: 22),
+          const SizedBox(height: 40),
           _NewsSinceLastVisit(news: news, library: library),
         ],
         if (library.myPagesCount >= 3 && !store.backupNoteDismissed) ...[
-          const SizedBox(height: 22),
+          const SizedBox(height: 40),
           _BackupNote(onDismiss: store.dismissBackupNote),
         ],
-        const SizedBox(height: 28),
+        const SizedBox(height: 44),
         const _DailyNote(),
         _ContinueShortcut(library: library, store: store),
         if (yearAgo.isNotEmpty) ...[
-          const OrnamentDivider(label: 'Il y a un an', padding: EdgeInsets.only(top: 26, bottom: 12)),
+          const OrnamentDivider(label: 'Il y a un an', padding: EdgeInsets.only(top: 44, bottom: 16)),
           _YearAgo(answer: yearAgo.first, library: library),
         ],
-        const OrnamentDivider(label: 'Sommaire', padding: EdgeInsets.only(top: 26, bottom: 14)),
+        const OrnamentDivider(label: 'Sommaire', padding: EdgeInsets.only(top: 44, bottom: 14)),
         if (library.categories.isEmpty) const EmptyNote('Le sommaire est encore vide.'),
         for (final c in started)
           TableOfContentsEntry(category: c, number: library.chapterNumber(c.id), library: library),
@@ -202,7 +190,6 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
       ],
     );
 
-    if (!settings.ambientDust) return page;
     return Stack(children: [page, const Positioned.fill(child: DustLayer())]);
   }
 }
@@ -363,7 +350,7 @@ class _ContinueShortcut extends StatelessWidget {
           );
 
     return Padding(
-      padding: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.only(top: 40),
       child: PaperSheet(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         onTap: onTap,

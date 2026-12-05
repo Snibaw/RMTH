@@ -4,7 +4,6 @@ import '../data/library.dart';
 import '../data/models/models.dart';
 import 'local_store.dart';
 import 'providers.dart';
-import 'settings.dart';
 
 /// Le souvenir du jour : une question retenue pour la journée, même une fois écrite.
 class DailyPick {
@@ -19,12 +18,8 @@ const _pinKey = 'daily_question';
 
 String _today(DateTime now) => '${now.year}-${now.month}-${now.day}';
 
-List<Question> _candidates(Library library, LocalStore store, AppSettings settings, DateTime now) {
-  var list = library.questions.where((q) => !library.isWrittenByMe(q.id)).toList();
-  if (settings.dailyChapters.isNotEmpty) {
-    final filtered = list.where((q) => settings.dailyChapters.contains(q.categoryId)).toList();
-    if (filtered.isNotEmpty) list = filtered;
-  }
+List<Question> _candidates(Library library, LocalStore store, DateTime now) {
+  final list = library.questions.where((q) => !library.isWrittenByMe(q.id)).toList();
   final skipped = store.skippedQuestions(now);
   final kept = list.where((q) => !skipped.contains(q.id)).toList();
   return kept.isNotEmpty ? kept : list;
@@ -39,7 +34,6 @@ Question? _pick(List<Question> candidates, DateTime now, int salt, {int? avoid})
 
 final dailyPickProvider = Provider<AsyncValue<DailyPick?>>((ref) {
   final store = ref.watch(localStoreProvider);
-  final settings = ref.watch(settingsProvider);
   final prefs = ref.watch(sharedPrefsProvider);
   return ref.watch(libraryProvider).whenData((library) {
     final now = DateTime.now();
@@ -50,7 +44,7 @@ final dailyPickProvider = Provider<AsyncValue<DailyPick?>>((ref) {
       question = library.question(int.tryParse(pinned[1]) ?? -1);
     }
     if (question == null) {
-      question = _pick(_candidates(library, store, settings, now), now, 0);
+      question = _pick(_candidates(library, store, now), now, 0);
       if (question != null) prefs.setString(_pinKey, '$today:${question.id}');
     }
     if (question == null) return null;
@@ -79,9 +73,8 @@ class DailyActions {
     } else if (!store.drawAnother(now)) {
       return null;
     }
-    final settings = _ref.read(settingsProvider);
     final next = _pick(
-      _candidates(library, store, settings, now),
+      _candidates(library, store, now),
       now,
       store.drawsToday(now) + (skip ? 50 : 0),
       avoid: current.id,

@@ -25,6 +25,7 @@ dependencies:
   flutter_tts: ^4.2.5
   mobile_scanner: ^7.5.0
   audioplayers: ^6.8.1
+  workmanager: ^0.10.10
 
 dev_dependencies:
   flutter_test:

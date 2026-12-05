@@ -8,13 +8,13 @@ import '../../core/services/book_feedback.dart';
 import '../../core/services/reminders.dart';
 import '../../core/theme/book_theme.dart';
 import '../../data/library.dart';
+import '../../state/daily.dart';
 import '../../state/local_store.dart';
 import '../../state/providers.dart';
 import '../../state/settings.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
-import '../widgets/paper.dart';
 
 const appVersion = '0.2.0';
 
@@ -38,7 +38,8 @@ class SettingsScreen extends ConsumerWidget {
       set(change);
       final next = ref.read(settingsProvider);
       if (next.reminderEnabled) await Reminders.requestPermission();
-      await Reminders.applySettings(next);
+      final pick = ref.read(dailyPickProvider).valueOrNull;
+      await Reminders.scheduleDaily(next, todayWritten: pick?.written ?? false, question: pick?.question.fullTitle);
     }
 
     return Scaffold(
@@ -98,35 +99,17 @@ class SettingsScreen extends ConsumerWidget {
             },
             onChanged: (v) => set((s) => s.copyWith(animations: v)),
           ),
-          _Switch(
-            title: 'Couverture au lancement',
-            subtitle: 'Le livre s\'ouvre sur sa couverture, une fois par jour',
-            value: settings.coverOnLaunch,
-            onChanged: (v) => set((s) => s.copyWith(coverOnLaunch: v)),
-          ),
-          _Switch(
-            title: 'Poussière dans la lumière',
-            subtitle: 'Quelques grains qui flottent sur l\'accueil',
-            value: settings.ambientDust,
-            onChanged: (v) => set((s) => s.copyWith(ambientDust: v)),
-          ),
-          _Switch(
-            title: 'Saisons et fêtes',
-            subtitle: 'Un brin de houx en décembre, du muguet le 1er mai…',
-            value: settings.seasonal,
-            onChanged: (v) => set((s) => s.copyWith(seasonal: v)),
-          ),
 
-          const _Section('Rappels'),
+          const _Section('Notifications'),
           _Switch(
             title: 'Rappel quotidien',
             subtitle: settings.reminderEnabled
-                ? 'À ${_time(settings.reminderHour, settings.reminderMinute)}, les jours choisis'
-                : 'Une notification pour penser à écrire',
+                ? "Chaque jour à ${_time(settings.reminderHour, settings.reminderMinute)}, si le souvenir du jour n'est pas encore écrit"
+                : "Une notification par jour pour le souvenir du jour, s'il n'est pas encore écrit",
             value: settings.reminderEnabled,
             onChanged: (v) => setReminders((s) => s.copyWith(reminderEnabled: v)),
           ),
-          if (settings.reminderEnabled) ...[
+          if (settings.reminderEnabled)
             _Tile(
               icon: Icons.schedule_rounded,
               title: 'Heure du rappel',
@@ -141,61 +124,15 @@ class SettingsScreen extends ConsumerWidget {
                 await setReminders((s) => s.copyWith(reminderHour: picked.hour, reminderMinute: picked.minute));
               },
             ),
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 10, top: 2),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (var d = 1; d <= 7; d++)
-                    _Pill(
-                      label: const ['L', 'M', 'M', 'J', 'V', 'S', 'D'][d - 1],
-                      selected: settings.reminderDays.contains(d),
-                      onTap: () {
-                        final days = {...settings.reminderDays};
-                        days.contains(d) ? days.remove(d) : days.add(d);
-                        if (days.isEmpty) return;
-                        setReminders((s) => s.copyWith(reminderDays: days));
-                      },
-                    ),
-                ],
-              ),
-            ),
-          ],
           _Switch(
-            title: 'Relance du soir',
-            subtitle: 'Un mot doux à 20 h si le souvenir du jour n\'est pas écrit',
-            value: settings.eveningNudge,
+            title: 'Quand mes proches écrivent',
+            subtitle: "Être prévenu quand quelqu'un de ta famille répond à une question",
+            value: settings.familyNotify,
             onChanged: (v) async {
-              set((s) => s.copyWith(eveningNudge: v));
+              set((s) => s.copyWith(familyNotify: v));
               if (v) await Reminders.requestPermission();
+              await Reminders.watchFamily(v);
             },
-          ),
-
-          const _Section('Souvenir du jour'),
-          Text('Il vient des chapitres choisis :', style: BookText.caption(size: 15)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _Pill(
-                label: 'Surprends-moi',
-                selected: settings.dailyChapters.isEmpty,
-                onTap: () => set((s) => s.copyWith(dailyChapters: {})),
-              ),
-              for (final c in library?.categories ?? const [])
-                _Pill(
-                  label: c.title,
-                  color: c.color,
-                  selected: settings.dailyChapters.contains(c.id),
-                  onTap: () {
-                    final ids = {...settings.dailyChapters};
-                    ids.contains(c.id) ? ids.remove(c.id) : ids.add(c.id);
-                    set((s) => s.copyWith(dailyChapters: ids));
-                  },
-                ),
-            ],
           ),
 
           const _Section('Sons et vibrations'),
@@ -247,28 +184,6 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          const _Section('À propos'),
-          PaperSheet(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Raconte-moi ton histoire', style: BookText.heading(size: 21)),
-                const SizedBox(height: 8),
-                Text(
-                  'Un livre de souvenirs qu\'on écrit en famille, une page par jour. '
-                  'Chacun répond aux questions de son côté, et le livre de la famille se remplit '
-                  'des histoires de tous.',
-                  style: BookText.body(size: 15.5, color: BookColors.inkSoft),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Deuxième édition, réécrite à partir de la première version du projet. '
-                  'Polices Lora, Nunito, Caveat et Atkinson Hyperlegible (licence OFL).',
-                  style: BookText.caption(size: 14),
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 40),
         ],
       ),
@@ -369,11 +284,9 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = destructive ? BookColors.seal : BookColors.ink;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: PaperSheet(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    return _Row(
         onTap: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
         child: Row(
           children: [
             Icon(icon, color: destructive ? BookColors.seal : BookColors.leather, size: 22),
@@ -390,7 +303,6 @@ class _Tile extends StatelessWidget {
             if (onTap != null) const Icon(Icons.chevron_right_rounded, color: BookColors.inkFaint),
           ],
         ),
-      ),
     );
   }
 }
@@ -405,10 +317,8 @@ class _Switch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: PaperSheet(
-        padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+    return _Row(
+        padding: const EdgeInsets.fromLTRB(4, 8, 0, 8),
         onTap: () => onChanged(!value),
         child: Row(
           children: [
@@ -429,6 +339,27 @@ class _Switch extends StatelessWidget {
             ),
           ],
         ),
+    );
+  }
+}
+
+/// Une ligne de réglage, posée directement sur la page, séparée par un trait fin.
+class _Row extends StatelessWidget {
+  const _Row({required this.child, required this.padding, this.onTap});
+
+  final Widget child;
+  final EdgeInsets padding;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: padding,
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: BookColors.line, width: 0.8))),
+        child: child,
       ),
     );
   }
@@ -466,16 +397,14 @@ class _Choice<T> extends StatelessWidget {
 }
 
 class _Pill extends StatelessWidget {
-  const _Pill({required this.label, required this.selected, required this.onTap, this.color});
+  const _Pill({required this.label, required this.selected, required this.onTap});
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  final Color? color;
-
   @override
   Widget build(BuildContext context) {
-    final accent = color ?? BookColors.terracotta;
+    const accent = BookColors.terracotta;
     return Material(
       color: selected ? accent.withValues(alpha: 0.85) : BookColors.paperLight,
       shape: StadiumBorder(side: BorderSide(color: selected ? accent : BookColors.line)),
@@ -503,9 +432,8 @@ class _TextSizeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PaperSheet(
-      accent: BookColors.rose,
-      padding: const EdgeInsets.fromLTRB(22, 14, 14, 10),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 0, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -57,7 +57,6 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   bool _dirty = false;
   bool _saving = false;
   bool _allowPop = false;
-  bool _focus = false;
   bool _showPrompts = false;
   bool _showFamily = false;
   bool _restoredDraft = false;
@@ -347,10 +346,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                       label: 'CHAPITRE ${toRoman(chapter)}  ·  PAGE ${library.pageNumber(question.id)}',
                       color: color,
                       saving: _saving,
-                      focus: _focus,
                       onClose: _saving ? null : _close,
                       onSave: _saving ? null : () => _save(library),
-                      onToggleFocus: () => setState(() => _focus = !_focus),
                     ),
                     Expanded(
                       child: SingleChildScrollView(
@@ -360,7 +357,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(question.fullTitle, style: BookText.display(size: 28)),
-                            if (!_focus) ...[
+                            ...[
                               const SizedBox(height: 8),
                               Text(
                                 '${library.me.displayName}, le ${formatFrenchDate(DateTime.now())}',
@@ -518,19 +515,15 @@ class _TopBar extends StatelessWidget {
     required this.label,
     required this.color,
     required this.saving,
-    required this.focus,
     required this.onClose,
     required this.onSave,
-    required this.onToggleFocus,
   });
 
   final String label;
   final Color color;
   final bool saving;
-  final bool focus;
   final VoidCallback? onClose;
   final VoidCallback? onSave;
-  final VoidCallback onToggleFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -543,11 +536,7 @@ class _TopBar extends StatelessWidget {
             onPressed: onClose,
             icon: const Icon(Icons.close_rounded, color: BookColors.inkSoft),
           ),
-          IconButton(
-            tooltip: focus ? 'Quitter le mode concentration' : 'Mode concentration',
-            onPressed: onToggleFocus,
-            icon: Icon(focus ? Icons.center_focus_strong_rounded : Icons.center_focus_weak_rounded, color: BookColors.inkSoft),
-          ),
+          const SizedBox(width: 48),
           Expanded(
             child: Text(label, textAlign: TextAlign.center, style: BookText.label(size: 11, color: BookColors.deepen(color, 0.3))),
           ),
@@ -595,7 +584,7 @@ class _BottomBar extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              words == 0 ? 'Page blanche' : '${pluralize(words, 'mot')}  ·  ${readingTime('x ' * words)}',
+              words == 0 ? 'Page blanche' : pluralize(words, 'mot'),
               style: BookText.caption(size: 13.5),
             ),
           ),

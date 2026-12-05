@@ -33,11 +33,9 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final store = ref.read(localStoreProvider);
-    _showCover = ref.read(settingsProvider).coverOnLaunch &&
-        store.onboardingDone &&
-        Reminders.launchRoute == null &&
-        store.shouldShowCover(DateTime.now());
-    if (_showCover) store.markCoverShown(DateTime.now());
+    // La couverture s'ouvre à chaque lancement (sauf si l'on arrive par une notification).
+    _showCover = store.onboardingDone && Reminders.launchRoute == null;
+    Reminders.watchFamily(ref.read(settingsProvider).familyNotify);
   }
 
   @override
@@ -79,15 +77,17 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     ref.listen<int>(networkErrorProvider, (previous, next) => _showOfflineDialog());
-    // Relance du soir : reprogrammée à chaque fois que le souvenir du jour change.
+    // Rappel quotidien : reprogrammé à chaque fois que le souvenir du jour change (ou est écrit).
     ref.listen(dailyPickProvider, (previous, next) {
-      final settings = ref.read(settingsProvider);
       final pick = next.valueOrNull;
-      Reminders.scheduleEveningNudge(
-        enabled: settings.eveningNudge && pick != null && !pick.written,
-        questionId: pick?.question.id,
-        question: pick?.question.fullTitle,
-      );
+      if (pick == null) return;
+      Reminders.scheduleDaily(ref.read(settingsProvider), todayWritten: pick.written, question: pick.question.fullTitle);
+    });
+    // Les pages vues dans l'app ne feront pas l'objet d'une notification « mes proches ont écrit ».
+    ref.listen(libraryProvider, (previous, next) {
+      final library = next.valueOrNull;
+      if (library == null) return;
+      Reminders.rememberKnownAnswers(ref.read(sharedPrefsProvider), library.answers.map((a) => a.id));
     });
 
     final settings = ref.watch(settingsProvider);

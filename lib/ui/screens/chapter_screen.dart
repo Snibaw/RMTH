@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' hide Family;
+import 'package:go_router/go_router.dart';
 
 import '../../core/router/navigation.dart';
 import '../../core/theme/book_theme.dart';
@@ -13,6 +14,7 @@ import '../widgets/avatars.dart';
 import 'home_screen.dart' show RibbonProgress;
 import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
+import '../widgets/page_swipe.dart';
 import '../widgets/paper.dart';
 
 class ChapterScreen extends ConsumerWidget {
@@ -133,7 +135,7 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
             child: Wrap(
               spacing: 6,
               children: [
-                for (final (f, label) in [(_Filter.all, 'Toutes'), (_Filter.blank, 'Pages blanches'), (_Filter.written, 'Écrites')])
+                for (final (f, label) in [(_Filter.all, 'Toutes'), (_Filter.blank, 'À raconter'), (_Filter.written, 'Déjà racontées')])
                   ChoiceChip(
                     label: Text(label),
                     selected: _filter == f,
@@ -154,13 +156,43 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
         for (final question in questions) _QuestionEntry(question: question, library: library, color: color),
       ],
     );
-    if (!_confetti) return page;
+    final index = library.categories.indexWhere((c) => c.id == category.id);
+    final previous = index > 0 ? library.categories[index - 1] : null;
+    final next = index >= 0 && index < library.categories.length - 1 ? library.categories[index + 1] : null;
+
+    // Glisser vers la gauche : chapitre suivant ; vers la droite : chapitre précédent.
+    final body = Column(
+      children: [
+        Expanded(
+          child: HorizontalPageSwipe(
+            onNext: next == null ? null : () => _goTo(next, back: false),
+            onPrevious: previous == null ? null : () => _goTo(previous, back: true),
+            child: page,
+          ),
+        ),
+        PageTurnerBar(
+          color: color,
+          previousLabel: 'Chapitre précédent',
+          nextLabel: 'Chapitre suivant',
+          onPrevious: previous == null ? null : () => _goTo(previous, back: true),
+          onNext: next == null ? null : () => _goTo(next, back: false),
+        ),
+      ],
+    );
+    if (!_confetti) return body;
     return Stack(
       children: [
-        page,
+        body,
         Positioned.fill(child: PaperConfetti(onDone: () => setState(() => _confetti = false))),
       ],
     );
+  }
+
+  void _goTo(Category target, {required bool back}) {
+    BookFeedback.play(BookSound.page);
+    final segments = GoRouterState.of(context).uri.pathSegments;
+    final root = segments.isEmpty ? '/accueil' : '/${segments.first}';
+    context.pushReplacement('$root/chapitre/${target.id}', extra: {'back': back});
   }
 }
 

@@ -7,7 +7,8 @@ import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../state/providers.dart';
 
-/// Couverture en cuir au lancement (une fois par jour) : elle s'ouvre au premier toucher.
+/// Couverture du livre au lancement. Elle pivote sur sa reliure (à gauche) et vient vers soi en
+/// s'ouvrant, comme un vrai livre : on la touche, ou on la tire du doigt de droite à gauche.
 class LaunchCover extends ConsumerStatefulWidget {
   const LaunchCover({super.key, required this.onOpened});
 
@@ -18,12 +19,12 @@ class LaunchCover extends ConsumerStatefulWidget {
 }
 
 class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: BookMotion.scaled(const Duration(milliseconds: 900)),
-  )..addStatusListener((status) {
+  late final AnimationController _controller = AnimationController(vsync: this)
+    ..addStatusListener((status) {
       if (status == AnimationStatus.completed) widget.onOpened();
     });
+
+  bool _played = false;
 
   @override
   void dispose() {
@@ -31,14 +32,43 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
     super.dispose();
   }
 
-  void _open() {
-    if (_controller.isAnimating) return;
+  void _feedback() {
+    if (_played) return;
+    _played = true;
     BookFeedback.play(BookSound.page);
     BookFeedback.light();
+  }
+
+  void _open({double velocity = 0}) {
+    _feedback();
     if (BookMotion.none) {
       widget.onOpened();
+      return;
+    }
+    final remaining = 1 - _controller.value;
+    final base = BookMotion.scaled(const Duration(milliseconds: 1250)).inMilliseconds;
+    final fast = velocity.abs() > 600;
+    _controller.animateTo(
+      1,
+      duration: Duration(milliseconds: math.max(1, (base * remaining * (fast ? 0.6 : 1)).round())),
+      curve: _controller.value == 0 ? Curves.easeInOutSine : Curves.easeOutCubic,
+    );
+  }
+
+  void _dragUpdate(DragUpdateDetails details, double width) {
+    if (BookMotion.none) return;
+    _feedback();
+    _controller.value = (_controller.value - details.primaryDelta! / (width * 0.8)).clamp(0.0, 1.0);
+  }
+
+  void _dragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (BookMotion.none || velocity < -250 || _controller.value > 0.3) {
+      _open(velocity: velocity);
     } else {
-      _controller.forward();
+      // Pas assez tirée : la couverture retombe doucement.
+      _controller.animateTo(0, duration: const Duration(milliseconds: 420), curve: Curves.easeOutBack);
+      _played = false;
     }
   }
 
@@ -47,35 +77,68 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
     final me = ref.watch(sessionProvider).valueOrNull;
     final name = me == null ? '' : (me.firstname.isNotEmpty ? me.displayName : '');
     return Positioned.fill(
-      child: GestureDetector(
-        onTap: _open,
-        onHorizontalDragEnd: (_) => _open(),
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) {
-            final t = Curves.easeInOutCubic.transform(_controller.value);
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                // Page de garde, découverte derrière la couverture.
-                Opacity(opacity: (1 - t).clamp(0, 1) * 0.0 + (t < 1 ? 1 : 0), child: const ColoredBox(color: Colors.transparent)),
-                Transform(
-                  alignment: Alignment.centerLeft,
-                  transform: Matrix4.identity()
-                    ..setEntry(3, 2, 0.0012)
-                    ..rotateY(-t * math.pi * 0.55),
-                  child: Opacity(opacity: (1 - t * 1.1).clamp(0.0, 1.0), child: child),
-                ),
-              ],
-            );
-          },
-          child: _Cover(name: name),
-        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _open(),
+            onHorizontalDragUpdate: (d) => _dragUpdate(d, width),
+            onHorizontalDragEnd: _dragEnd,
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) {
+                final t = _controller.value;
+                final angle = t * math.pi * 0.5;
+                // Ombre portée par la couverture sur la première page, qui s'efface en l'ouvrant.
+                final shade = (1 - t) * 0.35;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    IgnorePointer(child: ColoredBox(color: BookColors.leatherDark.withValues(alpha: shade))),
+                    Transform(
+                      alignment: Alignment.centerLeft,
+                      transform: Matrix4.identity()
+                        // Perspective douce, proportionnelle à la largeur : la couverture vient vers
+                        // soi sans jamais se déformer ni passer de l'autre côté.
+                        ..setEntry(3, 2, 0.4 / width)
+                        ..rotateY(-angle),
+                      child: Opacity(
+                        opacity: t < 0.82 ? 1 : (1 - (t - 0.82) / 0.18).clamp(0.0, 1.0),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            child!,
+                            // La lumière glisse sur la toile quand la couverture pivote.
+                            IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Colors.white.withValues(alpha: 0.10 * math.sin(angle)),
+                                      Colors.black.withValues(alpha: 0.28 * math.sin(angle)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+              child: _Cover(name: name),
+            ),
+          );
+        },
       ),
     );
   }
 }
 
+/// La couverture : une toile rose poudré, une reliure plus sombre à gauche, et une étiquette crème.
 class _Cover extends StatelessWidget {
   const _Cover({required this.name});
 
@@ -83,55 +146,159 @@ class _Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const gilt = Color(0xFFE8C98E);
+    const cloth = Color(0xFFD99A8B);
+    const clothDeep = Color(0xFFC07F70);
+    const gilt = Color(0xFFF3DDB3);
+    const label = Color(0xFFFFF8EA);
     return DecoratedBox(
       decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment(-0.2, -0.3),
-          radius: 1.3,
-          colors: [Color(0xFFB4806A), Color(0xFF8E5D4B), Color(0xFF6B4336)],
-          stops: [0, 0.6, 1],
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFE3AA9B), cloth, clothDeep],
+          stops: [0, 0.55, 1],
         ),
       ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border.all(color: gilt.withValues(alpha: 0.7), width: 1.5),
-              borderRadius: BorderRadius.circular(6),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const CustomPaint(painter: _ClothPainter()),
+          // Reliure : bande plus sombre avec deux nervures et une couture.
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 34,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [clothDeep.withValues(alpha: 1), const Color(0xFFCB8B7C), clothDeep.withValues(alpha: 0.0)],
+                  stops: const [0, 0.7, 1],
+                ),
+              ),
+              child: const CustomPaint(painter: _StitchPainter()),
             ),
+          ),
+          SafeArea(
             child: Padding(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.fromLTRB(58, 30, 30, 30),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  border: Border.all(color: gilt.withValues(alpha: 0.4), width: 0.8),
-                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: gilt.withValues(alpha: 0.75), width: 1.2),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.auto_stories_rounded, color: gilt, size: 46),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Raconte-moi\nton histoire',
-                      textAlign: TextAlign.center,
-                      style: BookText.display(size: 40, color: gilt).copyWith(letterSpacing: 1),
+                    const Spacer(flex: 3),
+                    // Étiquette crème collée au centre, comme sur un album de famille.
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 26),
+                      padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+                      decoration: BoxDecoration(
+                        color: label,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: BookColors.goldLight, width: 1),
+                        boxShadow: [
+                          BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.22), blurRadius: 14, offset: const Offset(0, 6)),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Raconte-moi\nton histoire',
+                            textAlign: TextAlign.center,
+                            style: BookText.display(size: 36, color: BookColors.ink).copyWith(height: 1.15),
+                          ),
+                          const SizedBox(height: 14),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(width: 40, height: 1, color: BookColors.terracotta.withValues(alpha: 0.6)),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 10),
+                                child: Icon(Icons.favorite_rounded, size: 14, color: BookColors.rose),
+                              ),
+                              Container(width: 40, height: 1, color: BookColors.terracotta.withValues(alpha: 0.6)),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            name.isEmpty ? 'Le livre de mes souvenirs' : 'Les souvenirs de\n$name',
+                            textAlign: TextAlign.center,
+                            style: BookText.hand(size: 27, color: BookColors.terracotta),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 18),
-                    Container(width: 120, height: 1, color: gilt.withValues(alpha: 0.6)),
-                    const SizedBox(height: 18),
-                    if (name.isNotEmpty)
-                      Text('Le livre de $name', textAlign: TextAlign.center, style: BookText.caption(size: 20, color: gilt)),
-                    const SizedBox(height: 60),
-                    Text('Touche pour ouvrir', style: BookText.label(size: 12, color: gilt.withValues(alpha: 0.8))),
+                    const Spacer(flex: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.touch_app_outlined, size: 18, color: label.withValues(alpha: 0.9)),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Touche la couverture pour ouvrir ton livre',
+                          style: BookText.body(size: 15, color: label.withValues(alpha: 0.95)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 26),
                   ],
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
+}
+
+/// Grain très léger de la toile.
+class _ClothPainter extends CustomPainter {
+  const _ClothPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.05)
+      ..strokeWidth = 1;
+    for (double y = 0; y < size.height; y += 4) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+    paint.color = Colors.black.withValues(alpha: 0.025);
+    for (double x = 0; x < size.width; x += 5) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Couture et nervures de la reliure.
+class _StitchPainter extends CustomPainter {
+  const _StitchPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stitch = Paint()
+      ..color = const Color(0xFFF3DDB3).withValues(alpha: 0.7)
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+    final x = size.width - 8;
+    for (double y = 12; y < size.height - 12; y += 14) {
+      canvas.drawLine(Offset(x, y), Offset(x, y + 7), stitch);
+    }
+    final rib = Paint()
+      ..color = Colors.black.withValues(alpha: 0.10)
+      ..strokeWidth = 3;
+    for (final f in [0.18, 0.82]) {
+      canvas.drawLine(Offset(0, size.height * f), Offset(size.width - 12, size.height * f), rib);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
