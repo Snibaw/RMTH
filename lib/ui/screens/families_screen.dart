@@ -435,7 +435,7 @@ class _Bookshelf extends ConsumerWidget {
             family: family,
             pages: library.pagesInFamily(family.id),
             color: spineColorOf(family, store),
-            hasNews: library.latestAnswers(familyId: family.id, limit: 50).any((a) => isNewAnswer(a, store)),
+            hasNews: library.latestAnswers(familyId: family.id, limit: 50).any((a) => a.userId != library.me.id && isNewAnswer(a, store)),
             dropIn: fresh.contains(family.id),
             onLongPress: () => _peek(context, family),
           ),

@@ -56,7 +56,8 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
     if (_author != null) list = list.where((a) => a.userId == _author);
     if (_family != null) {
       final ids = library.memberIdsOf(_family!);
-      list = list.where((a) => ids.contains(a.userId));
+      // Filtrer par famille montre les pages de ses membres, sans les siennes.
+      list = list.where((a) => ids.contains(a.userId) && a.userId != library.me.id);
     }
     return list.toList();
   }

@@ -232,9 +232,10 @@ class _Cover extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 48),
+                    // L'invitation se pose au début du tiers bas de la couverture.
+                    const Spacer(flex: 2),
                     const _BobbingHint(color: label),
-                    const Spacer(flex: 4),
+                    const Spacer(flex: 3),
                   ],
                 ),
               ),

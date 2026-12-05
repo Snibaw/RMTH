@@ -57,7 +57,7 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
     final percent = (library.myProgress * 100).round();
     final streak = library.streakOf(me.id, now);
     final quote = library.quoteOfTheDay(now);
-    final news = library.answers.where((a) => isNewAnswer(a, store)).toList()
+    final news = library.answers.where((a) => a.userId != me.id && isNewAnswer(a, store)).toList()
       ..sort((a, b) => (b.lastUpdated ?? now).compareTo(a.lastUpdated ?? now));
     final writtenToday = library.answersBy(me.id).any((a) {
       final d = a.lastUpdated?.toLocal();
