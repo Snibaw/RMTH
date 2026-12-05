@@ -143,9 +143,9 @@ class _Tab extends StatelessWidget {
               ),
             ],
           ),
-          padding: EdgeInsets.only(top: topPadding + 3, bottom: bottomPadding + 3, left: 4, right: 4),
+          padding: EdgeInsets.only(top: topPadding + 1, bottom: bottomPadding + 5, left: 4, right: 4),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
               Icon(item.icon, size: 20, color: foreground),
               const SizedBox(height: 1),

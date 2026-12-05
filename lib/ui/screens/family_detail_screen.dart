@@ -24,7 +24,8 @@ class FamilyDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
-  bool _showMembers = false;
+  /// Auteur dont on affiche les souvenirs (null = toute la famille).
+  int? _author;
 
   Future<void> _invite(Family family) async {
     final values = await showBookTextInput(
@@ -73,6 +74,78 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
     );
   }
 
+  /// Liste complète des membres (profil, retrait par le fondateur, invitation, départ),
+  /// dans une feuille qui remonte du bas plutôt qu'au milieu de la page.
+  void _showMembersSheet(int familyId) {
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: BookColors.paperLight,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (sheetContext) => Consumer(
+        builder: (context, ref, _) {
+          final library = ref.watch(libraryProvider).valueOrNull;
+          final family = library?.family(familyId);
+          if (library == null || family == null) return const SizedBox(height: 120);
+          final isOwner = family.ownerId == library.me.id;
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.75),
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(color: BookColors.paperEdge, borderRadius: BorderRadius.circular(2)),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text('Membres de « ${family.name} »', style: BookText.heading(size: 22)),
+                  const SizedBox(height: 8),
+                  for (final member in family.members)
+                    _MemberRow(
+                      member: member,
+                      pages: library.pagesWrittenBy(member.id),
+                      isFounder: member.id == family.ownerId,
+                      onOpen: () {
+                        Navigator.of(sheetContext).pop();
+                        this.context.openReader(member.id);
+                      },
+                      onRemove: isOwner && member.id != library.me.id ? () => _remove(family, member) : null,
+                    ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => _invite(family),
+                        icon: const Icon(Icons.person_add_alt_1_outlined, size: 19),
+                        label: const Text('Inviter un proche'),
+                      ),
+                      const Spacer(),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: BookColors.seal),
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          _leave(family);
+                        },
+                        icon: const Icon(Icons.logout_rounded, size: 19),
+                        label: const Text('Quitter'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AsyncBook<Library>(
@@ -88,7 +161,8 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
         }
         final isOwner = family.ownerId == library.me.id;
         final days = daysSince(family.createdAt);
-        final memories = library.latestAnswers(familyId: family.id, limit: 20);
+        final author = _author == null ? null : family.members.where((m) => m.id == _author).firstOrNull;
+        final memories = library.latestAnswers(familyId: family.id, userId: author?.id, limit: 20);
 
         return BookPage(
           backLabel: 'Familles',
@@ -116,42 +190,38 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                 Expanded(child: StatTile(label: 'Jours', value: days?.toString() ?? '—', color: BookColors.rose)),
               ],
             ),
-            const SizedBox(height: 26),
-            _IndexTabs(
-              showMembers: _showMembers,
-              onChanged: (value) => setState(() => _showMembers = value),
+            OrnamentDivider(label: 'Les auteurs', padding: const EdgeInsets.only(top: 26, bottom: 10)),
+            _AuthorsStrip(
+              family: family,
+              library: library,
+              selected: _author,
+              onSelect: (id) => setState(() => _author = _author == id ? null : id),
+              onInvite: () => _invite(family),
             ),
-            const SizedBox(height: 18),
-            if (!_showMembers) ...[
-              if (memories.isEmpty) const EmptyNote('Aucun souvenir pour l\'instant dans ce volume.'),
-              for (final answer in memories) MemoryCard(answer: answer, library: library),
-            ] else
-              for (final member in family.members)
-                _MemberRow(
-                  member: member,
-                  pages: library.pagesWrittenBy(member.id),
-                  isFounder: member.id == family.ownerId,
-                  onRemove: isOwner && member.id != library.me.id ? () => _remove(family, member) : null,
-                ),
-            const OrnamentDivider(padding: EdgeInsets.only(top: 22, bottom: 18)),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              runSpacing: 8,
-              spacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => _invite(family),
-                  icon: const Icon(Icons.person_add_alt_1_outlined, size: 19),
-                  label: const Text('Inviter un proche'),
-                ),
-                TextButton.icon(
-                  style: TextButton.styleFrom(foregroundColor: BookColors.seal),
-                  onPressed: () => _leave(family),
-                  icon: const Icon(Icons.logout_rounded, size: 19),
-                  label: const Text('Quitter'),
-                ),
-              ],
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => _showMembersSheet(family.id),
+                icon: const Icon(Icons.people_alt_outlined, size: 18),
+                label: Text(isOwner ? 'Gérer les membres' : 'Voir les membres'),
+              ),
             ),
+            OrnamentDivider(
+              label: author == null ? 'Souvenirs' : 'Souvenirs de ${author.firstname.isNotEmpty ? author.firstname : author.displayName}',
+              padding: const EdgeInsets.only(top: 6, bottom: 14),
+            ),
+            if (author != null)
+              Center(
+                child: TextButton(
+                  onPressed: () => setState(() => _author = null),
+                  child: const Text('Voir les souvenirs de toute la famille'),
+                ),
+              ),
+            if (memories.isEmpty)
+              EmptyNote(author == null
+                  ? 'Aucun souvenir pour l\'instant dans ce volume.'
+                  : 'Pas encore de souvenir écrit par cette personne.'),
+            for (final answer in memories) MemoryCard(answer: answer, library: library),
           ],
         );
       },
@@ -159,72 +229,126 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
   }
 }
 
-/// Onglets d'index, comme ceux qui dépassent sur la tranche d'un carnet.
-class _IndexTabs extends StatelessWidget {
-  const _IndexTabs({required this.showMembers, required this.onChanged});
+/// Bandeau horizontal des membres, comme une rangée de portraits : toucher un portrait
+/// filtre les souvenirs sur cette personne, le dernier rond sert à inviter un proche.
+class _AuthorsStrip extends StatelessWidget {
+  const _AuthorsStrip({
+    required this.family,
+    required this.library,
+    required this.selected,
+    required this.onSelect,
+    required this.onInvite,
+  });
 
-  final bool showMembers;
-  final ValueChanged<bool> onChanged;
+  final Family family;
+  final Library library;
+  final int? selected;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onInvite;
 
   @override
   Widget build(BuildContext context) {
-    Widget tab(String label, IconData icon, bool selected, VoidCallback onTap) {
-      return Expanded(
-        child: GestureDetector(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            padding: const EdgeInsets.symmetric(vertical: 11),
-            decoration: BoxDecoration(
-              color: selected ? BookColors.rose : BookColors.paperLight.withValues(alpha: 0.6),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
-              border: Border.all(color: selected ? BookColors.rose : BookColors.line),
+    return SizedBox(
+      height: 104,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        children: [
+          for (final member in family.members)
+            _Portrait(
+              label: member.firstname.isNotEmpty ? member.firstname : member.displayName,
+              caption: pluralize(library.pagesWrittenBy(member.id), 'page'),
+              selected: member.id == selected,
+              dimmed: selected != null && member.id != selected,
+              onTap: () => onSelect(member.id),
+              child: PersonAvatar(person: member, size: 54),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 18, color: selected ? BookColors.paperLight : BookColors.inkSoft),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: BookText.body(size: 15.5, color: selected ? BookColors.paperLight : BookColors.inkSoft)
-                      .copyWith(fontWeight: FontWeight.w600),
-                ),
-              ],
+          _Portrait(
+            label: 'Inviter',
+            caption: 'un proche',
+            selected: false,
+            dimmed: false,
+            onTap: onInvite,
+            child: Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: BookColors.paperLight,
+                border: Border.all(color: BookColors.rose.withValues(alpha: 0.7), width: 1.6),
+              ),
+              child: const Icon(Icons.person_add_alt_1_rounded, color: BookColors.rose, size: 24),
             ),
           ),
-        ),
-      );
-    }
+        ],
+      ),
+    );
+  }
+}
 
-    return Column(
-      children: [
-        Row(
-          children: [
-            tab('Souvenirs', Icons.auto_stories_outlined, !showMembers, () => onChanged(false)),
-            const SizedBox(width: 6),
-            tab('Membres', Icons.people_alt_outlined, showMembers, () => onChanged(true)),
-          ],
+class _Portrait extends StatelessWidget {
+  const _Portrait({
+    required this.label,
+    required this.caption,
+    required this.selected,
+    required this.dimmed,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String label;
+  final String caption;
+  final bool selected;
+  final bool dimmed;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 200),
+        opacity: dimmed ? 0.45 : 1,
+        child: SizedBox(
+          width: 78,
+          child: Column(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: selected ? BookColors.rose : Colors.transparent, width: 2.2),
+                ),
+                child: child,
+              ),
+              const SizedBox(height: 4),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BookText.body(size: 14.5).copyWith(fontWeight: FontWeight.w600)),
+              Text(caption, maxLines: 1, style: BookText.caption(size: 12.5)),
+            ],
+          ),
         ),
-        Container(height: 2, color: BookColors.rose),
-      ],
+      ),
     );
   }
 }
 
 class _MemberRow extends StatelessWidget {
-  const _MemberRow({required this.member, required this.pages, required this.isFounder, this.onRemove});
+  const _MemberRow({required this.member, required this.pages, required this.isFounder, required this.onOpen, this.onRemove});
 
   final Person member;
   final int pages;
   final bool isFounder;
+  final VoidCallback onOpen;
   final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
     final joined = member.joinedAt == null ? '' : ' · arrivé·e le ${formatFrenchDate(member.joinedAt)}';
     return InkWell(
-      onTap: () => context.openReader(member.id),
+      onTap: onOpen,
       borderRadius: BorderRadius.circular(6),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
