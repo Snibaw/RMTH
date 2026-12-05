@@ -35,7 +35,11 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
     final store = ref.read(localStoreProvider);
     // La couverture s'ouvre à chaque lancement (sauf si l'on arrive par une notification).
     _showCover = store.onboardingDone && Reminders.launchRoute == null;
-    Reminders.watchFamily(ref.read(settingsProvider).familyNotify);
+    final settings = ref.read(settingsProvider);
+    Reminders.watchFamily(settings.familyNotify);
+    if (store.onboardingDone && settings.reminderEnabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => Reminders.requestPermission());
+    }
   }
 
   @override

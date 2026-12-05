@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/services/book_feedback.dart';
+import '../../core/services/reminders.dart';
 import '../../core/theme/book_theme.dart';
 import '../../state/local_store.dart';
 import '../../state/providers.dart';
+import '../../state/settings.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
@@ -76,6 +78,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       await runBookAction(() => ref.read(bookActionsProvider).rename(first, last));
     }
     await ref.read(localStoreProvider).setOnboardingDone();
+    await _askNotifications();
     if (!mounted) return;
     setState(() => _saving = false);
     context.go('/accueil');
@@ -85,7 +88,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final done = await recoverBook(context, ref);
     if (!done || !mounted) return;
     await ref.read(localStoreProvider).setOnboardingDone();
+    await _askNotifications();
     if (mounted) context.go('/accueil');
+  }
+
+  /// Le rappel quotidien est actif par défaut : on demande l'autorisation d'envoyer des notifications.
+  Future<void> _askNotifications() async {
+    if (ref.read(settingsProvider).reminderEnabled) await Reminders.requestPermission();
   }
 
   @override

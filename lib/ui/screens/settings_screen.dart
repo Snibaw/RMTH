@@ -154,10 +154,11 @@ class SettingsScreen extends ConsumerWidget {
           const _Section('Données'),
           _Tile(
             icon: Icons.refresh_rounded,
-            title: 'Tout recharger',
+            title: 'Synchroniser avec le serveur',
+            subtitle: 'Récupère les dernières pages de ta famille',
             onTap: () {
               retryEverything(ref);
-              showBookToast('Le livre est rechargé.');
+              showBookToast('Livre synchronisé.');
             },
           ),
           _Tile(

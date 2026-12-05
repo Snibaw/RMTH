@@ -16,6 +16,7 @@ class BookPage extends StatelessWidget {
     this.onRefresh,
     this.tint,
     this.backLabel,
+    this.bottom,
     this.padding = const EdgeInsets.fromLTRB(26, 18, 22, 28),
   });
 
@@ -25,6 +26,9 @@ class BookPage extends StatelessWidget {
 
   /// Affiche un bouton retour avec ce libellé quand il est non nul.
   final String? backLabel;
+
+  /// Posé en bas de la page, sur le même papier, hors du défilement (flèches de pages).
+  final Widget? bottom;
   final EdgeInsetsGeometry padding;
 
   @override
@@ -47,10 +51,11 @@ class BookPage extends StatelessWidget {
         child: scroll,
       );
     }
-    return PaperBackground(
-      tint: tint,
-      child: SafeArea(bottom: false, child: scroll),
-    );
+    Widget page = SafeArea(bottom: false, child: scroll);
+    if (bottom != null) page = Column(children: [Expanded(child: page), bottom!]);
+    // Pas de retour par balayage : on revient en arrière avec le bouton en haut à gauche.
+    if (backLabel != null) page = PopScope(canPop: false, child: page);
+    return PaperBackground(tint: tint, child: page);
   }
 }
 

@@ -13,9 +13,12 @@ import '../../core/theme/book_theme.dart';
 import '../widgets/book_tabs.dart';
 
 class ShellScreen extends ConsumerStatefulWidget {
-  const ShellScreen({super.key, required this.navigationShell});
+  const ShellScreen({super.key, required this.navigationShell, required this.location});
 
   final StatefulNavigationShell navigationShell;
+
+  /// Adresse actuelle, pour savoir si l'on est entré dans une sous-page.
+  final String location;
 
   @override
   ConsumerState<ShellScreen> createState() => _ShellScreenState();
@@ -47,9 +50,26 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
 
   bool _switching = false;
 
+  /// Nombre de sous-pages ouvertes depuis le lancement, et sa valeur quand on a quitté chaque onglet.
+  /// Revenir sur un onglet le rouvre là où on l'avait laissé, sauf si entre-temps on est entré dans
+  /// une sous-page d'un autre onglet : il revient alors à sa page principale, pour ne pas se perdre.
+  int _deepVisits = 0;
+  final _leftAt = <int, int>{};
+
+  @override
+  void didUpdateWidget(ShellScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final sameTab = oldWidget.navigationShell.currentIndex == widget.navigationShell.currentIndex;
+    final path = Uri.parse(widget.location).pathSegments;
+    if (sameTab && oldWidget.location != widget.location && path.length > 1) _deepVisits++;
+  }
+
   Future<void> _select(int index) async {
     final shell = widget.navigationShell;
     final current = shell.currentIndex;
+    final left = _leftAt[index];
+    final reset = left != null && _deepVisits > left;
+    if (index != current) _leftAt[current] = _deepVisits;
     if (index == current) {
       // Toucher l'onglet actif revient au début de la section, avec une petite secousse.
       BookFeedback.tap();
@@ -64,7 +84,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
     _endFlip();
     if (!BookMotion.full) {
       _switching = false;
-      shell.goBranch(index);
+      shell.goBranch(index, initialLocation: reset);
       return;
     }
     var image = _takeSnapshot();
@@ -78,7 +98,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
       image?.dispose();
       return;
     }
-    shell.goBranch(index);
+    shell.goBranch(index, initialLocation: reset);
     if (image == null) return;
 
     setState(() {

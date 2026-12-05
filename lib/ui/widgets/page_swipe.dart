@@ -42,7 +42,7 @@ class _HorizontalPageSwipeState extends State<HorizontalPageSwipe> {
   }
 }
 
-/// Les deux flèches « précédente / suivante », posées en bas de la page.
+/// Les deux flèches « précédente / suivante », discrètes, posées en bas de la page sur le papier.
 class PageTurnerBar extends StatelessWidget {
   const PageTurnerBar({
     super.key,
@@ -61,28 +61,28 @@ class PageTurnerBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = BookColors.deepen(color, 0.35);
+    final ink = BookColors.inkSoft.withValues(alpha: 0.75);
     Widget side(String label, bool forward, VoidCallback? onTap) {
       if (onTap == null) return const Expanded(child: SizedBox.shrink());
       return Expanded(
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(20),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
             child: Row(
               mainAxisAlignment: forward ? MainAxisAlignment.end : MainAxisAlignment.start,
               children: [
-                if (!forward) Icon(Icons.chevron_left_rounded, size: 24, color: ink),
+                if (!forward) Icon(Icons.chevron_left_rounded, size: 20, color: ink),
                 Flexible(
                   child: Text(
-                    label.toUpperCase(),
+                    label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: BookText.label(size: 12, color: ink),
+                    style: BookText.caption(size: 14.5, color: ink).copyWith(fontStyle: FontStyle.italic),
                   ),
                 ),
-                if (forward) Icon(Icons.chevron_right_rounded, size: 24, color: ink),
+                if (forward) Icon(Icons.chevron_right_rounded, size: 20, color: ink),
               ],
             ),
           ),
@@ -90,15 +90,9 @@ class PageTurnerBar extends StatelessWidget {
       );
     }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: BookColors.paperLight.withValues(alpha: 0.92),
-        border: const Border(top: BorderSide(color: BookColors.line, width: 0.8)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 2, 12, 2),
-        child: Row(children: [side(previousLabel, false, onPrevious), side(nextLabel, true, onNext)]),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Row(children: [side(previousLabel, false, onPrevious), side(nextLabel, true, onNext)]),
     );
   }
 }

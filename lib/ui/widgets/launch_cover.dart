@@ -7,8 +7,8 @@ import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../state/providers.dart';
 
-/// Couverture du livre au lancement. Elle pivote sur sa reliure (à gauche) et vient vers soi en
-/// s'ouvrant, comme un vrai livre : on la touche, ou on la tire du doigt de droite à gauche.
+/// Couverture du livre au lancement. Elle pivote sur sa reliure (à gauche) en s'ouvrant :
+/// on touche n'importe où, ou on la tire du doigt de droite à gauche.
 class LaunchCover extends ConsumerStatefulWidget {
   const LaunchCover({super.key, required this.onOpened});
 
@@ -99,10 +99,10 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
                     Transform(
                       alignment: Alignment.centerLeft,
                       transform: Matrix4.identity()
-                        // Perspective douce, proportionnelle à la largeur : la couverture vient vers
-                        // soi sans jamais se déformer ni passer de l'autre côté.
-                        ..setEntry(3, 2, 0.4 / width)
-                        ..rotateY(-angle),
+                        // Perspective douce, proportionnelle à la largeur : la couverture pivote sur
+                        // sa reliure et s'éloigne vers la gauche sans se déformer.
+                        ..setEntry(3, 2, 0.5 / width)
+                        ..rotateY(angle),
                       child: Opacity(
                         opacity: t < 0.82 ? 1 : (1 - (t - 0.82) / 0.18).clamp(0.0, 1.0),
                         child: Stack(
@@ -138,7 +138,7 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
   }
 }
 
-/// La couverture : une toile rose poudré, une reliure plus sombre à gauche, et une étiquette crème.
+/// La couverture : une toile lin rosé très doux, une reliure plus sombre à gauche, et une étiquette crème.
 class _Cover extends StatelessWidget {
   const _Cover({required this.name});
 
@@ -146,8 +146,8 @@ class _Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const cloth = Color(0xFFD99A8B);
-    const clothDeep = Color(0xFFC07F70);
+    const cloth = Color(0xFFC9B3A7);
+    const clothDeep = Color(0xFFB09A8E);
     const gilt = Color(0xFFF3DDB3);
     const label = Color(0xFFFFF8EA);
     return DecoratedBox(
@@ -155,7 +155,7 @@ class _Cover extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFE3AA9B), cloth, clothDeep],
+          colors: [Color(0xFFD6C3B8), cloth, clothDeep],
           stops: [0, 0.55, 1],
         ),
       ),
@@ -172,7 +172,7 @@ class _Cover extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [clothDeep.withValues(alpha: 1), const Color(0xFFCB8B7C), clothDeep.withValues(alpha: 0.0)],
+                  colors: [clothDeep.withValues(alpha: 1), const Color(0xFFBDA699), clothDeep.withValues(alpha: 0.0)],
                   stops: const [0, 0.7, 1],
                 ),
               ),
@@ -217,7 +217,7 @@ class _Cover extends StatelessWidget {
                               Container(width: 40, height: 1, color: BookColors.terracotta.withValues(alpha: 0.6)),
                               const Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 10),
-                                child: Icon(Icons.favorite_rounded, size: 14, color: BookColors.rose),
+                                child: Icon(Icons.auto_stories_outlined, size: 16, color: BookColors.terracotta),
                               ),
                               Container(width: 40, height: 1, color: BookColors.terracotta.withValues(alpha: 0.6)),
                             ],
@@ -232,17 +232,7 @@ class _Cover extends StatelessWidget {
                       ),
                     ),
                     const Spacer(flex: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.touch_app_outlined, size: 18, color: label.withValues(alpha: 0.9)),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Touche la couverture pour ouvrir ton livre',
-                          style: BookText.body(size: 15, color: label.withValues(alpha: 0.95)),
-                        ),
-                      ],
-                    ),
+                    const _BobbingHint(color: label),
                     const SizedBox(height: 26),
                   ],
                 ),
@@ -301,4 +291,52 @@ class _StitchPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// « Appuie n'importe où pour commencer », qui flotte doucement de haut en bas.
+class _BobbingHint extends StatefulWidget {
+  const _BobbingHint({required this.color});
+
+  final Color color;
+
+  @override
+  State<_BobbingHint> createState() => _BobbingHintState();
+}
+
+class _BobbingHintState extends State<_BobbingHint> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (!BookMotion.none) _controller.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = Curves.easeInOutSine.transform(_controller.value);
+        return Transform.translate(
+          offset: Offset(0, -8 * t),
+          child: Opacity(opacity: 0.7 + 0.3 * t, child: child),
+        );
+      },
+      child: Text(
+        "Appuie n'importe où pour commencer",
+        textAlign: TextAlign.center,
+        style: BookText.body(size: 16, color: widget.color),
+      ),
+    );
+  }
 }

@@ -81,7 +81,7 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       pageBuilder: (context, state) => pageTurnPage(state, FamilyReaderScreen(familyId: _id(state, 'familyId'))),
     ),
     StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) => ShellScreen(navigationShell: navigationShell),
+      builder: (context, state, navigationShell) => ShellScreen(navigationShell: navigationShell, location: state.uri.toString()),
       branches: [
         _branch('/accueil', (context, state) => const HomeScreen()),
         _branch('/archives', (context, state) => const ArchivesScreen()),

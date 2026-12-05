@@ -95,10 +95,21 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
     final done = library.myPagesIn(category.id);
     final complete = library.isChapterComplete(category.id);
 
+    final index = library.categories.indexWhere((c) => c.id == category.id);
+    final previous = index > 0 ? library.categories[index - 1] : null;
+    final next = index >= 0 && index < library.categories.length - 1 ? library.categories[index + 1] : null;
+
     final page = BookPage(
       backLabel: 'Sommaire',
       tint: category.pageColor,
       onRefresh: () => refreshBook(ref),
+      bottom: PageTurnerBar(
+        color: color,
+        previousLabel: 'Chapitre précédent',
+        nextLabel: 'Chapitre suivant',
+        onPrevious: previous == null ? null : () => _goTo(previous, back: true),
+        onNext: next == null ? null : () => _goTo(next, back: false),
+      ),
       children: [
         const SizedBox(height: 12),
         Center(child: ChapterLabel(number, color: color)),
@@ -135,7 +146,7 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
             child: Wrap(
               spacing: 6,
               children: [
-                for (final (f, label) in [(_Filter.all, 'Toutes'), (_Filter.blank, 'À raconter'), (_Filter.written, 'Déjà racontées')])
+                for (final (f, label) in [(_Filter.all, 'Toutes'), (_Filter.blank, 'Non répondues'), (_Filter.written, 'Déjà répondues')])
                   ChoiceChip(
                     label: Text(label),
                     selected: _filter == f,
@@ -156,28 +167,12 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
         for (final question in questions) _QuestionEntry(question: question, library: library, color: color),
       ],
     );
-    final index = library.categories.indexWhere((c) => c.id == category.id);
-    final previous = index > 0 ? library.categories[index - 1] : null;
-    final next = index >= 0 && index < library.categories.length - 1 ? library.categories[index + 1] : null;
 
     // Glisser vers la gauche : chapitre suivant ; vers la droite : chapitre précédent.
-    final body = Column(
-      children: [
-        Expanded(
-          child: HorizontalPageSwipe(
-            onNext: next == null ? null : () => _goTo(next, back: false),
-            onPrevious: previous == null ? null : () => _goTo(previous, back: true),
-            child: page,
-          ),
-        ),
-        PageTurnerBar(
-          color: color,
-          previousLabel: 'Chapitre précédent',
-          nextLabel: 'Chapitre suivant',
-          onPrevious: previous == null ? null : () => _goTo(previous, back: true),
-          onNext: next == null ? null : () => _goTo(next, back: false),
-        ),
-      ],
+    final body = HorizontalPageSwipe(
+      onNext: next == null ? null : () => _goTo(next, back: false),
+      onPrevious: previous == null ? null : () => _goTo(previous, back: true),
+      child: page,
     );
     if (!_confetti) return body;
     return Stack(

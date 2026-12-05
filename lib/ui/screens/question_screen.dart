@@ -128,6 +128,11 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
       backLabel: category?.title ?? 'Retour',
       tint: category?.pageColor,
       onRefresh: () => refreshBook(ref),
+      bottom: PageTurnerBar(
+        color: color,
+        onPrevious: previous == null ? null : () => _goTo(previous, back: true),
+        onNext: next == null ? null : () => _goTo(next, back: false),
+      ),
       children: [
         ChapterLabel(chapter, suffix: 'PAGE $page', color: color),
         const SizedBox(height: 10),
@@ -197,21 +202,10 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
     );
 
     // Glisser vers la gauche : page suivante ; vers la droite : page précédente.
-    return Column(
-      children: [
-        Expanded(
-          child: HorizontalPageSwipe(
-            onNext: next == null ? null : () => _goTo(next, back: false),
-            onPrevious: previous == null ? null : () => _goTo(previous, back: true),
-            child: content,
-          ),
-        ),
-        PageTurnerBar(
-          color: color,
-          onPrevious: previous == null ? null : () => _goTo(previous, back: true),
-          onNext: next == null ? null : () => _goTo(next, back: false),
-        ),
-      ],
+    return HorizontalPageSwipe(
+      onNext: next == null ? null : () => _goTo(next, back: false),
+      onPrevious: previous == null ? null : () => _goTo(previous, back: true),
+      child: content,
     );
   }
 }
