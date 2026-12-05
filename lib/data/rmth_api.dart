@@ -1,28 +1,63 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../core/api/api_client.dart';
+import '../core/api/api_exception.dart';
 import 'models/json.dart';
 import 'models/models.dart';
 
 /// Endpoints de l'API RMTH. Les méthodes d'action renvoient le `user_message` du serveur.
+///
+/// Les lectures gardent leur dernière réponse sur le téléphone : sans réseau, on relit cette copie
+/// (lecture hors ligne) et seules l'écriture et les invitations demandent une connexion.
 class RmthApi {
-  RmthApi(this._client);
+  RmthApi(this._client, {SharedPreferences? cache, this.onOffline, this.onOnline}) : _cache = cache;
 
   final ApiClient _client;
+  final SharedPreferences? _cache;
+  final void Function()? onOffline;
+  final void Function()? onOnline;
+
+  Future<Json> _read(String key, Future<ApiResponse> Function(bool silent) call) async {
+    final cache = _cache;
+    final cached = cache?.getString('cache_$key');
+    try {
+      final response = await call(cached != null);
+      await cache?.setString('cache_$key', jsonEncode(response.json));
+      onOnline?.call();
+      return response.json;
+    } on ApiException catch (e) {
+      if (!e.isNetwork || cached == null) rethrow;
+      onOffline?.call();
+      return Map<String, dynamic>.from(jsonDecode(cached) as Map);
+    }
+  }
+
+  /// Vide les copies locales (réglage « Vider le cache »).
+  Future<void> clearCache() async {
+    final cache = _cache;
+    if (cache == null) return;
+    for (final key in cache.getKeys().where((k) => k.startsWith('cache_')).toList()) {
+      await cache.remove(key);
+    }
+  }
 
   // Catalogue
   Future<List<Category>> getCategories() async {
-    final response = await _client.get('categories');
-    return asJsonList(response.json['data']).map(Category.fromJson).toList();
+    final json = await _read('categories', (silent) => _client.get('categories', silent: silent));
+    return asJsonList(json['data']).map(Category.fromJson).toList();
   }
 
   Future<List<Question>> getQuestions() async {
-    final response = await _client.get('questions');
-    return asJsonList(response.json['data']).map(Question.fromJson).toList();
+    final json = await _read('questions', (silent) => _client.get('questions', silent: silent));
+    return asJsonList(json['data']).map(Question.fromJson).toList();
   }
 
   // Réponses
   Future<List<Answer>> getAnswers(int userId) async {
-    final response = await _client.get('answers', body: {'userId': userId});
-    return asJsonList(response.json['data']).map(Answer.fromJson).toList();
+    final json = await _read('answers_$userId', (silent) => _client.get('answers', body: {'userId': userId}, silent: silent));
+    return asJsonList(json['data']).map(Answer.fromJson).toList();
   }
 
   Future<String?> postAnswer(int userId, int questionId, String text) async {
@@ -46,6 +81,12 @@ class RmthApi {
   }
 
   Future<Person> getUser(int userId) async {
+    final json = await _read('user_$userId', (silent) => _client.post('user/info', body: {'userId': userId}, silent: silent));
+    return Person.fromJson(json);
+  }
+
+  /// Vérifie un numéro de lecteur auprès du serveur, sans copie locale (« Retrouver mon livre »).
+  Future<Person> lookupUser(int userId) async {
     final response = await _client.post('user/info', body: {'userId': userId});
     return Person.fromJson(response.json);
   }
@@ -61,8 +102,8 @@ class RmthApi {
 
   // Familles (« circles » côté API)
   Future<List<Family>> getFamilies(int userId) async {
-    final response = await _client.post('circles/list', body: {'userId': userId});
-    return asJsonList(response.json['data']).map(Family.fromJson).toList();
+    final json = await _read('circles_$userId', (silent) => _client.post('circles/list', body: {'userId': userId}, silent: silent));
+    return asJsonList(json['data']).map(Family.fromJson).toList();
   }
 
   Future<String?> createFamily(int userId, String name) async {
@@ -90,8 +131,11 @@ class RmthApi {
 
   // Invitations
   Future<List<Invitation>> getIncomingInvitations(int userId) async {
-    final response = await _client.post('circles/invitations', body: {'userId': userId});
-    return asJsonList(response.json['incoming']).map(Invitation.fromJson).toList();
+    final json = await _read(
+      'invitations_$userId',
+      (silent) => _client.post('circles/invitations', body: {'userId': userId}, silent: silent),
+    );
+    return asJsonList(json['incoming']).map(Invitation.fromJson).toList();
   }
 
   Future<String?> acceptInvitation(int userId, int invitationId) async {

@@ -20,9 +20,26 @@ class NetworkErrorNotifier extends Notifier<int> {
 
 final networkErrorProvider = NotifierProvider<NetworkErrorNotifier, int>(NetworkErrorNotifier.new);
 
+/// Vrai quand les données affichées viennent de la copie locale (pas de réseau).
+class OfflineNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool value) {
+    if (state != value) state = value;
+  }
+}
+
+final offlineProvider = NotifierProvider<OfflineNotifier, bool>(OfflineNotifier.new);
+
 final apiProvider = Provider<RmthApi>((ref) {
   final client = ApiClient(onNetworkError: () => ref.read(networkErrorProvider.notifier).report());
-  return RmthApi(client);
+  return RmthApi(
+    client,
+    cache: ref.watch(sharedPrefsProvider),
+    onOffline: () => Future.microtask(() => ref.read(offlineProvider.notifier).set(true)),
+    onOnline: () => Future.microtask(() => ref.read(offlineProvider.notifier).set(false)),
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -53,6 +70,15 @@ class SessionNotifier extends AsyncNotifier<Person> {
     final user = await api.createUser();
     await prefs.setInt(_userIdKey, user.id);
     return user;
+  }
+
+  /// Reprend un livre existant à partir de son numéro de lecteur (nouveau téléphone).
+  /// Lève une [ApiException] si le numéro est inconnu.
+  Future<Person> adopt(int userId) async {
+    final person = await ref.read(apiProvider).lookupUser(userId);
+    await ref.read(sharedPrefsProvider).setInt(_userIdKey, person.id);
+    ref.invalidateSelf();
+    return person;
   }
 
   Future<String?> rename(String firstname, String lastname) async {
@@ -166,6 +192,19 @@ class BookActions {
     final message = await _api.postAnswer(await _me(), questionId, text);
     await _reload([answersProvider]);
     return message;
+  }
+
+  /// Efface toutes les pages du lecteur, une par une (l'API n'a pas de suppression groupée).
+  Future<int> deleteAllMyAnswers() async {
+    final me = await _me();
+    final answers = await _ref.read(answersProvider.future);
+    var count = 0;
+    for (final answer in answers.where((a) => a.userId == me)) {
+      await _api.deleteAnswer(me, answer.id);
+      count++;
+    }
+    await _reload([answersProvider]);
+    return count;
   }
 
   Future<String?> deleteAnswer(int answerId) async {

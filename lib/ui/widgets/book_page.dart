@@ -101,7 +101,7 @@ class AsyncBook<T> extends ConsumerWidget {
       data: builder,
       loading: () => BookPage(
         backLabel: backLabel,
-        children: const [SizedBox(height: 160), Center(child: _TurningPages())],
+        children: const [SizedBox(height: 20), PseudoTextLoader()],
       ),
       error: (error, _) => BookPage(
         backLabel: backLabel,
@@ -127,21 +127,108 @@ class AsyncBook<T> extends ConsumerWidget {
   }
 }
 
-class _TurningPages extends StatelessWidget {
-  const _TurningPages();
+/// Chargement en faux texte : une page de lignes grisées qui pulse doucement.
+class PseudoTextLoader extends StatefulWidget {
+  const PseudoTextLoader({super.key, this.lines = 14});
+
+  final int lines;
+
+  @override
+  State<PseudoTextLoader> createState() => _PseudoTextLoaderState();
+}
+
+class _PseudoTextLoaderState extends State<PseudoTextLoader> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+
+  @override
+  void initState() {
+    super.initState();
+    if (!BookMotion.none) _pulse.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const SizedBox(
-          width: 34,
-          height: 34,
-          child: CircularProgressIndicator(strokeWidth: 2, color: BookColors.gold),
+    final widths = [0.35, 0.8, 1.0, 0.95, 0.6, 0.0, 1.0, 0.92, 0.97, 0.4, 0.0, 0.88, 1.0, 0.7];
+    return Semantics(
+      label: 'Chargement du livre',
+      child: AnimatedBuilder(
+        animation: _pulse,
+        builder: (context, _) => Opacity(
+          opacity: 0.45 + 0.4 * Curves.easeInOut.transform(_pulse.value),
+          child: LayoutBuilder(
+            builder: (context, constraints) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(width: 70, height: 7, decoration: _bar(BookColors.gold.withValues(alpha: 0.45))),
+                const SizedBox(height: 14),
+                Container(width: constraints.maxWidth * 0.62, height: 18, decoration: _bar(BookColors.ink.withValues(alpha: 0.18))),
+                const SizedBox(height: 30),
+                for (var i = 0; i < widget.lines; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Container(
+                      width: constraints.maxWidth * widths[i % widths.length],
+                      height: widths[i % widths.length] == 0 ? 4 : 8,
+                      decoration: _bar(widths[i % widths.length] == 0 ? Colors.transparent : BookColors.inkSoft.withValues(alpha: 0.14)),
+                    ),
+                  ),
+                const SizedBox(height: 10),
+                Center(child: Text('On feuillette le livre…', style: BookText.caption(size: 15))),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: 16),
-        Text('On feuillette le livre…', style: BookText.caption(size: 16)),
-      ],
+      ),
+    );
+  }
+
+  static BoxDecoration _bar(Color color) => BoxDecoration(color: color, borderRadius: BorderRadius.circular(5));
+}
+
+/// État vide illustré : un petit dessin (bougie, tiroir, plume…) et une phrase.
+class IllustratedEmpty extends StatelessWidget {
+  const IllustratedEmpty({super.key, required this.icon, required this.text, this.title, this.action});
+
+  final IconData icon;
+  final String? title;
+  final String text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+      child: Column(
+        children: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(
+                width: 92,
+                height: 92,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(colors: [BookColors.ochre.withValues(alpha: 0.22), Colors.transparent]),
+                ),
+              ),
+              Icon(icon, size: 48, color: BookColors.leather.withValues(alpha: 0.75)),
+            ],
+          ),
+          if (title != null) ...[
+            const SizedBox(height: 8),
+            Text(title!, textAlign: TextAlign.center, style: BookText.heading(size: 21)),
+          ],
+          const SizedBox(height: 6),
+          Text(text, textAlign: TextAlign.center, style: BookText.caption(size: 15.5)),
+          if (action != null) ...[const SizedBox(height: 14), action!],
+        ],
+      ),
     );
   }
 }

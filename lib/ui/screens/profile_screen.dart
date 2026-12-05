@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/library.dart';
 import '../../data/models/models.dart';
+import '../../core/router/navigation.dart';
+import '../../state/local_store.dart';
 import '../../state/providers.dart';
+import '../widgets/stamps.dart';
+import 'home_screen.dart' show RibbonProgress;
+import 'settings_screen.dart' show renameMe;
 import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
@@ -18,20 +24,6 @@ class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key, this.userId});
 
   final int? userId;
-
-  Future<void> _rename(BuildContext context, WidgetRef ref, Person me) async {
-    final values = await showBookTextInput(
-      context,
-      title: 'Ton nom dans le livre',
-      fields: [
-        BookField(label: 'Prénom', initialValue: me.firstname),
-        BookField(label: 'Nom', initialValue: me.lastname),
-      ],
-      confirmLabel: 'Enregistrer',
-    );
-    if (values == null) return;
-    await runBookAction(() => ref.read(bookActionsProvider).rename(values[0], values[1]), successFallback: 'Nom mis à jour.');
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,7 +45,9 @@ class ProfileScreen extends ConsumerWidget {
             _ExLibris(
               person: person,
               isMe: isMe,
-              onRename: isMe ? () => _rename(context, ref, library.me) : null,
+              onRename: isMe ? () => renameMe(context, ref) : null,
+              onSettings: isMe ? () => context.push('/reglages') : null,
+              onCard: isMe ? () => context.push('/carte') : null,
             ),
             const SizedBox(height: 20),
             Row(
@@ -65,6 +59,34 @@ class ProfileScreen extends ConsumerWidget {
                 Expanded(child: StatTile(label: 'Jours', value: days?.toString() ?? '—', color: BookColors.slate)),
               ],
             ),
+            const SizedBox(height: 12),
+            _RichStats(library: library, person: person),
+            if (!isMe) ..._unread(context, ref, library, person),
+            if (isMe) ...[
+              const OrnamentDivider(label: 'Mes chapitres', padding: EdgeInsets.only(top: 26, bottom: 12)),
+              for (final c in library.categories)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: InkWell(
+                    onTap: () => context.openChapter(c.id),
+                    child: Row(
+                      children: [
+                        SizedBox(width: 110, child: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: BookText.body(size: 14.5))),
+                        const SizedBox(width: 8),
+                        Expanded(child: RibbonProgress(value: library.myProgressIn(c.id), color: c.color ?? BookColors.chapter(library.chapterNumber(c.id) - 1))),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 46,
+                          child: Text('${library.myPagesIn(c.id)}/${library.questionsOf(c.id).length}',
+                              textAlign: TextAlign.right, style: BookText.caption(size: 13)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const OrnamentDivider(label: 'Carnet de timbres', padding: EdgeInsets.only(top: 22, bottom: 12)),
+              StampBook(library: library),
+            ],
             OrnamentDivider(
               label: isMe ? 'Tes derniers souvenirs' : 'Ses derniers souvenirs',
               padding: const EdgeInsets.only(top: 28, bottom: 18),
@@ -77,15 +99,73 @@ class ProfileScreen extends ConsumerWidget {
       },
     );
   }
+
+  /// Profil d'un proche : ses pages que tu n'as pas encore ouvertes.
+  List<Widget> _unread(BuildContext context, WidgetRef ref, Library library, Person person) {
+    final store = ref.watch(localStoreProvider);
+    final unread = library.answersBy(person.id).where((a) => !store.isSeen(a.id, a.lastUpdated)).toList();
+    if (unread.isEmpty) return const [];
+    return [
+      OrnamentDivider(label: 'Pas encore lues (${unread.length})', padding: const EdgeInsets.only(top: 26, bottom: 14)),
+      for (final a in unread.take(5)) MemoryCard(answer: a, library: library),
+    ];
+  }
+}
+
+/// Statistiques enrichies : mots écrits, chapitre préféré, plus longue et première page.
+class _RichStats extends StatelessWidget {
+  const _RichStats({required this.library, required this.person});
+
+  final Library library;
+  final Person person;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = library.wordsWrittenBy(person.id);
+    final favorite = library.favoriteChapterOf(person.id);
+    final longest = library.longestAnswerOf(person.id);
+    final first = library.firstAnswerOf(person.id);
+    final streak = library.streakOf(person.id, DateTime.now());
+    if (words == 0) return const SizedBox.shrink();
+    Widget line(IconData icon, String text, {VoidCallback? onTap}) => InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: BookColors.slate),
+                const SizedBox(width: 10),
+                Expanded(child: Text(text, style: BookText.body(size: 15, color: BookColors.inkSoft))),
+              ],
+            ),
+          ),
+        );
+    return Column(
+      children: [
+        line(Icons.edit_note_rounded, '${pluralize(words, 'mot écrit', 'mots écrits')}, environ ${readingTime('x ' * words).replaceAll(' de lecture', '')} de lecture'),
+        if (favorite != null) line(Icons.favorite_border_rounded, 'Chapitre préféré : ${favorite.title}'),
+        if (longest != null)
+          line(
+            Icons.straighten_rounded,
+            'Plus longue page : « ${library.question(longest.questionId)?.fullTitle ?? ''} »',
+            onTap: () => context.openQuestion(longest.questionId),
+          ),
+        if (first != null) line(Icons.flag_outlined, 'Première page écrite ${relativeFrenchDate(first.lastUpdated)}'),
+        if (streak >= 2) line(Icons.local_fire_department_outlined, '$streak jours d\'affilée'),
+      ],
+    );
+  }
 }
 
 /// Ex-libris : l'étiquette collée à l'intérieur de la couverture, au nom du propriétaire du livre.
 class _ExLibris extends StatelessWidget {
-  const _ExLibris({required this.person, required this.isMe, this.onRename});
+  const _ExLibris({required this.person, required this.isMe, this.onRename, this.onSettings, this.onCard});
 
   final Person person;
   final bool isMe;
   final VoidCallback? onRename;
+  final VoidCallback? onSettings;
+  final VoidCallback? onCard;
 
   Future<void> _copyId() async {
     await Clipboard.setData(ClipboardData(text: '${person.id}'));
@@ -109,7 +189,33 @@ class _ExLibris extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Text('EX  LIBRIS', style: BookText.label(size: 12.5).copyWith(letterSpacing: 6)),
+            Row(
+              children: [
+                SizedBox(
+                  width: 44,
+                  child: onCard == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Ma carte de lecteur',
+                          onPressed: onCard,
+                          icon: const Icon(Icons.qr_code_2_rounded, size: 21, color: BookColors.inkSoft),
+                        ),
+                ),
+                Expanded(
+                  child: Text('EX  LIBRIS', textAlign: TextAlign.center, style: BookText.label(size: 12.5).copyWith(letterSpacing: 6)),
+                ),
+                SizedBox(
+                  width: 44,
+                  child: onSettings == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Réglages',
+                          onPressed: onSettings,
+                          icon: const Icon(Icons.settings_outlined, size: 21, color: BookColors.inkSoft),
+                        ),
+                ),
+              ],
+            ),
             const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 10, horizontal: 50)),
             PersonAvatar(person: person, size: 80),
             const SizedBox(height: 12),
@@ -144,6 +250,8 @@ class _ExLibris extends StatelessWidget {
                 ),
               ),
             ),
+            if (person.email.isNotEmpty)
+              Text(person.email, style: BookText.caption(size: 13.5, color: BookColors.inkFaint)),
             if (isMe) ...[
               const SizedBox(height: 6),
               Text(

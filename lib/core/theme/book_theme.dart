@@ -62,13 +62,51 @@ abstract final class BookColors {
   static Color deepen(Color color, [double amount = 0.38]) => Color.lerp(color, ink, amount)!;
 }
 
+/// Niveau d'animation choisi dans les réglages (0 complet, 1 réduit, 2 aucune).
+/// Le réglage d'accessibilité du téléphone « supprimer les animations » compte comme « aucune ».
+abstract final class BookMotion {
+  static int level = 0;
+
+  static bool get _systemOff =>
+      WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+
+  /// Toutes les animations, y compris les pages qui se tournent et les petits effets.
+  static bool get full => level == 0 && !_systemOff;
+
+  /// Aucune animation du tout.
+  static bool get none => level == 2 || _systemOff;
+
+  static Duration scaled(Duration d) => none ? Duration.zero : d;
+}
+
 /// Lora (serif robuste, grand œil) pour la lecture, Nunito pour les petites capitales.
+/// Avec la police « lisible », Atkinson Hyperlegible remplace Lora partout, sans italique.
 /// Les tailles passées sont réduites pour garder les gabarits d'origine.
 abstract final class BookText {
   static const _serifScale = 0.86;
 
-  static TextStyle display({double size = 32, Color color = BookColors.ink, bool italic = false}) =>
-      GoogleFonts.lora(
+  /// Police de lecture très lisible (réglage), lue à chaque construction de style.
+  static bool legible = false;
+
+  static TextStyle _serif({
+    required double fontSize,
+    FontWeight? fontWeight,
+    FontStyle fontStyle = FontStyle.normal,
+    required Color color,
+    double? height,
+  }) {
+    if (legible) {
+      return GoogleFonts.atkinsonHyperlegible(
+        fontSize: fontSize * 1.02,
+        fontWeight: fontWeight == null ? FontWeight.w400 : FontWeight.w700,
+        color: color,
+        height: height,
+      );
+    }
+    return GoogleFonts.lora(fontSize: fontSize, fontWeight: fontWeight, fontStyle: fontStyle, color: color, height: height);
+  }
+
+  static TextStyle display({double size = 32, Color color = BookColors.ink, bool italic = false}) => _serif(
         fontSize: size * _serifScale,
         fontWeight: FontWeight.w600,
         fontStyle: italic ? FontStyle.italic : FontStyle.normal,
@@ -77,28 +115,29 @@ abstract final class BookText {
       );
 
   static TextStyle heading({double size = 23, Color color = BookColors.ink}) =>
-      GoogleFonts.lora(fontSize: size * _serifScale, fontWeight: FontWeight.w600, color: color, height: 1.25);
+      _serif(fontSize: size * _serifScale, fontWeight: FontWeight.w600, color: color, height: 1.25);
 
   static TextStyle question({double size = 21, Color color = BookColors.ink}) =>
-      GoogleFonts.lora(fontSize: size * _serifScale, fontWeight: FontWeight.w600, color: color, height: 1.3);
+      _serif(fontSize: size * _serifScale, fontWeight: FontWeight.w600, color: color, height: 1.3);
 
   static TextStyle body({double size = 16.5, Color color = BookColors.ink}) =>
-      GoogleFonts.lora(fontSize: size * 0.92, color: color, height: 1.5);
+      _serif(fontSize: size * 0.92, color: color, height: 1.5);
 
   static TextStyle prose({double size = 16.5, Color color = BookColors.ink}) =>
-      GoogleFonts.lora(fontSize: size * 0.92, color: color, height: 1.6, fontStyle: FontStyle.italic);
+      _serif(fontSize: size * 0.92, color: color, height: 1.6, fontStyle: FontStyle.italic);
 
   static TextStyle caption({double size = 13.5, Color color = BookColors.inkSoft}) =>
-      GoogleFonts.lora(fontSize: size * 0.9, color: color, fontStyle: FontStyle.italic, height: 1.4);
+      _serif(fontSize: size * 0.9, color: color, fontStyle: FontStyle.italic, height: 1.4);
 
   static TextStyle label({double size = 11.5, Color color = BookColors.gold}) =>
       GoogleFonts.nunito(fontSize: size, color: color, fontWeight: FontWeight.w800, letterSpacing: 1.3);
 
   static TextStyle number({double size = 44, Color color = BookColors.terracotta}) =>
-      GoogleFonts.lora(fontSize: size * _serifScale, fontWeight: FontWeight.w600, color: color, height: 1);
+      _serif(fontSize: size * _serifScale, fontWeight: FontWeight.w600, color: color, height: 1);
 
   static TextStyle dropCap({Color color = BookColors.seal}) =>
-      GoogleFonts.lora(fontWeight: FontWeight.w700, color: color, height: 1);
+      legible ? GoogleFonts.atkinsonHyperlegible(fontWeight: FontWeight.w700, color: color, height: 1)
+          : GoogleFonts.lora(fontWeight: FontWeight.w700, color: color, height: 1);
 
   /// Écriture manuscrite, pour les notes et post-it.
   static TextStyle hand({double size = 24, Color color = BookColors.ink}) =>
@@ -122,7 +161,7 @@ abstract final class BookTheme {
     final base = ThemeData(useMaterial3: true, colorScheme: scheme);
     return base.copyWith(
       scaffoldBackgroundColor: BookColors.paper,
-      textTheme: GoogleFonts.loraTextTheme(base.textTheme).apply(
+      textTheme: (BookText.legible ? GoogleFonts.atkinsonHyperlegibleTextTheme(base.textTheme) : GoogleFonts.loraTextTheme(base.textTheme)).apply(
         bodyColor: BookColors.ink,
         displayColor: BookColors.ink,
       ),

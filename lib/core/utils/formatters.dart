@@ -66,3 +66,29 @@ String initialOf(String name) {
 
 String pluralize(int count, String singular, [String? plural]) =>
     count <= 1 ? '$count $singular' : '$count ${plural ?? '${singular}s'}';
+
+/// « aujourd'hui », « hier », « il y a 3 jours », puis la date complète au-delà d'un mois.
+String relativeFrenchDate(DateTime? date, {DateTime? now}) {
+  if (date == null) return '';
+  final local = date.toLocal();
+  final today = now ?? DateTime.now();
+  final d0 = DateTime(today.year, today.month, today.day);
+  final d1 = DateTime(local.year, local.month, local.day);
+  final days = d0.difference(d1).inDays;
+  if (days <= 0) return 'aujourd\'hui';
+  if (days == 1) return 'hier';
+  if (days < 7) return 'il y a $days jours';
+  if (days < 14) return 'il y a une semaine';
+  if (days < 31) return 'il y a ${days ~/ 7} semaines';
+  return formatFrenchDate(date);
+}
+
+int wordCount(String text) => RegExp(r"[\p{L}\p{N}'’-]+", unicode: true).allMatches(text).length;
+
+/// Temps de lecture à voix basse (environ 200 mots par minute).
+String readingTime(String text) {
+  final minutes = (wordCount(text) / 200).ceil();
+  return minutes <= 1 ? '1 min de lecture' : '$minutes min de lecture';
+}
+
+String frenchMonthYear(DateTime date) => '${_frenchMonths[date.month - 1]} ${date.year}';

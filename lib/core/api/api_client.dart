@@ -38,13 +38,16 @@ class ApiClient {
   final Dio _dio;
   final VoidCallback? onNetworkError;
 
-  Future<ApiResponse> get(String path, {Map<String, dynamic>? body}) => send('GET', path, body: body);
+  Future<ApiResponse> get(String path, {Map<String, dynamic>? body, bool silent = false}) =>
+      send('GET', path, body: body, silent: silent);
 
-  Future<ApiResponse> post(String path, {Map<String, dynamic>? body}) => send('POST', path, body: body);
+  Future<ApiResponse> post(String path, {Map<String, dynamic>? body, bool silent = false}) =>
+      send('POST', path, body: body, silent: silent);
 
   Future<ApiResponse> delete(String path, {Map<String, dynamic>? body}) => send('DELETE', path, body: body);
 
-  Future<ApiResponse> send(String method, String path, {Map<String, dynamic>? body}) async {
+  /// [silent] : ne pas signaler l'échec réseau (l'appelant a une copie locale à proposer).
+  Future<ApiResponse> send(String method, String path, {Map<String, dynamic>? body, bool silent = false}) async {
     final Response<String> response;
     try {
       response = await _dio.request<String>(
@@ -58,7 +61,7 @@ class ApiClient {
     } on DioException catch (e) {
       debugPrint('API $method $path -> ${e.type}: ${e.message}');
       if (_isNetworkFailure(e)) {
-        onNetworkError?.call();
+        if (!silent) onNetworkError?.call();
         throw const ApiException.network();
       }
       throw ApiException.server(e.message);

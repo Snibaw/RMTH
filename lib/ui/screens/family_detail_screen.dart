@@ -7,7 +7,11 @@ import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/library.dart';
 import '../../data/models/models.dart';
+import '../../core/services/book_feedback.dart';
+import '../../state/local_store.dart';
 import '../../state/providers.dart';
+import 'families_screen.dart' show spineColorOf;
+import 'home_screen.dart' show RibbonProgress;
 import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
@@ -26,8 +30,52 @@ class FamilyDetailScreen extends ConsumerStatefulWidget {
 class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
   /// Auteur dont on affiche les souvenirs (null = toute la famille).
   int? _author;
+  int _limit = 20;
 
+  /// Inviter : scanner la carte de lecteur d'un proche, ou saisir son numéro.
   Future<void> _invite(Family family) async {
+    final how = await showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: BookColors.paperLight,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+              child: Text('Inviter un proche dans « ${family.name} »', style: BookText.heading(size: 20)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.qr_code_scanner_rounded, color: BookColors.leather),
+              title: Text('Scanner sa carte de lecteur', style: BookText.body()),
+              subtitle: Text('Le QR code de sa page Réglages › Ma carte', style: BookText.caption(size: 13.5)),
+              onTap: () => Navigator.pop(context, 'scan'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.dialpad_rounded, color: BookColors.leather),
+              title: Text('Saisir son numéro de lecteur', style: BookText.body()),
+              onTap: () => Navigator.pop(context, 'type'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (how == null || !mounted) return;
+    int? targetId;
+    if (how == 'scan') {
+      targetId = await context.push<int>('/scanner');
+    } else {
+      targetId = await _askNumber();
+    }
+    if (targetId == null) return;
+    await runBookAction(
+      () => ref.read(bookActionsProvider).inviteToFamily(family.id, targetId!),
+      successFallback: 'Invitation envoyée.',
+    );
+  }
+
+  Future<int?> _askNumber() async {
     final values = await showBookTextInput(
       context,
       title: 'Inviter un proche',
@@ -35,12 +83,7 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
       fields: const [BookField(label: 'Numéro de lecteur', hint: 'Ex. 42', numeric: true)],
       confirmLabel: 'Envoyer l\'invitation',
     );
-    final targetId = int.tryParse(values?.first ?? '');
-    if (targetId == null) return;
-    await runBookAction(
-      () => ref.read(bookActionsProvider).inviteToFamily(family.id, targetId),
-      successFallback: 'Invitation envoyée.',
-    );
+    return int.tryParse(values?.first ?? '');
   }
 
   Future<void> _leave(Family family) async {
@@ -162,16 +205,31 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
         final isOwner = family.ownerId == library.me.id;
         final days = daysSince(family.createdAt);
         final author = _author == null ? null : family.members.where((m) => m.id == _author).firstOrNull;
-        final memories = library.latestAnswers(familyId: family.id, userId: author?.id, limit: 20);
+        final all = library.latestAnswers(familyId: family.id, userId: author?.id, limit: 100000);
+        final memories = all.take(_limit).toList();
+        final store = ref.watch(localStoreProvider);
+        final active = library.mostActiveThisMonth(family.id, DateTime.now());
+        final unanswered = library.unansweredInFamily(family.id);
 
         return BookPage(
           backLabel: 'Familles',
           onRefresh: () => refreshBook(ref),
           children: [
-            const SizedBox(height: 8),
-            Center(child: Text('LE LIVRE DE LA FAMILLE', style: BookText.label(color: BookColors.rose))),
-            const SizedBox(height: 8),
-            Text(family.name, textAlign: TextAlign.center, style: BookText.display(size: 38)),
+            const SizedBox(height: 4),
+            _Cover(family: family, color: spineColorOf(family, store)),
+            const SizedBox(height: 14),
+            Center(
+              child: FilledButton.icon(
+                onPressed: library.pagesInFamily(family.id) == 0
+                    ? null
+                    : () {
+                        BookFeedback.play(BookSound.page);
+                        context.push('/livre/${family.id}');
+                      },
+                icon: const Icon(Icons.auto_stories_rounded),
+                label: const Text('Ouvrir le livre'),
+              ),
+            ),
             if (family.createdAt != null) ...[
               const SizedBox(height: 6),
               Text(
@@ -190,7 +248,18 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                 Expanded(child: StatTile(label: 'Jours', value: days?.toString() ?? '—', color: BookColors.rose)),
               ],
             ),
-            OrnamentDivider(label: 'Les auteurs', padding: const EdgeInsets.only(top: 26, bottom: 10)),
+            if (active != null) ...[
+              const SizedBox(height: 16),
+              Transform.rotate(
+                angle: -0.015,
+                child: Text(
+                  '${active.$1.firstname.isNotEmpty ? active.$1.firstname : active.$1.displayName} a écrit ${active.$2} pages ce mois-ci. Merci pour ces souvenirs !',
+                  textAlign: TextAlign.center,
+                  style: BookText.hand(size: 20, color: BookColors.terracotta),
+                ),
+              ),
+            ],
+            const OrnamentDivider(label: 'Les auteurs', padding: EdgeInsets.only(top: 26, bottom: 10)),
             _AuthorsStrip(
               family: family,
               library: library,
@@ -206,6 +275,34 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                 label: Text(isOwner ? 'Gérer les membres' : 'Voir les membres'),
               ),
             ),
+            const OrnamentDivider(label: 'Où en est le livre', padding: EdgeInsets.only(top: 10, bottom: 12)),
+            for (final c in library.categories)
+              _FamilyChapterProgress(
+                title: c.title,
+                done: library.familyAnsweredIn(family.id, c.id),
+                total: library.questionsOf(c.id).length,
+                color: c.color ?? BookColors.chapter(library.chapterNumber(c.id) - 1),
+              ),
+            if (unanswered.isNotEmpty) ...[
+              const OrnamentDivider(label: 'Personne n\'a encore raconté…', padding: EdgeInsets.only(top: 18, bottom: 10)),
+              for (final q in unanswered.take(4))
+                InkWell(
+                  onTap: () => context.openWriter(q.id),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.edit_outlined, size: 17, color: BookColors.gold),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(q.fullTitle, style: BookText.body(size: 15.5))),
+                        Text('Écrire', style: BookText.label(size: 11, color: BookColors.leather)),
+                      ],
+                    ),
+                  ),
+                ),
+              if (unanswered.length > 4)
+                Text('… et ${unanswered.length - 4} autres pages blanches.', style: BookText.caption(size: 14)),
+            ],
             OrnamentDivider(
               label: author == null ? 'Souvenirs' : 'Souvenirs de ${author.firstname.isNotEmpty ? author.firstname : author.displayName}',
               padding: const EdgeInsets.only(top: 6, bottom: 14),
@@ -222,11 +319,188 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                   ? 'Aucun souvenir pour l\'instant dans ce volume.'
                   : 'Pas encore de souvenir écrit par cette personne.'),
             for (final answer in memories) MemoryCard(answer: answer, library: library),
+            if (all.length > memories.length)
+              Center(
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(() => _limit = all.length),
+                  icon: const Icon(Icons.expand_more_rounded),
+                  label: Text('Voir tout (${all.length})'),
+                ),
+              ),
+            if (family.members.length > 1) ...[
+              const OrnamentDivider(label: 'L\'arbre de la famille', padding: EdgeInsets.only(top: 26, bottom: 12)),
+              _FamilyTree(family: family),
+            ],
           ],
         );
       },
     );
   }
+}
+
+/// La couverture du volume (partagée avec le dos du livre sur l'étagère).
+class _Cover extends StatelessWidget {
+  const _Cover({required this.family, required this.color});
+
+  final Family family;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    const gilt = BookColors.goldLight;
+    return Center(
+      child: Hero(
+        tag: 'family-${family.id}',
+        child: Material(
+          type: MaterialType.transparency,
+          child: Container(
+            width: 230,
+            height: 150,
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.horizontal(right: Radius.circular(8), left: Radius.circular(3)),
+              gradient: LinearGradient(colors: [Color.lerp(color, Colors.black, 0.35)!, color, Color.lerp(color, Colors.white, 0.08)!]),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(3, 5))],
+            ),
+            padding: const EdgeInsets.all(10),
+            child: DecoratedBox(
+              decoration: BoxDecoration(border: Border.all(color: gilt.withValues(alpha: 0.6))),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('LE LIVRE DE LA FAMILLE', style: BookText.label(size: 9.5, color: gilt).copyWith(letterSpacing: 2)),
+                      const SizedBox(height: 8),
+                      Text(
+                        family.name,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textScaler: TextScaler.noScaling,
+                        style: BookText.display(size: 30, color: gilt),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FamilyChapterProgress extends StatelessWidget {
+  const _FamilyChapterProgress({required this.title, required this.done, required this.total, required this.color});
+
+  final String title;
+  final int done;
+  final int total;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(title, style: BookText.body(size: 15))),
+              Text('$done/$total', style: BookText.caption(size: 13.5)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          RibbonProgress(value: total == 0 ? 0 : done / total, color: color),
+        ],
+      ),
+    );
+  }
+}
+
+/// Les membres dessinés en branches, du plus ancien au plus récent arrivé.
+class _FamilyTree extends StatelessWidget {
+  const _FamilyTree({required this.family});
+
+  final Family family;
+
+  @override
+  Widget build(BuildContext context) {
+    final members = [...family.members]
+      ..sort((a, b) => (a.joinedAt ?? DateTime(2000)).compareTo(b.joinedAt ?? DateTime(2000)));
+    const rowHeight = 64.0;
+    return SizedBox(
+      height: members.length * rowHeight + 20,
+      child: Stack(
+        children: [
+          Positioned.fill(child: CustomPaint(painter: _TreePainter(members.length, rowHeight))),
+          for (var i = 0; i < members.length; i++)
+            Positioned(
+              top: 10 + i * rowHeight,
+              left: i.isEven ? null : 0,
+              right: i.isEven ? 0 : null,
+              width: MediaQuery.sizeOf(context).width / 2 - 50,
+              child: Row(
+                mainAxisAlignment: i.isEven ? MainAxisAlignment.start : MainAxisAlignment.end,
+                children: [
+                  if (i.isEven) PersonAvatar(person: members[i], size: 40),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: i.isEven ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+                      children: [
+                        Text(members[i].displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: BookText.body(size: 14.5)),
+                        if (members[i].joinedAt != null)
+                          Text(formatFrenchDate(members[i].joinedAt), style: BookText.caption(size: 12)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (i.isOdd) PersonAvatar(person: members[i], size: 40),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TreePainter extends CustomPainter {
+  _TreePainter(this.count, this.rowHeight);
+
+  final int count;
+  final double rowHeight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final trunk = Paint()
+      ..color = const Color(0xFF9A7B5C)
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    canvas.drawLine(Offset(cx, 0), Offset(cx, size.height), trunk);
+    final branch = Paint()
+      ..color = const Color(0xFF9A7B5C)
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final leaf = Paint()..color = BookColors.sage.withValues(alpha: 0.8);
+    for (var i = 0; i < count; i++) {
+      final y = 30 + i * rowHeight;
+      final dir = i.isEven ? 1 : -1;
+      final end = Offset(cx + dir * 40, y);
+      canvas.drawPath(Path()..moveTo(cx, y + 14)..quadraticBezierTo(cx + dir * 14, y, end.dx, end.dy), branch);
+      canvas.drawOval(Rect.fromCenter(center: Offset(cx + dir * 22, y + 2), width: 12, height: 7), leaf);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TreePainter oldDelegate) => oldDelegate.count != count;
 }
 
 /// Bandeau horizontal des membres, comme une rangée de portraits : toucher un portrait
@@ -249,7 +523,7 @@ class _AuthorsStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 104,
+      height: 118,
       child: ListView(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
@@ -315,14 +589,33 @@ class _Portrait extends StatelessWidget {
           width: 78,
           child: Column(
             children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: selected ? BookColors.rose : Colors.transparent, width: 2.2),
+              // Petit polaroïd légèrement incliné, punaisé.
+              Transform.rotate(
+                angle: (label.hashCode % 7 - 3) * 0.018,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.topCenter,
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border: Border.all(color: selected ? BookColors.rose : BookColors.line, width: selected ? 2 : 1),
+                        boxShadow: [BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.15), blurRadius: 4, offset: const Offset(1, 2))],
+                      ),
+                      child: child,
+                    ),
+                    Positioned(
+                      top: -4,
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: const BoxDecoration(color: BookColors.seal, shape: BoxShape.circle),
+                      ),
+                    ),
+                  ],
                 ),
-                child: child,
               ),
               const SizedBox(height: 4),
               Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BookText.body(size: 14.5).copyWith(fontWeight: FontWeight.w600)),

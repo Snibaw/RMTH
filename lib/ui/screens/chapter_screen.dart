@@ -5,8 +5,12 @@ import '../../core/router/navigation.dart';
 import '../../core/theme/book_theme.dart';
 import '../../data/library.dart';
 import '../../data/models/models.dart';
+import '../../core/services/book_feedback.dart';
+import '../../state/local_store.dart';
 import '../../state/providers.dart';
+import '../widgets/celebration.dart';
 import '../widgets/avatars.dart';
+import 'home_screen.dart' show RibbonProgress;
 import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
@@ -32,20 +36,64 @@ class ChapterScreen extends ConsumerWidget {
   }
 }
 
-class _ChapterContent extends ConsumerWidget {
+enum _Filter { all, blank, written }
+
+class _ChapterContent extends ConsumerStatefulWidget {
   const _ChapterContent({required this.category, required this.library});
 
   final Category category;
   final Library library;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ChapterContent> createState() => _ChapterContentState();
+}
+
+class _ChapterContentState extends ConsumerState<_ChapterContent> {
+  _Filter _filter = _Filter.all;
+  bool _confetti = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final store = ref.read(localStoreProvider);
+    store.setLastChapter(widget.category.id);
+    _checkCelebration(store);
+  }
+
+  @override
+  void didUpdateWidget(_ChapterContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _checkCelebration(ref.read(localStoreProvider));
+  }
+
+  /// Chapitre terminé pour la première fois : confettis et petite clochette.
+  void _checkCelebration(LocalStore store) {
+    final id = 'chapter_${widget.category.id}';
+    if (!widget.library.isChapterComplete(widget.category.id) || store.stampsSeen.contains(id)) return;
+    store.markStampsSeen([id]);
+    _confetti = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      BookFeedback.play(BookSound.chime);
+      BookFeedback.thump();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final category = widget.category;
+    final library = widget.library;
     final number = library.chapterNumber(category.id);
     final color = category.color ?? BookColors.chapter(number - 1);
-    final questions = library.questionsOf(category.id);
+    final all = library.questionsOf(category.id);
+    final questions = switch (_filter) {
+      _Filter.all => all,
+      _Filter.blank => all.where((q) => !library.isWrittenByMe(q.id)).toList(),
+      _Filter.written => all.where((q) => library.isWrittenByMe(q.id)).toList(),
+    };
     final done = library.myPagesIn(category.id);
+    final complete = library.isChapterComplete(category.id);
 
-    return BookPage(
+    final page = BookPage(
       backLabel: 'Sommaire',
       tint: category.pageColor,
       onRefresh: () => refreshBook(ref),
@@ -64,19 +112,53 @@ class _ChapterContent extends ConsumerWidget {
         const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 16, horizontal: 40)),
         Text(
           done == 0
-              ? 'Aucune page écrite sur ${questions.length} pour l\'instant.'
-              : '$done ${done == 1 ? 'page écrite' : 'pages écrites'} sur ${questions.length}',
+              ? 'Aucune page écrite sur ${all.length} pour l\'instant.'
+              : '$done ${done == 1 ? 'page écrite' : 'pages écrites'} sur ${all.length}',
           textAlign: TextAlign.center,
           style: BookText.caption(size: 15.5),
         ),
         const SizedBox(height: 10),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 40),
-          child: ProgressThread(value: library.myProgressIn(category.id), color: color),
+          child: RibbonProgress(value: library.myProgressIn(category.id), color: color),
         ),
-        const SizedBox(height: 30),
-        if (questions.isEmpty) const EmptyNote('Ce chapitre n\'a pas encore de questions.'),
+        if (complete) ...[
+          const SizedBox(height: 18),
+          const Center(child: GoldenBanner(text: 'CHAPITRE TERMINÉ')),
+        ],
+        const SizedBox(height: 22),
+        if (all.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Wrap(
+              spacing: 6,
+              children: [
+                for (final (f, label) in [(_Filter.all, 'Toutes'), (_Filter.blank, 'Pages blanches'), (_Filter.written, 'Écrites')])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: _filter == f,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() => _filter = f),
+                    labelStyle: BookText.label(size: 12, color: _filter == f ? Colors.white : BookColors.inkSoft).copyWith(letterSpacing: 0.3),
+                    selectedColor: color,
+                    backgroundColor: BookColors.paperLight,
+                    side: BorderSide(color: _filter == f ? color : BookColors.line),
+                    shape: const StadiumBorder(),
+                  ),
+              ],
+            ),
+          ),
+        if (all.isEmpty) const EmptyNote('Ce chapitre n\'a pas encore de questions.'),
+        if (all.isNotEmpty && questions.isEmpty)
+          EmptyNote(_filter == _Filter.blank ? 'Toutes les pages de ce chapitre sont écrites !' : 'Aucune page écrite ici pour l\'instant.'),
         for (final question in questions) _QuestionEntry(question: question, library: library, color: color),
+      ],
+    );
+    if (!_confetti) return page;
+    return Stack(
+      children: [
+        page,
+        Positioned.fill(child: PaperConfetti(onDone: () => setState(() => _confetti = false))),
       ],
     );
   }

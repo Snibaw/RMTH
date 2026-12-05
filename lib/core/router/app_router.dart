@@ -3,10 +3,15 @@ import 'package:go_router/go_router.dart';
 import '../../ui/screens/archives_screen.dart';
 import '../../ui/screens/chapter_screen.dart';
 import '../../ui/screens/families_screen.dart';
+import '../../ui/screens/family_reader_screen.dart';
 import '../../ui/screens/family_detail_screen.dart';
 import '../../ui/screens/home_screen.dart';
 import '../../ui/screens/profile_screen.dart';
+import '../../ui/screens/onboarding_screen.dart';
 import '../../ui/screens/question_screen.dart';
+import '../../ui/screens/reader_card_screen.dart';
+import '../../ui/screens/scan_screen.dart';
+import '../../ui/screens/settings_screen.dart';
 import '../../ui/screens/shell_screen.dart';
 import '../../ui/screens/write_screen.dart';
 import 'keys.dart';
@@ -44,10 +49,37 @@ StatefulShellBranch _branch(String path, GoRouterWidgetBuilder builder) => State
       ],
     );
 
-final appRouter = GoRouter(
+/// Créé dans main.dart : la première ouverture commence par l'accueil de bienvenue.
+late final GoRouter appRouter;
+
+GoRouter createRouter({required String initialLocation}) => GoRouter(
   navigatorKey: rootNavigatorKey,
-  initialLocation: '/accueil',
+  initialLocation: initialLocation,
   routes: [
+    GoRoute(
+      path: '/bienvenue',
+      pageBuilder: (context, state) => pageTurnPage(state, const OnboardingScreen()),
+    ),
+    GoRoute(
+      path: '/reglages',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => pageTurnPage(state, const SettingsScreen()),
+    ),
+    GoRoute(
+      path: '/carte',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => pageTurnPage(state, const ReaderCardScreen()),
+    ),
+    GoRoute(
+      path: '/scanner',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const ScanScreen(),
+    ),
+    GoRoute(
+      path: '/livre/:familyId',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => pageTurnPage(state, FamilyReaderScreen(familyId: _id(state, 'familyId'))),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) => ShellScreen(navigationShell: navigationShell),
       branches: [

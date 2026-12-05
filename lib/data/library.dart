@@ -163,4 +163,150 @@ class Library {
     final ids = memberIdsOf(familyId);
     return answers.where((a) => ids.contains(a.userId)).length;
   }
+
+  // ---------------------------------------------------------------------------
+  // Petits calculs pour l'accueil, le profil et les familles
+  // ---------------------------------------------------------------------------
+
+  List<Answer> answersBy(int userId) => answers.where((a) => a.userId == userId).toList();
+
+  /// Jours d'affilée avec au moins une page écrite, en comptant aujourd'hui ou hier.
+  int streakOf(int userId, DateTime now) {
+    final days = <DateTime>{
+      for (final a in answersBy(userId))
+        if (a.lastUpdated != null) _dayOf(a.lastUpdated!.toLocal()),
+    };
+    var day = _dayOf(now);
+    if (!days.contains(day)) day = day.subtract(const Duration(days: 1));
+    var count = 0;
+    while (days.contains(day)) {
+      count++;
+      day = day.subtract(const Duration(days: 1));
+    }
+    return count;
+  }
+
+  static DateTime _dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  /// Pages de la famille écrites le même jour, une année précédente.
+  List<Answer> onThisDay(DateTime now) => answers.where((a) {
+        final d = a.lastUpdated?.toLocal();
+        return d != null && d.year < now.year && d.month == now.month && d.day == now.day;
+      }).toList();
+
+  /// Une phrase tirée d'une page de la famille, la même toute la journée.
+  (String, Answer)? quoteOfTheDay(DateTime now) {
+    final pool = answers.where((a) => a.userId != me.id).toList();
+    final source = pool.isNotEmpty ? pool : answers;
+    final sentences = <(String, Answer)>[];
+    for (final a in source) {
+      for (final s in a.text.split(RegExp(r'(?<=[.!?…])\s+'))) {
+        final t = s.trim();
+        if (t.length >= 40 && t.length <= 170) sentences.add((t, a));
+      }
+    }
+    if (sentences.isEmpty) return null;
+    final day = DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    return sentences[(day * 31) % sentences.length];
+  }
+
+  int wordsWrittenBy(int userId) => answersBy(userId).fold(0, (sum, a) => sum + _words(a.text));
+
+  static int _words(String text) => RegExp(r"[\p{L}\p{N}'’-]+", unicode: true).allMatches(text).length;
+
+  Answer? longestAnswerOf(int userId) {
+    Answer? best;
+    for (final a in answersBy(userId)) {
+      if (best == null || a.text.length > best.text.length) best = a;
+    }
+    return best;
+  }
+
+  Answer? firstAnswerOf(int userId) {
+    final list = answersBy(userId)..sort((a, b) => _dateOf(a).compareTo(_dateOf(b)));
+    return list.isEmpty ? null : list.first;
+  }
+
+  /// Chapitre où le lecteur a écrit le plus de pages.
+  Category? favoriteChapterOf(int userId) {
+    final counts = <int, int>{};
+    for (final a in answersBy(userId)) {
+      final q = question(a.questionId);
+      if (q != null) counts[q.categoryId] = (counts[q.categoryId] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return null;
+    final best = counts.entries.reduce((a, b) => a.value >= b.value ? a : b);
+    return category(best.key);
+  }
+
+  bool isChapterComplete(int categoryId) {
+    final qs = questionsOf(categoryId);
+    return qs.isNotEmpty && qs.every((q) => isWrittenByMe(q.id));
+  }
+
+  // Familles
+
+  /// Questions auxquelles au moins un membre de la famille a répondu, par chapitre.
+  int familyAnsweredIn(int familyId, int categoryId) {
+    final ids = memberIdsOf(familyId);
+    return questionsOf(categoryId).where((q) => answersFor(q.id).any((a) => ids.contains(a.userId))).length;
+  }
+
+  /// Questions sans aucune réponse dans la famille.
+  List<Question> unansweredInFamily(int familyId) {
+    final ids = memberIdsOf(familyId);
+    return questions.where((q) => !answersFor(q.id).any((a) => ids.contains(a.userId))).toList();
+  }
+
+  /// Le membre qui a le plus écrit ces 30 derniers jours (au moins deux pages).
+  (Person, int)? mostActiveThisMonth(int familyId, DateTime now) {
+    final since = now.subtract(const Duration(days: 30));
+    final counts = <int, int>{};
+    for (final a in answers) {
+      if (!memberIdsOf(familyId).contains(a.userId)) continue;
+      if (a.lastUpdated == null || a.lastUpdated!.isBefore(since)) continue;
+      counts[a.userId] = (counts[a.userId] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return null;
+    final best = counts.entries.reduce((a, b) => a.value >= b.value ? a : b);
+    return best.value < 2 ? null : (person(best.key), best.value);
+  }
+
+  DateTime? lastActivityIn(int familyId) {
+    final list = latestAnswers(familyId: familyId, limit: 1);
+    return list.isEmpty ? null : list.first.lastUpdated;
+  }
+
+  /// Toutes les pages d'une famille, dans l'ordre du livre (chapitres puis questions), pour la lecture suivie.
+  List<Answer> familyBook(int familyId) {
+    final ids = memberIdsOf(familyId);
+    return [
+      for (final q in questions)
+        ...answersFor(q.id).where((a) => ids.contains(a.userId)),
+    ];
+  }
+
+  /// Mots qui reviennent le plus (prénoms, lieux : mots avec majuscule hors début de phrase).
+  List<(String, int)> wordCloud({int? familyId, int limit = 24}) {
+    final ids = familyId == null ? null : memberIdsOf(familyId);
+    final counts = <String, int>{};
+    const stop = {'Je', 'Il', 'Elle', 'On', 'Nous', 'Vous', 'Ils', 'Elles', 'Le', 'La', 'Les', 'Un', 'Une', 'Et', 'Mais',
+      'Puis', 'Quand', 'Ce', 'Ça', 'Cette', 'Mon', 'Ma', 'Mes', 'En', 'Au', 'De', 'Des', 'Du', 'À', 'Dans', 'Pour', 'Avec'};
+    for (final a in answers) {
+      if (ids != null && !ids.contains(a.userId)) continue;
+      final words = a.text.split(RegExp(r'\s+'));
+      for (var i = 1; i < words.length; i++) {
+        final prev = words[i - 1];
+        if (prev.endsWith('.') || prev.endsWith('!') || prev.endsWith('?')) continue;
+        final w = words[i].replaceAll(RegExp(r"[^\p{L}'-]", unicode: true), '');
+        if (w.length < 3 || stop.contains(w)) continue;
+        final first = w[0];
+        if (first != first.toUpperCase() || first == first.toLowerCase()) continue;
+        counts[w] = (counts[w] ?? 0) + 1;
+      }
+    }
+    final list = counts.entries.where((e) => e.value >= 2).map((e) => (e.key, e.value)).toList()
+      ..sort((a, b) => b.$2.compareTo(a.$2));
+    return list.take(limit).toList();
+  }
 }

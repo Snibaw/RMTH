@@ -16,11 +16,21 @@ class _TabItem {
 /// Barre de navigation : sous la page affichée, on voit la tranche de plusieurs pages empilées.
 /// Chaque marque-page est accroché à une de ces pages, de plus en plus profonde de gauche à droite,
 /// ce qui donne du relief. Tous les marque-pages ont la même largeur et finissent à la même hauteur.
+/// Une pastille de cire signale du nouveau sur un onglet ([badges]) ; retoucher l'onglet actif
+/// le fait trembler un peu ([shakeTick] change à chaque fois).
 class BookTabs extends StatelessWidget {
-  const BookTabs({super.key, required this.currentIndex, required this.onSelected});
+  const BookTabs({
+    super.key,
+    required this.currentIndex,
+    required this.onSelected,
+    this.badges = const {},
+    this.shakeTick = 0,
+  });
 
   final int currentIndex;
   final ValueChanged<int> onSelected;
+  final Set<int> badges;
+  final int shakeTick;
 
   static const items = [
     _TabItem('Accueil', Icons.home_outlined, Color(0xFFC9946C)),
@@ -68,6 +78,8 @@ class BookTabs extends StatelessWidget {
                   child: _Tab(
                     item: items[tabIndex],
                     selected: tabIndex == currentIndex,
+                    badge: badges.contains(tabIndex),
+                    shakeTick: tabIndex == currentIndex ? shakeTick : 0,
                     bottomPadding: bottomInset * 0.45,
                     // Partie cachée sous les pages : le contenu est centré dans la partie visible.
                     topPadding: page * _strip - top,
@@ -103,6 +115,8 @@ class _Tab extends StatelessWidget {
   const _Tab({
     required this.item,
     required this.selected,
+    required this.badge,
+    required this.shakeTick,
     required this.bottomPadding,
     required this.topPadding,
     required this.onTap,
@@ -110,6 +124,8 @@ class _Tab extends StatelessWidget {
 
   final _TabItem item;
   final bool selected;
+  final bool badge;
+  final int shakeTick;
   final double bottomPadding;
   final double topPadding;
   final VoidCallback onTap;
@@ -125,7 +141,20 @@ class _Tab extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey(shakeTick),
+          tween: Tween(begin: shakeTick == 0 ? 1 : 0, end: 1),
+          duration: const Duration(milliseconds: 420),
+          builder: (context, t, child) => Transform.rotate(
+            angle: BookMotion.full ? math.sin(t * math.pi * 4) * (1 - t) * 0.05 : 0,
+            alignment: Alignment.topCenter,
+            child: child,
+          ),
+          child: Stack(
+          clipBehavior: Clip.none,
+          fit: StackFit.expand,
+          children: [
+          AnimatedContainer(
           duration: const Duration(milliseconds: 250),
           decoration: BoxDecoration(
             borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
@@ -144,6 +173,7 @@ class _Tab extends StatelessWidget {
             ],
           ),
           padding: EdgeInsets.only(top: topPadding + 1, bottom: bottomPadding + 5, left: 4, right: 4),
+          foregroundDecoration: _StitchDecoration(Colors.white.withValues(alpha: 0.28)),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -166,8 +196,64 @@ class _Tab extends StatelessWidget {
             ],
           ),
         ),
+          if (badge)
+            Positioned(
+              top: topPadding + 4,
+              right: 10,
+              child: Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: BookColors.seal,
+                  border: Border.all(color: Colors.white, width: 1.6),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 2)],
+                ),
+              ),
+            ),
+          ],
+        ),
+        ),
       ),
     );
+  }
+}
+
+/// Liseré cousu (pointillés) le long des bords du ruban.
+class _StitchDecoration extends Decoration {
+  const _StitchDecoration(this.color);
+
+  final Color color;
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _StitchPainter(color);
+}
+
+class _StitchPainter extends BoxPainter {
+  _StitchPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final size = configuration.size;
+    if (size == null) return;
+    final rect = (offset & size).deflate(4);
+    final path = Path()
+      ..addRRect(RRect.fromRectAndCorners(
+        Rect.fromLTRB(rect.left, rect.top + 6, rect.right, rect.bottom),
+        bottomLeft: const Radius.circular(16),
+        bottomRight: const Radius.circular(16),
+      ));
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1
+      ..style = PaintingStyle.stroke;
+    for (final metric in path.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 7) {
+        canvas.drawPath(metric.extractPath(d, d + 3.5), paint);
+      }
+    }
   }
 }
 

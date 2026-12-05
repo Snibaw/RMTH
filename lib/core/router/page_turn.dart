@@ -11,22 +11,33 @@ import '../theme/book_theme.dart';
 /// En avançant (parent → enfant), la page actuelle se soulève par le coin inférieur droit et se
 /// replie vers la gauche en se gondolant, ce qui découvre la nouvelle page dessous.
 /// En reculant, l'animation se joue à l'envers : la page revient de la gauche vers la droite.
-CustomTransitionPage<void> pageTurnPage(GoRouterState state, Widget child) {
+/// [backward] (ou `extra: {'back': true}`) fait arriver la nouvelle page par la gauche, pour « page précédente ».
+/// Le niveau d'animation des réglages remplace la page tournée par un fondu, ou par rien.
+CustomTransitionPage<void> pageTurnPage(GoRouterState state, Widget child, {bool? backward}) {
+  final extra = state.extra;
+  final back = backward ?? (extra is Map && extra['back'] == true);
+  final full = BookMotion.full;
+  final none = BookMotion.none;
   return CustomTransitionPage<void>(
     key: state.pageKey,
     child: child,
-    transitionDuration: const Duration(milliseconds: 720),
-    reverseTransitionDuration: const Duration(milliseconds: 620),
-    transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-        PageTurnTransition(animation: animation, child: child),
+    transitionDuration: none ? Duration.zero : Duration(milliseconds: full ? 720 : 220),
+    reverseTransitionDuration: none ? Duration.zero : Duration(milliseconds: full ? 620 : 200),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (!full) return FadeTransition(opacity: animation, child: child);
+      return _EdgeSwipeBack(
+        child: PageTurnTransition(animation: animation, backward: back, child: child),
+      );
+    },
   );
 }
 
 class PageTurnTransition extends StatelessWidget {
-  const PageTurnTransition({super.key, required this.animation, required this.child});
+  const PageTurnTransition({super.key, required this.animation, required this.child, this.backward = false});
 
   final Animation<double> animation;
   final Widget child;
+  final bool backward;
 
   @override
   Widget build(BuildContext context) {
@@ -34,21 +45,106 @@ class PageTurnTransition extends StatelessWidget {
       animation: animation,
       child: child,
       builder: (context, child) {
-        final p = Curves.easeInOutCubic.transform(animation.value.clamp(0.0, 1.0));
+        final raw = animation.value.clamp(0.0, 1.0);
+        // Pendant un glissement du doigt, la page suit le doigt sans courbe d'accélération.
+        final dragging = Navigator.maybeOf(context)?.userGestureInProgress ?? false;
+        final p = dragging ? raw : Curves.easeInOutCubic.transform(raw);
         if (p >= 0.999) return child!;
         return LayoutBuilder(
           builder: (context, constraints) {
-            final curl = PageCurl(constraints.biggest, p);
+            final curl = PageCurl(constraints.biggest, backward ? 1 - p : p);
             return Stack(
               fit: StackFit.passthrough,
               children: [
-                ClipPath(clipper: _RevealClipper(curl), child: child),
+                ClipPath(clipper: _RevealClipper(curl, invert: backward), child: child),
                 Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: CurlPainter(curl)))),
               ],
             );
           },
         );
       },
+    );
+  }
+}
+
+/// Glisser depuis le bord gauche de la page la ramène vers la droite, comme une vraie page qu'on
+/// retourne : la courbure suit le doigt, et relâcher avant la moitié annule le geste.
+class _EdgeSwipeBack extends StatefulWidget {
+  const _EdgeSwipeBack({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_EdgeSwipeBack> createState() => _EdgeSwipeBackState();
+}
+
+class _EdgeSwipeBackState extends State<_EdgeSwipeBack> {
+  AnimationController? _controller;
+  NavigatorState? _navigator;
+
+  void _start(DragStartDetails details) {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent || !route.isActive) return;
+    final navigator = Navigator.of(context);
+    if (!navigator.canPop()) return;
+    // ignore: invalid_use_of_protected_member
+    _controller = route.controller;
+    _navigator = navigator..didStartUserGesture();
+  }
+
+  void _update(DragUpdateDetails details) {
+    final controller = _controller;
+    if (controller == null) return;
+    final width = context.size?.width ?? 1;
+    controller.value = (controller.value - details.primaryDelta! / width).clamp(0.0, 1.0);
+  }
+
+  void _end(DragEndDetails details) {
+    final controller = _controller;
+    final navigator = _navigator;
+    _controller = null;
+    _navigator = null;
+    if (controller == null || navigator == null) return;
+    final velocity = details.primaryVelocity ?? 0;
+    final goBack = velocity > 600 || (velocity > -600 && controller.value < 0.55);
+    if (goBack) {
+      navigator.pop();
+    } else {
+      controller.animateTo(1, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
+    }
+    if (controller.isAnimating) {
+      late AnimationStatusListener listener;
+      listener = (status) {
+        navigator.didStopUserGesture();
+        controller.removeStatusListener(listener);
+      };
+      controller.addStatusListener(listener);
+    } else {
+      navigator.didStopUserGesture();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final edge = MediaQuery.paddingOf(context).left + 22;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        widget.child,
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: edge,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragStart: _start,
+            onHorizontalDragUpdate: _update,
+            onHorizontalDragEnd: _end,
+            onHorizontalDragCancel: () => _end(DragEndDetails(primaryVelocity: 0)),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -119,12 +215,15 @@ class PageCurl {
 }
 
 class _RevealClipper extends CustomClipper<Path> {
-  _RevealClipper(this.curl);
+  _RevealClipper(this.curl, {this.invert = false});
 
   final PageCurl curl;
+  final bool invert;
 
   @override
-  Path getClip(Size size) => curl.revealed;
+  Path getClip(Size size) => invert
+      ? Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & size), curl.revealed)
+      : curl.revealed;
 
   @override
   bool shouldReclip(_RevealClipper oldClipper) => oldClipper.curl.p != curl.p || oldClipper.curl.size != curl.size;

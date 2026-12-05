@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/services/book_feedback.dart';
 import '../../core/router/keys.dart';
 import '../../core/theme/book_theme.dart';
 import 'ornaments.dart';
@@ -11,11 +12,13 @@ void showBookToast(String? message, {bool error = false}) {
   if (message == null || message.trim().isEmpty) return;
   final messenger = scaffoldMessengerKey.currentState;
   if (messenger == null) return;
+  if (error) BookFeedback.light();
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 3),
+        margin: const EdgeInsets.fromLTRB(40, 0, 40, 18),
         content: Row(
           children: [
             Icon(
@@ -57,14 +60,20 @@ class _BookDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Une fiche cartonnée posée légèrement de travers, avec sa ligne rouge en tête.
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-      child: Container(
-        margin: const EdgeInsets.all(6),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      child: Transform.rotate(
+        angle: BookMotion.full ? -0.012 : 0,
+        child: Container(
         padding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(5),
-          border: Border.all(color: BookColors.line),
+          color: const Color(0xFFFFFCF4),
+          borderRadius: BorderRadius.circular(4),
+          border: Border(top: BorderSide(color: BookColors.seal.withValues(alpha: 0.55), width: 3)),
+          boxShadow: [BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(2, 8))],
         ),
         child: SingleChildScrollView(
           child: Column(
@@ -85,6 +94,7 @@ class _BookDialog extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -117,9 +127,10 @@ Future<bool> showBookConfirm(
 }
 
 class BookField {
-  const BookField({required this.label, this.initialValue = '', this.hint, this.numeric = false});
+  const BookField({required this.label, this.initialValue = '', this.hint, this.numeric = false, this.optional = false});
 
   final String label;
+  final bool optional;
   final String initialValue;
   final String? hint;
   final bool numeric;
@@ -191,7 +202,9 @@ class _TextInputDialogState extends State<_TextInputDialog> {
                   textInputAction: i == widget.fields.length - 1 ? TextInputAction.done : TextInputAction.next,
                   onFieldSubmitted: i == widget.fields.length - 1 ? (_) => _submit() : null,
                   decoration: InputDecoration(labelText: widget.fields[i].label, hintText: widget.fields[i].hint),
-                  validator: (value) => (value == null || value.trim().isEmpty) ? 'Ce champ est vide' : null,
+                  validator: (value) => (!widget.fields[i].optional && (value == null || value.trim().isEmpty))
+                      ? 'Ce champ est vide'
+                      : null,
                 ),
               ),
           ],
@@ -211,9 +224,10 @@ Future<bool> showOfflineDialog(BuildContext context) async {
     context: context,
     barrierDismissible: false,
     builder: (context) => _BookDialog(
-      icon: Icons.wifi_off_rounded,
-      title: 'Le livre est hors de portée',
-      message: const ApiException.network().userMessage,
+      icon: Icons.unsubscribe_outlined,
+      title: 'Le facteur n\'est pas passé',
+      message: 'Impossible de joindre la bibliothèque familiale. Vérifie ta connexion internet, puis réessaie : '
+          'tes pages déjà chargées restent lisibles.',
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Fermer')),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Réessayer')),

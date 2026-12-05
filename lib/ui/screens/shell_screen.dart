@@ -4,24 +4,30 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/page_turn.dart';
+import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
+import '../../state/local_store.dart';
+import '../../state/providers.dart';
+import '../widgets/memory_card.dart' show isNewAnswer;
 import '../widgets/book_tabs.dart';
 
-class ShellScreen extends StatefulWidget {
+class ShellScreen extends ConsumerStatefulWidget {
   const ShellScreen({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  State<ShellScreen> createState() => _ShellScreenState();
+  ConsumerState<ShellScreen> createState() => _ShellScreenState();
 }
 
 /// Changer d'onglet, c'est changer de chapitre : plusieurs pages se tournent d'affilée
 /// (vers la gauche pour un onglet plus à droite, vers la droite sinon).
-class _ShellScreenState extends State<ShellScreen> with SingleTickerProviderStateMixin {
+class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProviderStateMixin {
+  int _shakeTick = 0;
   static const _flipDuration = Duration(milliseconds: 300);
 
   final _contentKey = GlobalKey();
@@ -32,6 +38,7 @@ class _ShellScreenState extends State<ShellScreen> with SingleTickerProviderStat
 
   ui.Image? _snapshot;
   int _flips = 0;
+  int _fromPage = 2;
   bool _forward = true;
 
   @override
@@ -47,14 +54,22 @@ class _ShellScreenState extends State<ShellScreen> with SingleTickerProviderStat
     final shell = widget.navigationShell;
     final current = shell.currentIndex;
     if (index == current) {
-      // Toucher l'onglet actif revient au début de la section.
+      // Toucher l'onglet actif revient au début de la section, avec une petite secousse.
+      BookFeedback.tap();
+      setState(() => _shakeTick++);
       shell.goBranch(index, initialLocation: true);
       return;
     }
     if (_switching) return;
     _switching = true;
+    BookFeedback.play(BookSound.page);
 
     _endFlip();
+    if (!BookMotion.full) {
+      _switching = false;
+      shell.goBranch(index);
+      return;
+    }
     var image = _takeSnapshot();
     if (image == null) {
       // Une image en cours de peinture ne peut pas être capturée : on attend la fin de la frame.
@@ -73,6 +88,7 @@ class _ShellScreenState extends State<ShellScreen> with SingleTickerProviderStat
       _snapshot = image;
       _forward = index > current;
       _flips = 1 + (index - current).abs().clamp(1, 3);
+      _fromPage = 2 + current * 24;
     });
     _controller
       ..duration = _flipDuration * _flips
@@ -97,6 +113,15 @@ class _ShellScreenState extends State<ShellScreen> with SingleTickerProviderStat
     image?.dispose();
   }
 
+  /// Pastille de cire sur l'onglet Familles quand il y a du courrier ou des pages nouvelles.
+  Set<int> _badges() {
+    final invitations = ref.watch(invitationsProvider).valueOrNull ?? const [];
+    final library = ref.watch(libraryProvider).valueOrNull;
+    final store = ref.watch(localStoreProvider);
+    final news = library != null && library.answers.any((a) => isNewAnswer(a, store));
+    return {if (invitations.isNotEmpty || news) 2};
+  }
+
   @override
   Widget build(BuildContext context) {
     final snapshot = _snapshot;
@@ -114,6 +139,7 @@ class _ShellScreenState extends State<ShellScreen> with SingleTickerProviderStat
                   builder: (context, _) => CustomPaint(
                     painter: _ChapterFlipPainter(
                       snapshot: snapshot,
+                      fromPage: _fromPage,
                       flips: _flips,
                       forward: _forward,
                       value: _controller.value,
@@ -127,6 +153,8 @@ class _ShellScreenState extends State<ShellScreen> with SingleTickerProviderStat
       bottomNavigationBar: BookTabs(
         currentIndex: widget.navigationShell.currentIndex,
         onSelected: _select,
+        badges: _badges(),
+        shakeTick: _shakeTick,
       ),
     );
   }
@@ -135,9 +163,18 @@ class _ShellScreenState extends State<ShellScreen> with SingleTickerProviderStat
 /// Pages de la séquence : 0 = capture de l'ancien onglet, puis des pages blanches,
 /// et la dernière est le nouvel onglet, réellement affiché sous l'animation.
 class _ChapterFlipPainter extends CustomPainter {
-  _ChapterFlipPainter({required this.snapshot, required this.flips, required this.forward, required this.value});
+  _ChapterFlipPainter({
+    required this.snapshot,
+    required this.flips,
+    required this.forward,
+    required this.value,
+    required this.fromPage,
+  });
 
   final ui.Image snapshot;
+
+  /// Numéro de la page de départ : les pages feuilletées portent les numéros intermédiaires.
+  final int fromPage;
   final int flips;
   final bool forward;
   final double value;
@@ -221,7 +258,7 @@ class _ChapterFlipPainter extends CustomPainter {
     }
 
     final number = TextPainter(
-      text: TextSpan(text: '—  ${12 + page * 2 + random.nextInt(2)}  —', style: BookText.caption(size: 14, color: BookColors.inkFaint)),
+      text: TextSpan(text: '—  ${forward ? fromPage + page * 2 : fromPage - page * 2}  —', style: BookText.caption(size: 14, color: BookColors.inkFaint)),
       textDirection: TextDirection.ltr,
     )..layout();
     number.paint(canvas, Offset((size.width - number.width) / 2, size.height - 44));
