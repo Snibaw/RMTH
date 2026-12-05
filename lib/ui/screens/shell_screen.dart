@@ -188,6 +188,44 @@ class _ChapterFlipPainter extends CustomPainter {
           stops: const [0.55, 1],
         ).createShader(rect),
     );
+    _paintPseudoText(canvas, size, page);
+  }
+
+  /// Faux texte imprimé (lignes grisées), pour que les pages qu'on feuillette ne soient pas vides.
+  void _paintPseudoText(Canvas canvas, Size size, int page) {
+    final random = math.Random(page * 31 + (forward ? 7 : 3));
+    const left = 26.0;
+    final width = size.width - left - 22;
+    final ink = Paint()..color = BookColors.inkSoft.withValues(alpha: 0.16);
+
+    void bar(double x, double y, double w, double h, Paint paint) =>
+        canvas.drawRRect(RRect.fromLTRBR(x, y, x + w, y + h, Radius.circular(h / 2)), paint);
+
+    var y = MediaQueryData.fromView(ui.PlatformDispatcher.instance.views.first).padding.top + 34;
+    bar(left, y, 70, 6, Paint()..color = BookColors.gold.withValues(alpha: 0.45));
+    y += 20;
+    bar(left, y, width * (0.45 + random.nextDouble() * 0.3), 15, Paint()..color = BookColors.ink.withValues(alpha: 0.22));
+    y += 44;
+
+    final bottom = size.height - 70;
+    while (y < bottom) {
+      final lines = 4 + random.nextInt(4);
+      for (var i = 0; i < lines && y < bottom; i++) {
+        final last = i == lines - 1;
+        final indent = i == 0 ? 18.0 : 0.0;
+        final w = last ? width * (0.25 + random.nextDouble() * 0.4) : width - indent - random.nextDouble() * 18;
+        bar(left + indent, y, w, 7, ink);
+        y += 21;
+      }
+      y += 14;
+    }
+
+    final number = TextPainter(
+      text: TextSpan(text: '—  ${12 + page * 2 + random.nextInt(2)}  —', style: BookText.caption(size: 14, color: BookColors.inkFaint)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    number.paint(canvas, Offset((size.width - number.width) / 2, size.height - 44));
+    number.dispose();
   }
 
   @override

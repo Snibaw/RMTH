@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/router/navigation.dart';
 import '../../core/theme/book_theme.dart';
-import '../../core/utils/formatters.dart';
 import '../../data/library.dart';
 import '../../data/models/models.dart';
 import '../../state/providers.dart';
@@ -85,9 +84,9 @@ class _HomeContent extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         ProgressThread(value: library.myProgress, color: BookColors.terracotta),
-        const SizedBox(height: 34),
+        const SizedBox(height: 28),
         _DailyNote(library: library),
-        const OrnamentDivider(label: 'Sommaire', padding: EdgeInsets.only(top: 34, bottom: 14)),
+        const OrnamentDivider(label: 'Sommaire', padding: EdgeInsets.only(top: 26, bottom: 14)),
         if (library.categories.isEmpty) const EmptyNote('Le sommaire est encore vide.'),
         for (var i = 0; i < library.categories.length; i++)
           _TableOfContentsEntry(category: library.categories[i], number: i + 1, library: library),
@@ -97,26 +96,53 @@ class _HomeContent extends ConsumerWidget {
 }
 
 /// La question du jour, sur un post-it jaune pâle scotché en haut, écrit à la main.
-class _DailyNote extends StatelessWidget {
+/// La question est retenue pour la journée : une fois qu'on y a répondu, le post-it se replie
+/// en un bandeau discret qu'on peut rouvrir.
+class _DailyNote extends ConsumerStatefulWidget {
   const _DailyNote({required this.library});
 
   final Library library;
 
+  @override
+  ConsumerState<_DailyNote> createState() => _DailyNoteState();
+}
+
+class _DailyNoteState extends ConsumerState<_DailyNote> {
   static const _noteColor = Color(0xFFFCEFC7);
   static const _handInk = Color(0xFF5B4636);
+  static const _pinKey = 'daily_question';
+
+  bool _expanded = false;
+
+  /// La question du jour reste la même toute la journée, même après y avoir répondu.
+  Question? _todayQuestion() {
+    final library = widget.library;
+    final now = DateTime.now();
+    final today = '${now.year}-${now.month}-${now.day}';
+    final prefs = ref.read(sharedPrefsProvider);
+    final pinned = prefs.getString(_pinKey)?.split(':');
+    if (pinned != null && pinned.length == 2 && pinned[0] == today) {
+      final question = library.question(int.tryParse(pinned[1]) ?? -1);
+      if (question != null) return question;
+    }
+    final question = library.dailyQuestion(now);
+    if (question != null) prefs.setString(_pinKey, '$today:${question.id}');
+    return question;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final question = library.dailyQuestion(DateTime.now());
+    final library = widget.library;
+    final question = _todayQuestion();
 
     if (question == null) {
       return PaperSheet(
         child: Column(
           children: [
-            const WaxSeal(size: 48, child: Icon(Icons.auto_awesome, color: BookColors.paperLight)),
-            const SizedBox(height: 12),
+            const WaxSeal(size: 44, child: Icon(Icons.auto_awesome, color: BookColors.paperLight)),
+            const SizedBox(height: 10),
             Text('Ton livre est complet', style: BookText.heading()),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               'Tu as répondu à toutes les questions. Il ne reste qu\'à relire les pages de ta famille.',
               textAlign: TextAlign.center,
@@ -127,78 +153,100 @@ class _DailyNote extends StatelessWidget {
       );
     }
 
-    final now = DateTime.now();
-    final chapter = library.chapterNumber(question.categoryId);
-    final category = library.categoryOf(question);
+    final written = library.isWrittenByMe(question.id);
     final familyAnswers = library.answersFor(question.id).length;
-    const handInk = _handInk;
+    final category = library.categoryOf(question);
+    final collapsed = written && !_expanded;
+
+    final header = Row(
+      children: [
+        Expanded(
+          child: Text(
+            written ? 'Souvenir du jour  ·  écrit' : 'Souvenir du jour',
+            style: BookText.hand(size: 20, color: _handInk.withValues(alpha: 0.75)),
+          ),
+        ),
+        if (written)
+          Icon(collapsed ? Icons.expand_more_rounded : Icons.expand_less_rounded, color: _handInk.withValues(alpha: 0.6))
+        else if (category != null)
+          Text(category.title, style: BookText.hand(size: 18, color: _handInk.withValues(alpha: 0.55))),
+      ],
+    );
+
+    final body = collapsed
+        ? header
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              header,
+              const SizedBox(height: 2),
+              Text(question.fullTitle, style: BookText.hand(size: 26, color: _handInk)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => written ? context.openQuestion(question.id) : context.openWriter(question.id),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: BookColors.leather,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      minimumSize: const Size(0, 36),
+                      shape: const StadiumBorder(),
+                      textStyle: BookText.body(size: 15).copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    icon: Icon(written ? Icons.menu_book_rounded : Icons.edit_rounded, size: 16),
+                    label: Text(written ? 'Relire' : 'Écrire ce souvenir'),
+                  ),
+                  const Spacer(),
+                  if (familyAnswers > 0 && !written)
+                    TextButton(
+                      onPressed: () => context.openQuestion(question.id),
+                      style: TextButton.styleFrom(foregroundColor: _handInk, padding: const EdgeInsets.symmetric(horizontal: 6)),
+                      child: Text('La famille ($familyAnswers)'),
+                    ),
+                ],
+              ),
+            ],
+          );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Transform.rotate(
-        angle: -0.015,
+        angle: -0.012,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color.lerp(_noteColor, Colors.white, 0.35)!, _noteColor],
-                ),
-                borderRadius: BorderRadius.circular(3),
-                boxShadow: [
-                  BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.14), blurRadius: 10, offset: const Offset(1, 5)),
-                ],
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 30, 22, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: Text('Souvenir du jour', style: BookText.hand(size: 21, color: handInk.withValues(alpha: 0.75)))),
-                        Text(formatFrenchDate(now), style: BookText.hand(size: 18, color: handInk.withValues(alpha: 0.6))),
-                      ],
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: written ? () => setState(() => _expanded = !_expanded) : null,
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color.lerp(_noteColor, Colors.white, 0.35)!, _noteColor],
                     ),
-                    const SizedBox(height: 8),
-                    Text(question.fullTitle, style: BookText.hand(size: 31, color: handInk)),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Chapitre ${toRoman(chapter)}${category == null ? '' : ' · ${category.title}'}',
-                      style: BookText.hand(size: 19, color: handInk.withValues(alpha: 0.6)),
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        FilledButton.icon(
-                          onPressed: () => context.openWriter(question.id),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: BookColors.leather,
-                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                            shape: const StadiumBorder(),
-                          ),
-                          icon: const Icon(Icons.edit_rounded, size: 17),
-                          label: const Text('Écrire ce souvenir'),
-                        ),
-                        if (familyAnswers > 0)
-                          TextButton(
-                            onPressed: () => context.openQuestion(question.id),
-                            style: TextButton.styleFrom(foregroundColor: handInk),
-                            child: Text('Lire la famille ($familyAnswers)'),
-                          ),
-                      ],
-                    ),
-                  ],
+                    borderRadius: BorderRadius.circular(3),
+                    boxShadow: [
+                      BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.13), blurRadius: 8, offset: const Offset(1, 4)),
+                    ],
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(18, collapsed ? 14 : 18, 14, collapsed ? 10 : 12),
+                    child: body,
+                  ),
                 ),
               ),
             ),
-            const Positioned(top: -12, left: 0, right: 0, child: Center(child: TapeStrip(width: 96))),
+            Positioned(
+              top: -10,
+              left: 0,
+              right: 0,
+              child: Center(child: TapeStrip(width: collapsed ? 64 : 84)),
+            ),
           ],
         ),
       ),

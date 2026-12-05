@@ -30,9 +30,9 @@ class BookTabs extends StatelessWidget {
   ];
 
   /// Hauteur visible de la tranche de chaque page du dessous.
-  static const _strip = 6.0;
+  static const _strip = 4.5;
   static const _pages = 4;
-  static const _tabBottom = 76.0;
+  static const _tabBottom = 62.0;
 
   /// Couleur de la table sous le livre.
   static const background = Color(0xFFCDB894);
@@ -69,6 +69,8 @@ class BookTabs extends StatelessWidget {
                     item: items[tabIndex],
                     selected: tabIndex == currentIndex,
                     bottomPadding: bottomInset * 0.45,
+                    // Partie cachée sous les pages : le contenu est centré dans la partie visible.
+                    topPadding: page * _strip - top,
                     onTap: () => onSelected(tabIndex),
                   ),
                 ),
@@ -98,11 +100,18 @@ class BookTabs extends StatelessWidget {
 }
 
 class _Tab extends StatelessWidget {
-  const _Tab({required this.item, required this.selected, required this.bottomPadding, required this.onTap});
+  const _Tab({
+    required this.item,
+    required this.selected,
+    required this.bottomPadding,
+    required this.topPadding,
+    required this.onTap,
+  });
 
   final _TabItem item;
   final bool selected;
   final double bottomPadding;
+  final double topPadding;
   final VoidCallback onTap;
 
   @override
@@ -134,12 +143,12 @@ class _Tab extends StatelessWidget {
               ),
             ],
           ),
-          padding: EdgeInsets.only(top: 10, bottom: bottomPadding + 6, left: 4, right: 4),
+          padding: EdgeInsets.only(top: topPadding + 3, bottom: bottomPadding + 3, left: 4, right: 4),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(item.icon, size: 23, color: foreground),
-              const SizedBox(height: 2),
+              Icon(item.icon, size: 20, color: foreground),
+              const SizedBox(height: 1),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -147,7 +156,7 @@ class _Tab extends StatelessWidget {
                   maxLines: 1,
                   textScaler: TextScaler.noScaling,
                   style: GoogleFonts.nunito(
-                    fontSize: 13,
+                    fontSize: 12.5,
                     fontWeight: selected ? FontWeight.w900 : FontWeight.w800,
                     letterSpacing: 0.4,
                     color: foreground,
