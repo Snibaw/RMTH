@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/api/api_exception.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/services/reminders.dart';
 import '../../core/theme/book_theme.dart';
@@ -13,9 +13,9 @@ import '../widgets/book_dialogs.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
 import '../widgets/papy.dart';
-import 'settings_screen.dart';
 
-/// Accueil de bienvenue au premier lancement : trois pages qu'on tourne, puis le prénom.
+/// Accueil de bienvenue : trois pages qu'on tourne, puis la connexion Google.
+/// Un compte connu retrouve son livre ; un nouveau confirme son prénom et son nom (pré-remplis par Google).
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -29,6 +29,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _last = TextEditingController();
   int _index = 0;
   bool _saving = false;
+  late bool _signedIn = ref.read(apiProvider).isSignedIn;
   bool _prefilled = false;
 
   /// Papy présente l'app en trois pages, à la première personne.
@@ -71,27 +72,54 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _pages.nextPage(duration: BookMotion.scaled(const Duration(milliseconds: 420)), curve: Curves.easeInOutCubic);
   }
 
-  Future<void> _finish() async {
+  /// Connexion Google : livre retrouvé (on entre directement) ou livre neuf (on complète le nom).
+  Future<void> _signIn() async {
     setState(() => _saving = true);
+    try {
+      final me = await ref.read(sessionProvider.notifier).signInWithGoogle();
+      await ref.read(localStoreProvider).clearReaderData();
+      if (me.firstname.trim().isNotEmpty) {
+        showBookToast('Bon retour, ${me.displayName} !');
+        await _complete();
+        return;
+      }
+      final (first, last) = ref.read(apiProvider).googleName;
+      _first.text = first;
+      _last.text = last;
+      _prefilled = true;
+      if (mounted) setState(() => _signedIn = true);
+    } on ApiException catch (e) {
+      if (!e.isCancelled) showBookToast(e.userMessage, error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _finish() async {
     final first = _first.text.trim();
     final last = _last.text.trim();
-    final me = ref.read(sessionProvider).valueOrNull;
-    if (first.isNotEmpty && (me == null || me.firstname != first || me.lastname != last)) {
-      await runBookAction(() => ref.read(bookActionsProvider).rename(first, last));
+    if (first.isEmpty) {
+      showBookToast('Dis-moi au moins ton prénom.', error: true);
+      return;
     }
+    setState(() => _saving = true);
+    final me = ref.read(sessionProvider).valueOrNull;
+    if (me == null || me.firstname != first || me.lastname != last) {
+      final ok = await runBookAction(() => ref.read(bookActionsProvider).rename(first, last));
+      if (!ok) {
+        if (mounted) setState(() => _saving = false);
+        return;
+      }
+    }
+    await _complete();
+  }
+
+  Future<void> _complete() async {
     await ref.read(localStoreProvider).setOnboardingDone();
     await _askNotifications();
     if (!mounted) return;
     setState(() => _saving = false);
     context.go('/accueil');
-  }
-
-  Future<void> _recover() async {
-    final done = await recoverBook(context, ref);
-    if (!done || !mounted) return;
-    await ref.read(localStoreProvider).setOnboardingDone();
-    await _askNotifications();
-    if (mounted) context.go('/accueil');
   }
 
   /// Le rappel quotidien est actif par défaut : on demande l'autorisation d'envoyer des notifications.
@@ -101,12 +129,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final me = ref.watch(sessionProvider).valueOrNull;
+    final me = _signedIn ? ref.watch(sessionProvider).valueOrNull : null;
     if (me != null && !_prefilled) {
       _prefilled = true;
-      _first.text = me.firstname;
-      _last.text = me.lastname;
+      final (gFirst, gLast) = ref.read(apiProvider).googleName;
+      _first.text = me.firstname.isNotEmpty ? me.firstname : gFirst;
+      _last.text = me.firstname.isNotEmpty ? me.lastname : gLast;
     }
+    final onLast = _index >= _intro.length;
     final total = _intro.length + 1;
 
     return Scaffold(
@@ -117,8 +147,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               Align(
                 alignment: Alignment.topRight,
                 child: TextButton(
-                  onPressed: _index < _intro.length ? () => _pages.jumpToPage(_intro.length) : null,
-                  child: Text(_index < _intro.length ? 'Passer' : ''),
+                  onPressed: onLast ? null : () => _pages.jumpToPage(_intro.length),
+                  child: Text(onLast ? '' : 'Passer'),
                 ),
               ),
               Expanded(
@@ -128,12 +158,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   children: [
                     for (final (i, (icon, title, text, color)) in _intro.indexed)
                       _IntroPage(icon: icon, title: title, text: text, color: color, active: _index == i),
-                    _NamePage(
-                      first: _first,
-                      last: _last,
-                      readerId: me?.readerCode,
-                      onRecover: _recover,
-                    ),
+                    if (_signedIn) _NamePage(first: _first, last: _last) else const _SignInPage(),
                   ],
                 ),
               ),
@@ -153,10 +178,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         ),
                       ),
                     const Spacer(),
-                    FilledButton(
-                      onPressed: _saving ? null : (_index < _intro.length ? _next : _finish),
-                      child: Text(_index < _intro.length ? 'Tourner la page' : 'Ouvrir mon livre'),
-                    ),
+                    if (onLast && !_signedIn)
+                      FilledButton.icon(
+                        onPressed: _saving ? null : _signIn,
+                        icon: const Icon(Icons.login_rounded),
+                        label: const Text('Continuer avec Google'),
+                      )
+                    else
+                      FilledButton(
+                        onPressed: _saving ? null : (onLast ? _finish : _next),
+                        child: Text(onLast ? 'Ouvrir mon livre' : 'Tourner la page'),
+                      ),
                   ],
                 ),
               ),
@@ -206,13 +238,9 @@ class _IntroPage extends StatelessWidget {
   }
 }
 
-class _NamePage extends StatelessWidget {
-  const _NamePage({required this.first, required this.last, required this.readerId, required this.onRecover});
-
-  final TextEditingController first;
-  final TextEditingController last;
-  final String? readerId;
-  final VoidCallback onRecover;
+/// Dernière page sans compte : Papy explique la connexion Google (le bouton est en bas).
+class _SignInPage extends StatelessWidget {
+  const _SignInPage();
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +252,47 @@ class _NamePage extends StatelessWidget {
           children: [
             Papy(size: 82),
             SizedBox(width: 10),
-            Expanded(child: _MiniBubble('À toi ! Dis-moi ton prénom, et ton livre est prêt.')),
+            Expanded(
+              child: _MiniBubble(
+                'Connecte-toi avec ton compte Google. Si tu as déjà un livre, je te le rends ; '
+                'sinon, je t\'en ouvre un tout neuf.',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Center(child: Image.asset('assets/images/logo.png', height: 170, semanticLabel: 'Arbre de famille')),
+        const SizedBox(height: 8),
+        Text('Ouvrir mon livre', textAlign: TextAlign.center, style: BookText.display(size: 30)),
+        const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 14, horizontal: 60)),
+        Text(
+          'Ton livre est gardé à l\'abri avec ton compte Google : tu le retrouves même en changeant de téléphone.',
+          textAlign: TextAlign.center,
+          style: BookText.caption(size: 15),
+        ),
+      ],
+    );
+  }
+}
+
+/// Livre neuf : prénom et nom, pré-remplis depuis Google.
+class _NamePage extends StatelessWidget {
+  const _NamePage({required this.first, required this.last});
+
+  final TextEditingController first;
+  final TextEditingController last;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 20),
+      children: [
+        const Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Papy(size: 82),
+            SizedBox(width: 10),
+            Expanded(child: _MiniBubble('Bienvenue ! Vérifie ton prénom, et ton livre est prêt.')),
           ],
         ),
         const SizedBox(height: 14),
@@ -244,41 +312,6 @@ class _NamePage extends StatelessWidget {
           style: BookText.hand(size: 26),
           textAlign: TextAlign.center,
           decoration: const InputDecoration(labelText: 'Ton nom (facultatif)'),
-        ),
-        const OrnamentDivider(label: 'J\'ai été invité', padding: EdgeInsets.only(top: 30, bottom: 12)),
-        Text(
-          'Pour qu\'un proche t\'ajoute à sa famille, donne-lui ton code lecteur :',
-          textAlign: TextAlign.center,
-          style: BookText.caption(size: 15),
-        ),
-        const SizedBox(height: 8),
-        Center(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: readerId == null
-                ? null
-                : () async {
-                    await Clipboard.setData(ClipboardData(text: readerId!));
-                    showBookToast('Code lecteur copié.');
-                  },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: Text(readerId == null ? '…' : readerId!, style: BookText.number(size: 40, color: BookColors.leather)),
-            ),
-          ),
-        ),
-        Text(
-          'Son invitation arrivera dans l\'onglet Familles, dans une enveloppe.',
-          textAlign: TextAlign.center,
-          style: BookText.caption(size: 14, color: BookColors.inkFaint),
-        ),
-        const OrnamentDivider(label: 'J\'ai déjà un livre', padding: EdgeInsets.only(top: 26, bottom: 8)),
-        Center(
-          child: OutlinedButton.icon(
-            onPressed: onRecover,
-            icon: const Icon(Icons.restore_page_outlined),
-            label: const Text('Retrouver mon livre'),
-          ),
         ),
       ],
     );

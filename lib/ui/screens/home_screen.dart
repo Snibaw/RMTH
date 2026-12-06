@@ -18,7 +18,6 @@ import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/family_features.dart';
-import 'settings_screen.dart' show saveBook;
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
@@ -163,10 +162,6 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
           _NewsSinceLastVisit(news: news, library: library),
         ],
         PendingQuestionsCard(library: library),
-        if (library.myPagesCount >= 3 && library.me.isAnonymous && !store.backupNoteDismissed) ...[
-          const SizedBox(height: 40),
-          _BackupNote(onDismiss: store.dismissBackupNote),
-        ],
         const SizedBox(height: 44),
         const _DailyNote(),
         _ContinueShortcut(library: library, store: store),
@@ -281,44 +276,6 @@ class _NewsSinceLastVisitState extends State<_NewsSinceLastVisit> {
           for (final a in widget.news.take(6)) MemoryCard(answer: a, library: widget.library),
         ],
       ],
-    );
-  }
-}
-
-class _BackupNote extends StatelessWidget {
-  const _BackupNote({required this.onDismiss});
-
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    return PaperSheet(
-      accent: BookColors.slate,
-      padding: const EdgeInsets.fromLTRB(26, 14, 8, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Ton livre prend de l\'épaisseur !', style: BookText.heading(size: 19)),
-          const SizedBox(height: 4),
-          Text(
-            'Sauvegarde-le avec ton compte Google : tu le retrouveras même sur un nouveau téléphone.',
-            style: BookText.caption(size: 14.5),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(onPressed: onDismiss, child: const Text('Plus tard')),
-              Consumer(
-                builder: (context, ref, _) => TextButton.icon(
-                  onPressed: () => saveBook(context, ref),
-                  icon: const Icon(Icons.cloud_upload_outlined, size: 18),
-                  label: const Text('Sauvegarder'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

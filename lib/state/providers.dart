@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' hide Family;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
+import '../core/api/api_exception.dart';
 import '../data/library.dart';
 import '../data/models/models.dart';
 import '../data/rmth_api.dart';
@@ -42,15 +43,15 @@ final apiProvider = Provider<RmthApi>((ref) {
 });
 
 // ---------------------------------------------------------------------------
-// Session : compte Supabase anonyme au premier lancement, compte Google facultatif
-// pour retrouver son livre sur un autre téléphone.
+// Session : connexion Google uniquement. Un compte déjà connu retrouve son livre,
+// sinon un livre neuf est ouvert (prénom et nom pré-remplis depuis Google).
 // ---------------------------------------------------------------------------
 
 class SessionNotifier extends AsyncNotifier<Person> {
   @override
   Future<Person> build() async {
     final api = ref.watch(apiProvider);
-    await api.ensureSignedIn();
+    if (!api.isSignedIn) throw ApiException.rejected(userMessage: 'Connecte-toi avec Google pour ouvrir ton livre.');
     return api.getMe();
   }
 
@@ -61,16 +62,7 @@ class SessionNotifier extends AsyncNotifier<Person> {
     return message;
   }
 
-  /// « Sauvegarder mon livre » : relie un compte Google au livre. Faux si ce compte a déjà un livre.
-  Future<bool> linkGoogle() async {
-    final api = ref.read(apiProvider);
-    final config = await ref.read(configProvider.future);
-    final linked = await api.linkGoogle(config.googleWebClientId);
-    if (linked) state = AsyncData(await api.getMe());
-    return linked;
-  }
-
-  /// « Retrouver mon livre » : ce téléphone passe sur le livre relié au compte Google.
+  /// Connexion Google : ce téléphone ouvre le livre relié au compte (neuf s'il n'existe pas encore).
   Future<Person> signInWithGoogle() async {
     final config = await ref.read(configProvider.future);
     await ref.read(apiProvider).signInWithGoogle(config.googleWebClientId);
@@ -78,7 +70,13 @@ class SessionNotifier extends AsyncNotifier<Person> {
     return future;
   }
 
-  /// Supprime le compte, puis ouvre un livre neuf.
+  /// Déconnexion de ce téléphone (le livre reste sur le serveur).
+  Future<void> signOut() async {
+    await ref.read(apiProvider).signOut();
+    ref.invalidateSelf();
+  }
+
+  /// Supprime le compte et tout son contenu.
   Future<void> deleteAccount() async {
     await ref.read(apiProvider).deleteMyAccount();
     ref.invalidateSelf();

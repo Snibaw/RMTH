@@ -7,7 +7,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/api/api_exception.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/services/reminders.dart';
 import '../../core/theme/book_theme.dart';
@@ -71,19 +70,16 @@ class SettingsScreen extends ConsumerWidget {
           ),
           _Tile(
             icon: Icons.cloud_done_outlined,
-            title: 'Sauvegarder mon livre',
+            title: 'Mon compte Google',
             subtitle: me == null
                 ? null
-                : me.isAnonymous
-                    ? 'Relie ton compte Google pour ne jamais perdre ton livre'
-                    : 'Sauvegardé avec ${me.email.isEmpty ? 'ton compte Google' : me.email}',
-            onTap: me == null || !me.isAnonymous ? null : () => saveBook(context, ref),
+                : 'Livre gardé avec ${me.email.isEmpty ? 'ton compte Google' : me.email}',
           ),
           _Tile(
-            icon: Icons.restore_page_outlined,
-            title: 'Retrouver mon livre',
-            subtitle: 'Reprendre sur ce téléphone le livre relié à ton compte Google',
-            onTap: () => recoverBook(context, ref),
+            icon: Icons.logout_rounded,
+            title: 'Me déconnecter',
+            subtitle: 'Ton livre reste gardé : tu le retrouves en te reconnectant avec Google',
+            onTap: () => signOut(context, ref),
           ),
           _Tile(
             icon: Icons.cake_outlined,
@@ -324,59 +320,19 @@ Future<void> renameMe(BuildContext context, WidgetRef ref) async {
   await runBookAction(() => ref.read(bookActionsProvider).rename(values[0], values[1]), successFallback: 'Nom mis à jour.');
 }
 
-/// Relier un compte Google au livre actuel, pour le retrouver après une désinstallation.
-Future<void> saveBook(BuildContext context, WidgetRef ref) async {
-  try {
-    final linked = await ref.read(sessionProvider.notifier).linkGoogle();
-    if (linked) {
-      showBookToast('Ton livre est sauvegardé : tu le retrouveras avec ce compte Google.');
-      return;
-    }
-  } on ApiException catch (e) {
-    if (!e.isNetwork && !e.isCancelled) showBookToast(e.userMessage, error: true);
-    return;
-  }
-  if (!context.mounted) return;
-  // Ce compte Google a déjà un livre : proposer de passer dessus.
-  final switchBook = await showBookConfirm(
+/// Se déconnecter de ce téléphone, puis revenir à la page de connexion.
+Future<void> signOut(BuildContext context, WidgetRef ref) async {
+  final ok = await showBookConfirm(
     context,
-    title: 'Ce compte a déjà un livre',
-    message: 'Ce compte Google est relié à un autre livre. Veux-tu ouvrir ce livre-là sur ce téléphone ? '
-        'Le livre actuel, non sauvegardé, sera abandonné.',
-    confirmLabel: 'Ouvrir l\'autre livre',
-    destructive: true,
+    title: 'Me déconnecter ?',
+    message: 'Ton livre reste gardé avec ton compte Google. Tu le retrouveras en te reconnectant.',
+    confirmLabel: 'Me déconnecter',
   );
-  if (switchBook && context.mounted) await _switchToGoogleBook(ref);
-}
-
-/// Reprendre sur ce téléphone le livre relié à un compte Google. Renvoie vrai si c'est fait.
-Future<bool> recoverBook(BuildContext context, WidgetRef ref) async {
-  final me = ref.read(sessionProvider).valueOrNull;
-  final library = ref.read(libraryProvider).valueOrNull;
-  if (me != null && me.isAnonymous && (library?.myPagesCount ?? 0) > 0) {
-    final ok = await showBookConfirm(
-      context,
-      title: 'Retrouver mon livre',
-      message: 'Le livre actuel de ce téléphone n\'est pas sauvegardé : il sera remplacé par celui de ton compte Google.',
-      confirmLabel: 'Continuer',
-      destructive: true,
-    );
-    if (!ok) return false;
-  }
-  return _switchToGoogleBook(ref);
-}
-
-Future<bool> _switchToGoogleBook(WidgetRef ref) async {
-  try {
-    final person = await ref.read(sessionProvider.notifier).signInWithGoogle();
-    await ref.read(localStoreProvider).clearReaderData();
-    retryEverything(ref);
-    showBookToast('Bon retour, ${person.displayName} !');
-    return true;
-  } on ApiException catch (e) {
-    if (!e.isNetwork && !e.isCancelled) showBookToast(e.userMessage, error: true);
-    return false;
-  }
+  if (!ok) return;
+  await ref.read(sessionProvider.notifier).signOut();
+  await ref.read(localStoreProvider).clearReaderData();
+  retryEverything(ref);
+  if (context.mounted) context.go('/bienvenue');
 }
 
 /// Télécharger toutes ses données (fichier JSON partagé).
@@ -414,9 +370,9 @@ Future<void> deleteMyAccount(BuildContext context, WidgetRef ref) async {
     await ref.read(sessionProvider.notifier).deleteAccount();
     await ref.read(localStoreProvider).clearReaderData();
     retryEverything(ref);
-    return 'Ton compte a été supprimé. Un livre neuf t\'attend.';
+    return 'Ton compte a été supprimé.';
   });
-  if (ok && context.mounted) context.go('/accueil');
+  if (ok && context.mounted) context.go('/bienvenue');
 }
 
 /// Envoyer une idée ou signaler un souci.

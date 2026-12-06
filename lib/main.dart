@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/router/app_router.dart';
@@ -23,7 +24,10 @@ Future<void> main() async {
   await RmthApi.init();
   await Reminders.init();
 
-  final onboarded = prefs.getBool('onboardingDone') ?? false;
+  // Seule la connexion Google ouvre un livre : une ancienne session invitée est fermée.
+  final api = RmthApi(Supabase.instance.client);
+  await api.dropGuestSession();
+  final onboarded = (prefs.getBool('onboardingDone') ?? false) && api.isSignedIn;
   appRouter = createRouter(initialLocation: onboarded ? '/accueil' : '/bienvenue');
   Reminders.onOpen = openFromNotification;
   final launch = Reminders.launchRoute;

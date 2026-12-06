@@ -45,7 +45,7 @@ class RmthApi {
   /// Identifiant du lecteur connecté.
   UserId get myId {
     final user = _auth.currentUser;
-    if (user == null) throw ApiException.rejected(userMessage: 'Tu n\'es pas connecté.');
+    if (user == null || user.isAnonymous) throw ApiException.rejected(userMessage: 'Tu n\'es pas connecté.');
     return user.id;
   }
 
@@ -142,17 +142,36 @@ class RmthApi {
   // Compte
   // ---------------------------------------------------------------------------
 
-  /// Ouvre une session : celle gardée sur le téléphone, sinon un nouveau livre anonyme.
-  Future<void> ensureSignedIn() async {
-    if (_auth.currentSession != null) return;
-    await _guard(() => _auth.signInAnonymously());
+  /// Connecté avec un compte Google ? (les anciens livres invités/anonymes ne comptent plus).
+  bool get isSignedIn {
+    final user = _auth.currentUser;
+    return user != null && !user.isAnonymous;
   }
 
-  /// Adresse du compte Google relié au livre (vide tant qu'il n'y en a pas).
+  /// Ferme une ancienne session invitée (anonyme) restée sur le téléphone : seule Google ouvre un livre.
+  Future<void> dropGuestSession() async {
+    if (_auth.currentUser?.isAnonymous ?? false) {
+      try {
+        await _auth.signOut(scope: SignOutScope.local);
+      } catch (_) {}
+    }
+  }
+
+  /// Adresse du compte Google relié au livre.
   String get myEmail => _auth.currentUser?.email ?? '';
 
-  /// Livre anonyme : perdu si l'app est désinstallée, tant qu'aucun compte Google n'est relié.
-  bool get isAnonymous => _auth.currentUser?.isAnonymous ?? true;
+  /// Prénom et nom fournis par Google, pour pré-remplir le profil d'un nouveau livre.
+  (String, String) get googleName {
+    final meta = _auth.currentUser?.userMetadata ?? const {};
+    String read(String key) => (meta[key] ?? '').toString().trim();
+    final given = read('given_name');
+    final family = read('family_name');
+    if (given.isNotEmpty) return (given, family);
+    final full = read('full_name').isNotEmpty ? read('full_name') : read('name');
+    if (full.isEmpty) return ('', '');
+    final space = full.indexOf(' ');
+    return space < 0 ? (full, '') : (full.substring(0, space), full.substring(space + 1).trim());
+  }
 
   static bool _googleReady = false;
 
@@ -179,30 +198,22 @@ class RmthApi {
     }
   }
 
-  /// « Sauvegarder mon livre » : relie le compte Google au livre actuel, sans rien recopier.
-  /// Renvoie faux si ce compte Google est déjà relié à un autre livre.
-  Future<bool> linkGoogle(String webClientId) async {
+  /// Connexion Google : retrouve le livre relié à ce compte, ou en ouvre un neuf.
+  Future<void> signInWithGoogle(String webClientId) async {
     final token = await _googleIdToken(webClientId);
-    try {
-      await _guard(() => _auth.linkIdentityWithIdToken(provider: OAuthProvider.google, idToken: token));
-      await _guard(() => _auth.refreshSession());
-      return true;
-    } on ApiException catch (e) {
-      if ((e.details ?? '').contains('identity_already_exists')) {
-        _pendingGoogleToken = token;
-        return false;
-      }
-      rethrow;
-    }
+    await dropGuestSession();
+    await _guard(() => _auth.signInWithIdToken(provider: OAuthProvider.google, idToken: token));
+    await clearCache();
   }
 
-  String? _pendingGoogleToken;
-
-  /// « Retrouver mon livre » : ce téléphone passe sur le livre relié à ce compte Google.
-  Future<void> signInWithGoogle(String webClientId) async {
-    final token = _pendingGoogleToken ?? await _googleIdToken(webClientId);
-    _pendingGoogleToken = null;
-    await _guard(() => _auth.signInWithIdToken(provider: OAuthProvider.google, idToken: token));
+  /// Déconnexion : le livre reste sur le serveur, on le retrouve en se reconnectant avec Google.
+  Future<void> signOut() async {
+    try {
+      await _auth.signOut(scope: SignOutScope.local);
+    } catch (_) {}
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
     await clearCache();
   }
 
@@ -323,7 +334,7 @@ class RmthApi {
     return _read(
       'me_$id',
       () => _db.from('profiles').select().eq('id', id).single(),
-      (json) => Person.fromJson(Map<String, dynamic>.from(json as Map), email: myEmail, isAnonymous: isAnonymous),
+      (json) => Person.fromJson(Map<String, dynamic>.from(json as Map), email: myEmail, isAnonymous: false),
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../ui/screens/archives_screen.dart';
 import '../../ui/screens/chapter_screen.dart';
@@ -61,6 +62,12 @@ late final GoRouter appRouter;
 GoRouter createRouter({required String initialLocation}) => GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: initialLocation,
+  // Sans compte Google connecté, tout ramène à l'accueil de bienvenue (page de connexion).
+  redirect: (context, state) {
+    final user = Supabase.instance.client.auth.currentUser;
+    final signedIn = user != null && !user.isAnonymous;
+    return signedIn || state.matchedLocation == '/bienvenue' ? null : '/bienvenue';
+  },
   routes: [
     GoRoute(
       path: '/bienvenue',
