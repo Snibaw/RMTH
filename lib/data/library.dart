@@ -53,7 +53,7 @@ class Library {
   final _questionsByCategory = <int, List<Question>>{};
   final _answersByQuestion = <int, List<Answer>>{};
   final _pageNumbers = <int, int>{};
-  final _people = <int, Person>{};
+  final _people = <UserId, Person>{};
 
   static DateTime _dateOf(Answer a) => a.lastUpdated ?? DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -83,7 +83,7 @@ class Library {
 
   int get myPagesCount => answers.where((a) => a.userId == me.id).length;
 
-  int pagesWrittenBy(int userId) => answers.where((a) => a.userId == userId).length;
+  int pagesWrittenBy(UserId userId) => answers.where((a) => a.userId == userId).length;
 
   int myPagesIn(int categoryId) => questionsOf(categoryId).where((q) => isWrittenByMe(q.id)).length;
 
@@ -95,7 +95,7 @@ class Library {
   double get myProgress => totalPages == 0 ? 0 : myPagesCount / totalPages;
 
   List<Person> authorsOf(int questionId) {
-    final seen = <int>{};
+    final seen = <UserId>{};
     return [
       for (final a in answersFor(questionId))
         if (seen.add(a.userId)) person(a.userId),
@@ -110,7 +110,7 @@ class Library {
     return unwritten[day % unwritten.length];
   }
 
-  List<Answer> latestAnswers({int? userId, int? familyId, int limit = 20}) {
+  List<Answer> latestAnswers({UserId? userId, int? familyId, int limit = 20}) {
     Iterable<Answer> source = answers;
     if (userId != null) source = source.where((a) => a.userId == userId);
     if (familyId != null) {
@@ -146,7 +146,7 @@ class Library {
   }
 
   // Personnes et familles
-  Person person(int id) => _people[id] ?? Person.unknown(id);
+  Person person(UserId id) => _people[id] ?? Person.unknown(id);
 
   List<Person> get knownPeople => _people.values.toList();
 
@@ -157,7 +157,7 @@ class Library {
     return null;
   }
 
-  Set<int> memberIdsOf(int familyId) => {...?family(familyId)?.members.map((m) => m.id)};
+  Set<UserId> memberIdsOf(int familyId) => {...?family(familyId)?.members.map((m) => m.id)};
 
   int pagesInFamily(int familyId) {
     final ids = memberIdsOf(familyId);
@@ -168,10 +168,10 @@ class Library {
   // Petits calculs pour l'accueil, le profil et les familles
   // ---------------------------------------------------------------------------
 
-  List<Answer> answersBy(int userId) => answers.where((a) => a.userId == userId).toList();
+  List<Answer> answersBy(UserId userId) => answers.where((a) => a.userId == userId).toList();
 
   /// Jours d'affilée avec au moins une page écrite, en comptant aujourd'hui ou hier.
-  int streakOf(int userId, DateTime now) {
+  int streakOf(UserId userId, DateTime now) {
     final days = <DateTime>{
       for (final a in answersBy(userId))
         if (a.lastUpdated != null) _dayOf(a.lastUpdated!.toLocal()),
@@ -210,11 +210,11 @@ class Library {
     return sentences[(day * 31) % sentences.length];
   }
 
-  int wordsWrittenBy(int userId) => answersBy(userId).fold(0, (sum, a) => sum + _words(a.text));
+  int wordsWrittenBy(UserId userId) => answersBy(userId).fold(0, (sum, a) => sum + _words(a.text));
 
   static int _words(String text) => RegExp(r"[\p{L}\p{N}'’-]+", unicode: true).allMatches(text).length;
 
-  Answer? longestAnswerOf(int userId) {
+  Answer? longestAnswerOf(UserId userId) {
     Answer? best;
     for (final a in answersBy(userId)) {
       if (best == null || a.text.length > best.text.length) best = a;
@@ -222,13 +222,13 @@ class Library {
     return best;
   }
 
-  Answer? firstAnswerOf(int userId) {
+  Answer? firstAnswerOf(UserId userId) {
     final list = answersBy(userId)..sort((a, b) => _dateOf(a).compareTo(_dateOf(b)));
     return list.isEmpty ? null : list.first;
   }
 
   /// Chapitre où le lecteur a écrit le plus de pages.
-  Category? favoriteChapterOf(int userId) {
+  Category? favoriteChapterOf(UserId userId) {
     final counts = <int, int>{};
     for (final a in answersBy(userId)) {
       final q = question(a.questionId);
@@ -261,7 +261,7 @@ class Library {
   /// Le membre qui a le plus écrit ces 30 derniers jours (au moins deux pages).
   (Person, int)? mostActiveThisMonth(int familyId, DateTime now) {
     final since = now.subtract(const Duration(days: 30));
-    final counts = <int, int>{};
+    final counts = <UserId, int>{};
     for (final a in answers) {
       if (!memberIdsOf(familyId).contains(a.userId)) continue;
       if (a.lastUpdated == null || a.lastUpdated!.isBefore(since)) continue;

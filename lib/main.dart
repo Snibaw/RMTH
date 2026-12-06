@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'core/router/app_router.dart';
 import 'core/services/reminders.dart';
+import 'data/rmth_api.dart';
 import 'state/providers.dart';
 
 Future<void> main() async {
@@ -19,6 +20,7 @@ Future<void> main() async {
   );
 
   final prefs = await SharedPreferences.getInstance();
+  await RmthApi.init();
   await Reminders.init();
 
   final onboarded = prefs.getBool('onboardingDone') ?? false;

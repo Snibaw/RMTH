@@ -60,7 +60,7 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
   final _tts = FlutterTts();
   int? _speaking;
   int? _familyFilter;
-  int? _compareWith;
+  UserId? _compareWith;
 
   @override
   void initState() {

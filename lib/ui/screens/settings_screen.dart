@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/api/api_client.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/services/reminders.dart';
@@ -56,13 +55,23 @@ class SettingsScreen extends ConsumerWidget {
           _Tile(
             icon: Icons.qr_code_2_rounded,
             title: 'Ma carte de lecteur',
-            subtitle: me == null ? null : 'Lecteur n°${me.id} : QR code, partage, copie à garder',
+            subtitle: me == null ? null : 'Code ${me.readerCode} : QR code, partage, copie à garder',
             onTap: () => context.push('/carte'),
+          ),
+          _Tile(
+            icon: Icons.mark_email_read_outlined,
+            title: 'Sauvegarder mon livre',
+            subtitle: me == null
+                ? null
+                : me.email.isEmpty
+                    ? 'Relie ton adresse e-mail pour ne jamais perdre ton livre'
+                    : 'Relié à ${me.email}',
+            onTap: me == null || me.email.isNotEmpty ? null : () => saveBook(context, ref),
           ),
           _Tile(
             icon: Icons.restore_page_outlined,
             title: 'Retrouver mon livre',
-            subtitle: 'Reprendre un livre existant sur ce téléphone avec son numéro',
+            subtitle: 'Reprendre sur ce téléphone le livre relié à ton adresse e-mail',
             onTap: () => recoverBook(context, ref),
           ),
 
@@ -180,7 +189,7 @@ class SettingsScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(top: 6, left: 4),
             child: Text(
-              'Version $appVersion · ${ApiClient.baseUrl}',
+              'Version $appVersion',
               style: BookText.caption(size: 13, color: BookColors.inkFaint),
             ),
           ),
@@ -234,31 +243,73 @@ Future<void> renameMe(BuildContext context, WidgetRef ref) async {
   await runBookAction(() => ref.read(bookActionsProvider).rename(values[0], values[1]), successFallback: 'Nom mis à jour.');
 }
 
-/// Reprendre un livre existant avec son numéro de lecteur. Renvoie vrai si c'est fait.
-Future<bool> recoverBook(BuildContext context, WidgetRef ref) async {
+/// Demande une adresse e-mail puis le code reçu. Renvoie (adresse, code), ou null si annulé.
+/// [send] envoie le code ; s'il échoue, l'erreur est affichée et on s'arrête.
+Future<(String, String)?> _askEmailAndCode(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required Future<void> Function(String email) send,
+}) async {
   final values = await showBookTextInput(
     context,
-    title: 'Retrouver mon livre',
-    message: 'Saisis le numéro de lecteur de ton ancien livre (sur ta carte de lecteur). '
-        'Le livre actuel de ce téléphone sera remplacé : note son numéro si tu veux y revenir.',
-    fields: const [BookField(label: 'Numéro de lecteur', numeric: true)],
-    confirmLabel: 'Retrouver',
+    title: title,
+    message: message,
+    fields: const [BookField(label: 'Adresse e-mail', hint: 'prenom@exemple.fr')],
+    confirmLabel: 'Recevoir un code',
   );
-  final id = int.tryParse(values?.first ?? '');
-  if (id == null || !context.mounted) return false;
-  final current = ref.read(sessionProvider).valueOrNull;
-  if (current?.id == id) {
-    showBookToast('C\'est déjà ton livre.');
-    return true;
-  }
+  final email = values?.first.trim() ?? '';
+  if (email.isEmpty || !context.mounted) return null;
+  final sent = await runBookAction(() async {
+    await send(email);
+    return null;
+  });
+  if (!sent || !context.mounted) return null;
+  final code = await showBookTextInput(
+    context,
+    title: 'Code reçu par e-mail',
+    message: 'Un code vient d\'être envoyé à $email. Pense à regarder dans les indésirables.',
+    fields: const [BookField(label: 'Code', numeric: true)],
+    confirmLabel: 'Valider',
+  );
+  final token = code?.first.replaceAll(' ', '') ?? '';
+  if (token.isEmpty) return null;
+  return (email, token);
+}
+
+/// Relier une adresse e-mail au livre actuel, pour le retrouver après une désinstallation.
+Future<void> saveBook(BuildContext context, WidgetRef ref) async {
+  final api = ref.read(apiProvider);
+  final answer = await _askEmailAndCode(
+    context,
+    title: 'Sauvegarder mon livre',
+    message: 'Ton livre sera relié à ton adresse e-mail : sur un nouveau téléphone, '
+        'tu le retrouveras avec « Retrouver mon livre ».',
+    send: api.sendLinkCode,
+  );
+  if (answer == null) return;
+  await runBookAction(() => ref.read(sessionProvider.notifier).confirmLink(answer.$1, answer.$2));
+}
+
+/// Reprendre sur ce téléphone le livre relié à une adresse e-mail. Renvoie vrai si c'est fait.
+Future<bool> recoverBook(BuildContext context, WidgetRef ref) async {
+  final api = ref.read(apiProvider);
+  final answer = await _askEmailAndCode(
+    context,
+    title: 'Retrouver mon livre',
+    message: 'Saisis l\'adresse e-mail reliée à ton livre. '
+        'Le livre actuel de ce téléphone sera remplacé.',
+    send: api.sendRecoveryCode,
+  );
+  if (answer == null) return false;
   try {
-    final person = await ref.read(sessionProvider.notifier).adopt(id);
+    final person = await ref.read(sessionProvider.notifier).recover(answer.$1, answer.$2);
     await ref.read(localStoreProvider).clearReaderData();
     retryEverything(ref);
     showBookToast('Bon retour, ${person.displayName} !');
     return true;
   } on ApiException catch (e) {
-    showBookToast(e.isNetwork ? e.userMessage : 'Aucun livre ne porte ce numéro.', error: true);
+    showBookToast(e.userMessage, error: true);
     return false;
   }
 }

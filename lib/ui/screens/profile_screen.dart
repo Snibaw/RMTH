@@ -23,7 +23,7 @@ import '../widgets/ornaments.dart';
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key, this.userId});
 
-  final int? userId;
+  final String? userId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,7 +34,7 @@ class ProfileScreen extends ConsumerWidget {
       builder: (library) {
         final isMe = userId == null || userId == library.me.id;
         final person = isMe ? library.me : library.person(userId!);
-        final families = isMe ? library.families.length : person.circlesCount;
+        final families = isMe ? library.families.length : library.families.where((f) => f.members.any((m) => m.id == person.id)).length;
         final days = daysSince(person.createdAt);
         final memories = library.latestAnswers(userId: person.id, limit: 20);
 
@@ -168,8 +168,8 @@ class _ExLibris extends StatelessWidget {
   final VoidCallback? onCard;
 
   Future<void> _copyId() async {
-    await Clipboard.setData(ClipboardData(text: '${person.id}'));
-    showBookToast('Numéro de lecteur copié.');
+    await Clipboard.setData(ClipboardData(text: person.readerCode));
+    showBookToast('Code lecteur copié.');
   }
 
   @override
@@ -243,7 +243,7 @@ class _ExLibris extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Lecteur n°${person.id}', style: BookText.caption(size: 15)),
+                    Text('Code lecteur ${person.readerCode}', style: BookText.caption(size: 15)),
                     const SizedBox(width: 6),
                     const Icon(Icons.copy_rounded, size: 14, color: BookColors.inkFaint),
                   ],
@@ -255,7 +255,7 @@ class _ExLibris extends StatelessWidget {
             if (isMe) ...[
               const SizedBox(height: 6),
               Text(
-                'Donne ce numéro à tes proches pour qu\'ils t\'invitent dans leur famille.',
+                'Donne ce code à tes proches pour qu\'ils t\'invitent dans leur famille.',
                 textAlign: TextAlign.center,
                 style: BookText.caption(size: 13, color: BookColors.inkFaint),
               ),

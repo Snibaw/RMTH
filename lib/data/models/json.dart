@@ -13,7 +13,7 @@ String asString(Object? value, [String fallback = '']) {
   return text.isEmpty ? fallback : text;
 }
 
-DateTime? asDate(Object? value) => value == null ? null : DateTime.tryParse(value.toString());
+DateTime? asDate(Object? value) => value == null ? null : DateTime.tryParse(value.toString())?.toLocal();
 
 List<Json> asJsonList(Object? value) {
   if (value is! List) return const [];

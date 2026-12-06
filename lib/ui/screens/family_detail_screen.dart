@@ -29,10 +29,10 @@ class FamilyDetailScreen extends ConsumerStatefulWidget {
 
 class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
   /// Auteur dont on affiche les souvenirs (null = toute la famille).
-  int? _author;
+  UserId? _author;
   int _limit = 20;
 
-  /// Inviter : scanner la carte de lecteur d'un proche, ou saisir son numéro.
+  /// Inviter : scanner la carte de lecteur d'un proche, ou saisir son code.
   Future<void> _invite(Family family) async {
     final how = await showModalBottomSheet<String>(
       context: context,
@@ -54,7 +54,7 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.dialpad_rounded, color: BookColors.leather),
-              title: Text('Saisir son numéro de lecteur', style: BookText.body()),
+              title: Text('Saisir son code lecteur', style: BookText.body()),
               onTap: () => Navigator.pop(context, 'type'),
             ),
           ],
@@ -62,28 +62,28 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
       ),
     );
     if (how == null || !mounted) return;
-    int? targetId;
+    String? code;
     if (how == 'scan') {
-      targetId = await context.push<int>('/scanner');
+      code = await context.push<String>('/scanner');
     } else {
-      targetId = await _askNumber();
+      code = await _askCode();
     }
-    if (targetId == null) return;
+    if (code == null || code.isEmpty) return;
     await runBookAction(
-      () => ref.read(bookActionsProvider).inviteToFamily(family.id, targetId!),
+      () => ref.read(bookActionsProvider).inviteToFamily(family.id, code!),
       successFallback: 'Invitation envoyée.',
     );
   }
 
-  Future<int?> _askNumber() async {
+  Future<String?> _askCode() async {
     final values = await showBookTextInput(
       context,
       title: 'Inviter un proche',
-      message: 'Saisis son numéro de lecteur : il est inscrit sur sa page Profil.',
-      fields: const [BookField(label: 'Numéro de lecteur', hint: 'Ex. 42', numeric: true)],
+      message: 'Saisis son code lecteur : il est inscrit sur sa page Profil.',
+      fields: const [BookField(label: 'Code lecteur', hint: 'Ex. K7PM3Q')],
       confirmLabel: 'Envoyer l\'invitation',
     );
-    return int.tryParse(values?.first ?? '');
+    return values?.first.replaceAll(' ', '').toUpperCase();
   }
 
   Future<void> _leave(Family family) async {
@@ -516,8 +516,8 @@ class _AuthorsStrip extends StatelessWidget {
 
   final Family family;
   final Library library;
-  final int? selected;
-  final ValueChanged<int> onSelect;
+  final UserId? selected;
+  final ValueChanged<UserId> onSelect;
   final VoidCallback onInvite;
 
   @override

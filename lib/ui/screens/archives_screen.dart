@@ -30,7 +30,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
   Timer? _recentTimer;
   String _query = '';
   _Whose _whose = _Whose.all;
-  int? _author;
+  UserId? _author;
   int? _family;
   int _limit = _pageSize;
 
@@ -147,7 +147,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
           _Chip('Tout', _whose == _Whose.all, () => setState(() => _whose = _Whose.all)),
           _Chip('Mes pages', _whose == _Whose.mine, () => setState(() => _whose = _Whose.mine)),
           if (authors.length > 1)
-            _MenuChip<int>(
+            _MenuChip<UserId>(
               label: _author == null ? 'Auteur' : library.person(_author!).displayName,
               active: _author != null,
               items: {for (final p in authors) p.id: p.displayName},

@@ -5,6 +5,11 @@ import 'dart:ui';
 import '../../core/utils/formatters.dart';
 import 'json.dart';
 
+/// Identifiant d'un lecteur : l'UUID de son compte Supabase.
+typedef UserId = String;
+
+// Les fabriques `fromJson` lisent les lignes renvoyées par Supabase (colonnes en snake_case).
+
 class Category {
   const Category({
     required this.id,
@@ -17,9 +22,9 @@ class Category {
   factory Category.fromJson(Json json) => Category(
         id: asInt(json['id']),
         title: asString(json['title'], 'Chapitre'),
-        color: parseHexColor(json['iconBackgroundColor']?.toString()),
-        pageColor: parseHexColor(json['pageBackgroundColor']?.toString()),
-        icon: _decodeBase64Image(json['name']),
+        color: parseHexColor(json['icon_background_color']?.toString()),
+        pageColor: parseHexColor(json['page_background_color']?.toString()),
+        icon: _decodeBase64Image(json['icon']),
       );
 
   final int id;
@@ -50,13 +55,13 @@ class Question {
   });
 
   factory Question.fromJson(Json json) {
-    final full = asString(json['fullTitle']);
-    final short = asString(json['shortTitle'], full);
+    final full = asString(json['full_title']);
+    final short = asString(json['short_title'], full);
     return Question(
       id: asInt(json['id']),
       shortTitle: short,
       fullTitle: full.isEmpty ? short : full,
-      categoryId: asInt(json['categoryId']),
+      categoryId: asInt(json['category_id']),
     );
   }
 
@@ -77,57 +82,62 @@ class Answer {
 
   factory Answer.fromJson(Json json) => Answer(
         id: asInt(json['id']),
-        questionId: asInt(json['questionId']),
-        userId: asInt(json['userId']),
-        text: asString(json['allText']),
-        lastUpdated: asDate(json['lastUpdated']),
+        questionId: asInt(json['question_id']),
+        userId: asString(json['user_id']),
+        text: asString(json['text']),
+        lastUpdated: asDate(json['updated_at']),
       );
 
   final int id;
   final int questionId;
-  final int userId;
+  final UserId userId;
   final String text;
   final DateTime? lastUpdated;
 }
 
-/// Un utilisateur de l'appli : le joueur courant ou un membre d'une famille.
+/// Un utilisateur de l'appli : le lecteur courant ou un membre d'une famille.
 class Person {
   const Person({
     required this.id,
+    this.readerCode = '',
     this.firstname = '',
     this.lastname = '',
     this.email = '',
     this.createdAt,
     this.joinedAt,
-    this.circlesCount = 0,
   });
 
-  factory Person.fromJson(Json json) => Person(
-        id: asInt(json['id']),
+  /// [json] : une ligne de `profiles`, éventuellement dans une ligne de `family_members` (`joined_at`).
+  factory Person.fromJson(Json json, {String email = '', DateTime? joinedAt}) => Person(
+        id: asString(json['id']),
+        readerCode: asString(json['reader_code']),
         firstname: asString(json['firstname']),
         lastname: asString(json['lastname']),
-        email: asString(json['email']),
-        createdAt: asDate(json['createdAt']),
-        joinedAt: asDate(json['joinedAt']),
-        circlesCount: asInt(json['circlesCount'], 0),
+        email: email,
+        createdAt: asDate(json['created_at']),
+        joinedAt: joinedAt,
       );
 
-  factory Person.unknown(int id) => Person(id: id);
+  factory Person.unknown(UserId id) => Person(id: id);
 
-  final int id;
+  final UserId id;
+
+  /// Code à donner aux proches pour être invité dans une famille (6 caractères).
+  final String readerCode;
   final String firstname;
   final String lastname;
+
+  /// Seulement pour le lecteur courant, s'il a relié une adresse à son livre.
   final String email;
   final DateTime? createdAt;
   final DateTime? joinedAt;
-  final int circlesCount;
 
   String get fullName => '$firstname $lastname'.trim();
 
   String get displayName {
     if (fullName.isNotEmpty) return fullName;
-    if (email.isNotEmpty) return email;
-    return 'Lecteur n°$id';
+    if (readerCode.isNotEmpty) return 'Lecteur $readerCode';
+    return 'Un lecteur';
   }
 }
 
@@ -140,17 +150,22 @@ class Family {
     this.createdAt,
   });
 
+  /// Ligne de `families` avec `family_members(joined_at, profiles(*))`.
   factory Family.fromJson(Json json) => Family(
         id: asInt(json['id']),
         name: asString(json['name'], 'Famille'),
-        ownerId: asInt(json['ownerId']),
-        createdAt: asDate(json['createdAt']),
-        members: asJsonList(json['members']).map(Person.fromJson).toList(),
+        ownerId: asString(json['owner_id']),
+        createdAt: asDate(json['created_at']),
+        members: [
+          for (final m in asJsonList(json['family_members']))
+            if (m['profiles'] is Map)
+              Person.fromJson(Map<String, dynamic>.from(m['profiles'] as Map), joinedAt: asDate(m['joined_at'])),
+        ],
       );
 
   final int id;
   final String name;
-  final int ownerId;
+  final UserId ownerId;
   final DateTime? createdAt;
   final List<Person> members;
 }
@@ -158,26 +173,30 @@ class Family {
 class Invitation {
   const Invitation({
     required this.id,
-    required this.circleId,
-    required this.circleName,
-    required this.inviterId,
-    required this.inviterEmail,
+    required this.familyId,
+    required this.familyName,
+    required this.inviter,
     this.createdAt,
   });
 
-  factory Invitation.fromJson(Json json) => Invitation(
-        id: asInt(json['id']),
-        circleId: asInt(json['circleId']),
-        circleName: asString(json['circleName'], 'une famille'),
-        inviterId: asInt(json['inviterId']),
-        inviterEmail: asString(json['inviterEmail']),
-        createdAt: asDate(json['createdAt']),
-      );
+  /// Ligne de `invitations` avec `families(name)` et `inviter:profiles!inviter_id(*)`.
+  factory Invitation.fromJson(Json json) {
+    final family = json['families'];
+    final inviter = json['inviter'];
+    return Invitation(
+      id: asInt(json['id']),
+      familyId: asInt(json['family_id']),
+      familyName: family is Map ? asString(family['name'], 'une famille') : 'une famille',
+      inviter: inviter is Map
+          ? Person.fromJson(Map<String, dynamic>.from(inviter))
+          : Person.unknown(asString(json['inviter_id'])),
+      createdAt: asDate(json['created_at']),
+    );
+  }
 
   final int id;
-  final int circleId;
-  final String circleName;
-  final int inviterId;
-  final String inviterEmail;
+  final int familyId;
+  final String familyName;
+  final Person inviter;
   final DateTime? createdAt;
 }

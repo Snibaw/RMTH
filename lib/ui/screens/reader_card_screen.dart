@@ -15,16 +15,17 @@ import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
 
-/// Contenu du QR code d'une carte de lecteur. Le scanner accepte aussi un numéro seul.
-String readerQrData(int id) => 'rmth:lecteur:$id';
+/// Contenu du QR code d'une carte de lecteur. Le scanner accepte aussi un code seul.
+String readerQrData(String readerCode) => 'rmth:lecteur:$readerCode';
 
-int? parseReaderQr(String? raw) {
+/// Code lecteur lu dans un QR code (6 caractères, lettres et chiffres).
+String? parseReaderQr(String? raw) {
   if (raw == null) return null;
-  final match = RegExp(r'(\d+)\s*$').firstMatch(raw.trim());
-  return match == null ? null : int.tryParse(match.group(1)!);
+  final match = RegExp(r'([A-Za-z0-9]{6})\s*$').firstMatch(raw.trim());
+  return match?.group(1)!.toUpperCase();
 }
 
-/// La carte de lecteur : le numéro qui permet de retrouver son livre et d'être invité.
+/// La carte de lecteur : le code qui permet d'être invité dans une famille.
 class ReaderCardScreen extends ConsumerStatefulWidget {
   const ReaderCardScreen({super.key});
 
@@ -51,9 +52,9 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
       final bytes = await _capture();
       await SharePlus.instance.share(
         ShareParams(
-          text: 'Mon numéro de lecteur dans « Raconte-moi ton histoire » : ${me.id}. '
-              'Invite-moi dans ta famille avec ce numéro !',
-          files: bytes == null ? null : [XFile.fromData(bytes, mimeType: 'image/png', name: 'carte-lecteur-${me.id}.png')],
+          text: 'Mon code lecteur dans « Raconte-moi ton histoire » : ${me.readerCode}. '
+              'Invite-moi dans ta famille avec ce code !',
+          files: bytes == null ? null : [XFile.fromData(bytes, mimeType: 'image/png', name: 'carte-lecteur-${me.readerCode}.png')],
         ),
       );
     } catch (_) {
@@ -91,8 +92,8 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
             Center(child: RepaintBoundary(key: _cardKey, child: ReaderCard(person: me))),
             const SizedBox(height: 22),
             Text(
-              'Garde cette carte précieusement : avec ce numéro, tu retrouves ton livre sur un nouveau téléphone '
-              '(Réglages › Retrouver mon livre). Tes proches peuvent aussi scanner le QR code pour t\'inviter.',
+              'Donne ce code à tes proches, ou fais-leur scanner le QR code : ils pourront t\'inviter dans leur famille. '
+              'Pour ne jamais perdre ton livre, relie ton adresse e-mail (Réglages › Sauvegarder mon livre).',
               textAlign: TextAlign.center,
               style: BookText.caption(size: 15),
             ),
@@ -114,11 +115,11 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
                 ),
                 TextButton.icon(
                   onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: '${me.id}'));
-                    showBookToast('Numéro de lecteur copié.');
+                    await Clipboard.setData(ClipboardData(text: me.readerCode));
+                    showBookToast('Code lecteur copié.');
                   },
                   icon: const Icon(Icons.copy_rounded, size: 18),
-                  label: const Text('Copier le numéro'),
+                  label: const Text('Copier le code'),
                 ),
               ],
             ),
@@ -159,14 +160,14 @@ class ReaderCard extends StatelessWidget {
             Text('Raconte-moi ton histoire', style: BookText.caption(size: 14)),
             const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 10, horizontal: 40)),
             QrImageView(
-              data: readerQrData(person.id),
+              data: readerQrData(person.readerCode),
               size: width * 0.5,
               backgroundColor: Colors.transparent,
               eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.circle, color: BookColors.leatherDark),
               dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.circle, color: BookColors.ink),
             ),
             const SizedBox(height: 10),
-            Text('n° ${person.id}', style: BookText.number(size: 44, color: BookColors.leather)),
+            Text(person.readerCode, style: BookText.number(size: 44, color: BookColors.leather)),
             const SizedBox(height: 6),
             Text(person.displayName, textAlign: TextAlign.center, style: BookText.hand(size: 28, color: BookColors.ink)),
           ],
