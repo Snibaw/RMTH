@@ -1,6 +1,6 @@
 """Réglages d'authentification du projet Supabase, appliqués par l'API de gestion.
 
-- connexion anonyme activée (premier lancement de l'app sans compte) ;
+- connexion Google uniquement (connexion anonyme désactivée) ;
 - e-mails « lien magique » et « changement d'adresse » qui donnent un code à saisir dans l'app
   (l'app n'ouvre pas de lien) : utilisés par « Retrouver mon livre » et « Sauvegarder mon livre ».
 
@@ -21,10 +21,11 @@ TEMPLATE = """<div style="font-family: Georgia, serif; color: #3b2a1f; max-width
   <p style="color: #8a7a6a; font-size: 13px">Ce code est valable une heure. Si tu n'as rien demandé, ignore ce message.</p>
 </div>"""
 
-# Connexion anonyme + liaison manuelle (pour relier un compte Google à un livre anonyme).
+# Décision 2026-12-06 : connexion Google uniquement, plus de livres invités (anonymes).
+# Les livres gérés (proches sans téléphone) sont créés en SQL et ne dépendent pas de ce réglage.
 BASE = {
-    "external_anonymous_users_enabled": True,
-    "security_manual_linking_enabled": True,
+    "external_anonymous_users_enabled": False,
+    "security_manual_linking_enabled": False,
 }
 
 # Connexion Google : activée dès que les secrets GOOGLE_WEB_CLIENT_ID et GOOGLE_WEB_CLIENT_SECRET
@@ -80,7 +81,7 @@ def main():
         print("Modèles d'e-mail non appliqués : il faut d'abord un SMTP personnalisé.")
         status, body = patch(BASE)
         if status < 300:
-            print("Connexion anonyme activée" + (" et Google activé." if "external_google_enabled" in BASE else "."))
+            print("Connexion anonyme désactivée" + (", Google activé." if "external_google_enabled" in BASE else "."))
             return
     print("Refus de l'API Supabase :", status, body)
     sys.exit(1)
