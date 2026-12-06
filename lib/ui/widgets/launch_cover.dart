@@ -207,7 +207,7 @@ class _Cover extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Raconte-moi\nton histoire',
+                            'Raconte Moi\nTon Histoire',
                             textAlign: TextAlign.center,
                             style: BookText.display(size: 36, color: BookColors.ink).copyWith(height: 1.15),
                           ),

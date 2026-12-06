@@ -385,7 +385,7 @@ Future<void> exportMyData(WidgetRef ref) async {
     final json = await ref.read(apiProvider).exportMyData();
     await SharePlus.instance.share(ShareParams(
       files: [XFile.fromData(Uint8List.fromList(utf8.encode(json)), mimeType: 'application/json', name: 'mon-livre.json')],
-      text: 'Mes données de Raconte-moi ton histoire',
+      text: 'Mes données de Raconte Moi Ton Histoire',
     ));
     return null;
   });
