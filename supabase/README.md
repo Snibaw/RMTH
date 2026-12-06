@@ -33,7 +33,10 @@ puis connexion Google facultative pour sauvegarder et retrouver son livre sur un
 
 Rien n'est lisible sans compte : pas de lien de lecture public ni d'assistant IA (retirés le 2026-12-06).
 
-**Attention (offre gratuite)** : aucune sauvegarde automatique de la base, et 1 Go de stockage
+**Sauvegarde** : l'offre gratuite n'en fait aucune, d'où l'Action « Supabase - sauvegarde nocturne »
+(chaque nuit, archive `sauvegarde.7z` gardée 90 jours dans l'onglet Actions, voir plus bas).
+
+**Attention (offre gratuite)** : 1 Go de stockage
 pour les photos et les voix, sans limite dans l'app pour l'instant.
 
 ## Secrets GitHub nécessaires
@@ -41,3 +44,23 @@ pour les photos et les voix, sans limite dans l'app pour l'instant.
 - `SUPABASE_ACCESS_TOKEN` : jeton personnel (supabase.com › Account › Access Tokens)
 - `SUPABASE_DB_PASSWORD` : mot de passe de la base
 - facultatifs : `GOOGLE_WEB_CLIENT_ID` et `GOOGLE_WEB_CLIENT_SECRET` (connexion Google)
+
+## Sauvegardes
+
+Chaque nuit, l'Action « Supabase - sauvegarde nocturne » produit un artefact `sauvegarde-AAAA-MM-JJ`
+(onglet **Actions** › le run › **Artifacts**), gardé 90 jours. Dedans, `sauvegarde.7z`, chiffré
+avec le **mot de passe de la base** (`SUPABASE_DB_PASSWORD`) ; il s'ouvre avec 7-Zip :
+
+- `base/1_roles.sql`, `base/2_schema.sql`, `base/3_donnees.sql` : la base complète (comptes compris) ;
+- `fichiers/media/...` : photos et voix.
+
+Si le mot de passe de la base change, les anciennes archives gardent l'ancien.
+
+Restauration (dans un projet Supabase vide) :
+
+```
+psql "$URL_DE_LA_BASE" --single-transaction -v ON_ERROR_STOP=1 \
+  -f base/1_roles.sql -f base/2_schema.sql -c 'SET session_replication_role = replica' -f base/3_donnees.sql
+```
+
+puis renvoyer les fichiers de `fichiers/` dans le bucket `media` avec les mêmes chemins.
