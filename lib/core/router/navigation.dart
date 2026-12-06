@@ -14,7 +14,7 @@ extension BookNavigation on BuildContext {
 
   void openFamily(int familyId) => push('$_branchRoot/famille/$familyId');
 
-  void openReader(int userId) => push('$_branchRoot/lecteur/$userId');
+  void openReader(String userId) => push('$_branchRoot/lecteur/$userId');
 
   Future<void> openWriter(int questionId) => push<void>('/ecrire/$questionId');
 }

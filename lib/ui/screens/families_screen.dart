@@ -134,7 +134,7 @@ class _EnvelopeState extends ConsumerState<_Envelope> with SingleTickerProviderS
   Widget build(BuildContext context) {
     final actions = ref.read(bookActionsProvider);
     final invitation = widget.invitation;
-    final inviter = invitation.inviterEmail.isEmpty ? 'Un proche' : invitation.inviterEmail;
+    final inviter = invitation.inviter.fullName.isEmpty ? 'Un proche' : invitation.inviter.fullName;
 
     final letter = PaperSheet(
       color: const Color(0xFFFFFCF4),
@@ -149,7 +149,7 @@ class _EnvelopeState extends ConsumerState<_Envelope> with SingleTickerProviderS
               children: [
                 TextSpan(text: inviter, style: const TextStyle(fontWeight: FontWeight.w700)),
                 const TextSpan(text: ' t\'invite à rejoindre '),
-                TextSpan(text: '« ${invitation.circleName} »', style: const TextStyle(fontStyle: FontStyle.italic)),
+                TextSpan(text: '« ${invitation.familyName} »', style: const TextStyle(fontStyle: FontStyle.italic)),
                 const TextSpan(text: '.'),
               ],
             ),
@@ -213,7 +213,7 @@ class _EnvelopeState extends ConsumerState<_Envelope> with SingleTickerProviderS
                           border: Border.all(color: BookColors.line),
                         ),
                         padding: const EdgeInsets.all(12),
-                        child: Text('« ${invitation.circleName} »', style: BookText.hand(size: 24)),
+                        child: Text('« ${invitation.familyName} »', style: BookText.hand(size: 24)),
                       ),
                     ),
                   ),
@@ -793,9 +793,9 @@ class _ReaderNumberNote extends StatelessWidget {
               TextSpan(
                 style: BookText.body(size: 15, color: BookColors.inkSoft),
                 children: [
-                  const TextSpan(text: 'Ton numéro de lecteur est le '),
+                  const TextSpan(text: 'Ton code lecteur est '),
                   TextSpan(
-                    text: 'n°${me.id}',
+                    text: me.readerCode,
                     style: const TextStyle(fontWeight: FontWeight.w700, color: BookColors.ink),
                   ),
                   const TextSpan(text: '. Donne-le à un proche (ou montre-lui ta carte) pour qu\'il t\'invite.'),
@@ -804,11 +804,11 @@ class _ReaderNumberNote extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Copier le numéro',
+            tooltip: 'Copier le code',
             icon: const Icon(Icons.copy_rounded, size: 20, color: BookColors.inkSoft),
             onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: '${me.id}'));
-              showBookToast('Numéro copié.');
+              await Clipboard.setData(ClipboardData(text: me.readerCode));
+              showBookToast('Code copié.');
             },
           ),
         ],

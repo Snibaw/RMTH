@@ -1,8 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide Family;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
-import '../core/api/api_client.dart';
-import '../core/api/api_exception.dart';
 import '../data/library.dart';
 import '../data/models/models.dart';
 import '../data/rmth_api.dart';
@@ -33,66 +32,55 @@ class OfflineNotifier extends Notifier<bool> {
 final offlineProvider = NotifierProvider<OfflineNotifier, bool>(OfflineNotifier.new);
 
 final apiProvider = Provider<RmthApi>((ref) {
-  final client = ApiClient(onNetworkError: () => ref.read(networkErrorProvider.notifier).report());
   return RmthApi(
-    client,
+    Supabase.instance.client,
     cache: ref.watch(sharedPrefsProvider),
+    onNetworkError: () => ref.read(networkErrorProvider.notifier).report(),
     onOffline: () => Future.microtask(() => ref.read(offlineProvider.notifier).set(true)),
     onOnline: () => Future.microtask(() => ref.read(offlineProvider.notifier).set(false)),
   );
 });
 
 // ---------------------------------------------------------------------------
-// Session : pas encore d'authentification, l'identifiant est gardé sur le téléphone.
+// Session : compte Supabase anonyme au premier lancement, adresse e-mail facultative
+// pour retrouver son livre sur un autre téléphone.
 // ---------------------------------------------------------------------------
 
-/// `flutter run --dart-define=RMTH_USER_ID=12` pour se connecter en tant qu'un autre lecteur.
-const _forcedUserId = int.fromEnvironment('RMTH_USER_ID', defaultValue: -1);
-
 class SessionNotifier extends AsyncNotifier<Person> {
-  static const _userIdKey = 'userId';
-
   @override
   Future<Person> build() async {
     final api = ref.watch(apiProvider);
-    if (_forcedUserId >= 0) return api.getUser(_forcedUserId);
-
-    final prefs = ref.watch(sharedPrefsProvider);
-    final storedId = prefs.getInt(_userIdKey);
-    if (storedId != null) {
-      try {
-        return await api.getUser(storedId);
-      } on ApiException catch (e) {
-        // Lecteur inconnu du serveur : on en crée un nouveau. Les autres erreurs remontent.
-        if (e.kind != ApiErrorKind.rejected) rethrow;
-      }
-    }
-    final user = await api.createUser();
-    await prefs.setInt(_userIdKey, user.id);
-    return user;
-  }
-
-  /// Reprend un livre existant à partir de son numéro de lecteur (nouveau téléphone).
-  /// Lève une [ApiException] si le numéro est inconnu.
-  Future<Person> adopt(int userId) async {
-    final person = await ref.read(apiProvider).lookupUser(userId);
-    await ref.read(sharedPrefsProvider).setInt(_userIdKey, person.id);
-    ref.invalidateSelf();
-    return person;
+    await api.ensureSignedIn();
+    return api.getMe();
   }
 
   Future<String?> rename(String firstname, String lastname) async {
-    final current = await future;
     final api = ref.read(apiProvider);
-    final message = await api.updateUser(current.id, firstname, lastname);
-    state = AsyncData(await api.getUser(current.id));
+    final message = await api.updateMe(firstname, lastname);
+    state = AsyncData(await api.getMe());
     return message;
+  }
+
+  /// « Sauvegarder mon livre » : relie [email] au livre une fois le code reçu confirmé.
+  Future<String> confirmLink(String email, String code) async {
+    final api = ref.read(apiProvider);
+    final message = await api.confirmLinkCode(email, code);
+    state = AsyncData(await api.getMe());
+    return message;
+  }
+
+  /// « Retrouver mon livre » : ce téléphone passe sur le livre relié à [email].
+  Future<Person> recover(String email, String code) async {
+    await ref.read(apiProvider).confirmRecoveryCode(email, code);
+    ref.invalidateSelf();
+    return future;
   }
 }
 
 final sessionProvider = AsyncNotifierProvider<SessionNotifier, Person>(SessionNotifier.new);
 
-final _userIdProvider = FutureProvider<int>((ref) => ref.watch(sessionProvider.selectAsync((u) => u.id)));
+/// Attend que la session soit ouverte, et recharge les données quand le lecteur change.
+final _userIdProvider = FutureProvider<UserId>((ref) => ref.watch(sessionProvider.selectAsync((u) => u.id)));
 
 // ---------------------------------------------------------------------------
 // Données
@@ -112,18 +100,18 @@ final catalogProvider = FutureProvider<Catalog>((ref) async {
 });
 
 final answersProvider = FutureProvider<List<Answer>>((ref) async {
-  final userId = await ref.watch(_userIdProvider.future);
-  return ref.watch(apiProvider).getAnswers(userId);
+  await ref.watch(_userIdProvider.future);
+  return ref.watch(apiProvider).getAnswers();
 });
 
 final familiesProvider = FutureProvider<List<Family>>((ref) async {
-  final userId = await ref.watch(_userIdProvider.future);
-  return ref.watch(apiProvider).getFamilies(userId);
+  await ref.watch(_userIdProvider.future);
+  return ref.watch(apiProvider).getFamilies();
 });
 
 final invitationsProvider = FutureProvider<List<Invitation>>((ref) async {
-  final userId = await ref.watch(_userIdProvider.future);
-  return ref.watch(apiProvider).getIncomingInvitations(userId);
+  await ref.watch(_userIdProvider.future);
+  return ref.watch(apiProvider).getIncomingInvitations();
 });
 
 final libraryProvider = FutureProvider<Library>((ref) async {
@@ -177,8 +165,6 @@ class BookActions {
 
   RmthApi get _api => _ref.read(apiProvider);
 
-  Future<int> _me() async => (await _ref.read(sessionProvider.future)).id;
-
   Future<void> _reload(List<ProviderOrFamily> providers) async {
     for (final p in providers) {
       _ref.invalidate(p);
@@ -189,26 +175,20 @@ class BookActions {
   }
 
   Future<String?> saveAnswer(int questionId, String text) async {
-    final message = await _api.postAnswer(await _me(), questionId, text);
+    final message = await _api.saveAnswer(questionId, text);
     await _reload([answersProvider]);
     return message;
   }
 
-  /// Efface toutes les pages du lecteur, une par une (l'API n'a pas de suppression groupée).
+  /// Efface toutes les pages du lecteur.
   Future<int> deleteAllMyAnswers() async {
-    final me = await _me();
-    final answers = await _ref.read(answersProvider.future);
-    var count = 0;
-    for (final answer in answers.where((a) => a.userId == me)) {
-      await _api.deleteAnswer(me, answer.id);
-      count++;
-    }
+    final count = await _api.deleteAllMyAnswers();
     await _reload([answersProvider]);
     return count;
   }
 
   Future<String?> deleteAnswer(int answerId) async {
-    final message = await _api.deleteAnswer(await _me(), answerId);
+    final message = await _api.deleteAnswer(answerId);
     await _reload([answersProvider]);
     return message;
   }
@@ -217,37 +197,37 @@ class BookActions {
       _ref.read(sessionProvider.notifier).rename(firstname, lastname);
 
   Future<String?> createFamily(String name) async {
-    final message = await _api.createFamily(await _me(), name);
+    final message = await _api.createFamily(name);
     await _reload([familiesProvider]);
     return message;
   }
 
-  Future<String?> inviteToFamily(int familyId, int targetUserId) async {
-    final message = await _api.inviteToFamily(await _me(), familyId, targetUserId);
+  Future<String?> inviteToFamily(int familyId, String readerCode) async {
+    final message = await _api.inviteToFamily(familyId, readerCode);
     await _reload([familiesProvider]);
     return message;
   }
 
   Future<String?> leaveFamily(int familyId) async {
-    final message = await _api.leaveFamily(await _me(), familyId);
+    final message = await _api.leaveFamily(familyId);
     await _reload([familiesProvider, answersProvider]);
     return message;
   }
 
-  Future<String?> removeMember(int familyId, int memberId) async {
-    final message = await _api.removeMember(await _me(), familyId, memberId);
+  Future<String?> removeMember(int familyId, UserId memberId) async {
+    final message = await _api.removeMember(familyId, memberId);
     await _reload([familiesProvider, answersProvider]);
     return message;
   }
 
   Future<String?> acceptInvitation(int invitationId) async {
-    final message = await _api.acceptInvitation(await _me(), invitationId);
+    final message = await _api.acceptInvitation(invitationId);
     await _reload([invitationsProvider, familiesProvider, answersProvider]);
     return message;
   }
 
   Future<String?> declineInvitation(int invitationId) async {
-    final message = await _api.declineInvitation(await _me(), invitationId);
+    final message = await _api.declineInvitation(invitationId);
     await _reload([invitationsProvider]);
     return message;
   }

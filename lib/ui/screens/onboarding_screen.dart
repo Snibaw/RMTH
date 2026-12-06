@@ -128,7 +128,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     _NamePage(
                       first: _first,
                       last: _last,
-                      readerId: me?.id,
+                      readerId: me?.readerCode,
                       onRecover: _recover,
                     ),
                   ],
@@ -196,7 +196,7 @@ class _NamePage extends StatelessWidget {
 
   final TextEditingController first;
   final TextEditingController last;
-  final int? readerId;
+  final String? readerId;
   final VoidCallback onRecover;
 
   @override
@@ -223,7 +223,7 @@ class _NamePage extends StatelessWidget {
         ),
         const OrnamentDivider(label: 'J\'ai été invité', padding: EdgeInsets.only(top: 30, bottom: 12)),
         Text(
-          'Pour qu\'un proche t\'ajoute à sa famille, donne-lui ton numéro de lecteur :',
+          'Pour qu\'un proche t\'ajoute à sa famille, donne-lui ton code lecteur :',
           textAlign: TextAlign.center,
           style: BookText.caption(size: 15),
         ),
@@ -234,12 +234,12 @@ class _NamePage extends StatelessWidget {
             onTap: readerId == null
                 ? null
                 : () async {
-                    await Clipboard.setData(ClipboardData(text: '$readerId'));
-                    showBookToast('Numéro de lecteur copié.');
+                    await Clipboard.setData(ClipboardData(text: readerId!));
+                    showBookToast('Code lecteur copié.');
                   },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: Text(readerId == null ? '…' : 'n° $readerId', style: BookText.number(size: 40, color: BookColors.leather)),
+              child: Text(readerId == null ? '…' : readerId!, style: BookText.number(size: 40, color: BookColors.leather)),
             ),
           ),
         ),

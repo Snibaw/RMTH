@@ -35,7 +35,7 @@ List<RouteBase> _detailRoutes() => [
       ),
       GoRoute(
         path: 'lecteur/:userId',
-        pageBuilder: (context, state) => pageTurnPage(state, ProfileScreen(userId: _id(state, 'userId'))),
+        pageBuilder: (context, state) => pageTurnPage(state, ProfileScreen(userId: state.pathParameters['userId'])),
       ),
     ];
 

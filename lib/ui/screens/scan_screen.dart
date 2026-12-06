@@ -6,7 +6,7 @@ import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import 'reader_card_screen.dart';
 
-/// Scanne la carte de lecteur d'un proche et renvoie son numéro.
+/// Scanne la carte de lecteur d'un proche et renvoie son code lecteur.
 class ScanScreen extends StatefulWidget {
   const ScanScreen({super.key});
 
@@ -43,7 +43,7 @@ class _ScanScreenState extends State<ScanScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(30),
                 child: Text(
-                  'L\'appareil photo n\'est pas disponible. Tu peux saisir le numéro à la main.',
+                  'L\'appareil photo n\'est pas disponible. Tu peux saisir le code à la main.',
                   textAlign: TextAlign.center,
                   style: BookText.body(size: 17, color: Colors.white),
                 ),

@@ -55,7 +55,16 @@ abstract final class BookColors {
   ];
 
   static Color chapter(int index) => chapterPalette[index.abs() % chapterPalette.length];
-  static Color person(int id) => peoplePalette[id.abs() % peoplePalette.length];
+  /// Couleur stable d'un lecteur, tirée de son identifiant.
+  static Color person(String id) => peoplePalette[_stableHash(id) % peoplePalette.length];
+
+  static int _stableHash(String text) {
+    var h = 0;
+    for (final unit in text.codeUnits) {
+      h = (h * 31 + unit) & 0x7fffffff;
+    }
+    return h;
+  }
   static Color spine(int id) => spinePalette[id.abs() % spinePalette.length];
 
   /// Version plus foncée d'une couleur pastel, pour l'utiliser comme couleur de texte lisible.

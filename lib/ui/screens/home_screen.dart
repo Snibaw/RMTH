@@ -246,7 +246,7 @@ class _NewsSinceLastVisitState extends State<_NewsSinceLastVisit> {
 
   @override
   Widget build(BuildContext context) {
-    final authors = <int, Person>{for (final a in widget.news) a.userId: widget.library.person(a.userId)}.values.toList();
+    final authors = <UserId, Person>{for (final a in widget.news) a.userId: widget.library.person(a.userId)}.values.toList();
     return Column(
       children: [
         PaperSheet(

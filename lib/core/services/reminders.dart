@@ -4,13 +4,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:workmanager/workmanager.dart';
 
 import '../../data/models/json.dart';
 import '../../state/settings.dart';
-import '../api/api_client.dart';
+import '../../data/rmth_api.dart';
 
 /// Notifications locales :
 /// - le rappel quotidien, une fois par jour à l'heure choisie, tant que le souvenir du jour n'est pas écrit ;
@@ -141,61 +142,66 @@ abstract final class Reminders {
   /// Exécuté en arrière-plan : récupère les pages, et prévient pour celles des proches arrivées depuis.
   static Future<void> checkFamilyPages() async {
     final prefs = await SharedPreferences.getInstance();
-    final userId = prefs.getInt('userId');
-    if (userId == null) return;
     final settingsRaw = prefs.getString('settings');
     if (settingsRaw != null) {
       final settings = AppSettings.fromJson(jsonDecode(settingsRaw) as Map<String, dynamic>);
       if (!settings.familyNotify) return;
     }
 
-    final client = ApiClient();
-    final answers = asJsonList((await client.get('answers', body: {'userId': userId}, silent: true)).json['data']);
+    // La session Supabase gardée par l'app est relue au démarrage du client.
+    await RmthApi.init();
+    final db = Supabase.instance.client;
+    final userId = db.auth.currentUser?.id;
+    if (userId == null) return;
+
+    final answers = asJsonList(await db.from('answers').select('id, user_id, question_id'));
     final known = prefs.getStringList(knownAnswersKey);
     final ids = <int>[];
     final fresh = <Json>[];
     for (final a in answers) {
       final id = asInt(a['id']);
       ids.add(id);
-      if (known != null && !known.contains('$id') && asInt(a['userId']) != userId) fresh.add(a);
+      if (known != null && !known.contains('$id') && asString(a['user_id']) != userId) fresh.add(a);
     }
     await rememberKnownAnswers(prefs, ids);
     // Première fois : on retient seulement ce qui existe déjà.
     if (known == null || fresh.isEmpty) return;
 
     // Noms des proches et intitulés des questions, depuis les copies gardées par l'app.
-    final names = <int, String>{};
-    final circles = prefs.getString('cache_circles_$userId');
-    if (circles != null) {
-      for (final family in asJsonList((jsonDecode(circles) as Map)['data'])) {
-        for (final m in asJsonList(family['members'])) {
-          final name = '${asString(m['firstname'])} ${asString(m['lastname'])}'.trim();
-          if (name.isNotEmpty) names[asInt(m['id'])] = name;
+    final names = <String, String>{};
+    final families = prefs.getString('cache_families_$userId');
+    if (families != null) {
+      for (final family in asJsonList(jsonDecode(families))) {
+        for (final m in asJsonList(family['family_members'])) {
+          final p = m['profiles'];
+          if (p is! Map) continue;
+          final name = '${asString(p['firstname'])} ${asString(p['lastname'])}'.trim();
+          if (name.isNotEmpty) names[asString(p['id'])] = name;
         }
       }
     }
     final titles = <int, String>{};
     final questions = prefs.getString('cache_questions');
     if (questions != null) {
-      for (final q in asJsonList((jsonDecode(questions) as Map)['data'])) {
-        titles[asInt(q['id'])] = asString(q['fullTitle'], asString(q['shortTitle']));
+      for (final q in asJsonList(jsonDecode(questions))) {
+        titles[asInt(q['id'])] = asString(q['full_title'], asString(q['short_title']));
       }
     }
 
     if (!_ready) await _initPlugin();
     if (fresh.length == 1) {
       final a = fresh.single;
-      final who = names[asInt(a['userId'])] ?? 'Un de tes proches';
-      final title = titles[asInt(a['questionId'])];
+      final who = names[asString(a['user_id'])] ?? 'Un de tes proches';
+      final title = titles[asInt(a['question_id'])];
       await _plugin.show(
         id: _familyBase,
         title: '$who a écrit une nouvelle page',
         body: title == null || title.isEmpty ? 'Viens la lire dans ton livre.' : title,
         notificationDetails: _familyDetails,
-        payload: '/familles/question/${asInt(a['questionId'])}',
+        payload: '/familles/question/${asInt(a['question_id'])}',
       );
     } else {
-      final writers = fresh.map((a) => names[asInt(a['userId'])]).whereType<String>().toSet().toList();
+      final writers = fresh.map((a) => names[asString(a['user_id'])]).whereType<String>().toSet().toList();
       await _plugin.show(
         id: _familyBase,
         title: '${fresh.length} nouvelles pages dans ta famille',
