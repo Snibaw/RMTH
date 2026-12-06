@@ -44,7 +44,7 @@ async function sendMail(subject: string, html: string): Promise<boolean> {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: "RMTH <onboarding@resend.dev>", to: [to], subject, html }),
+    body: JSON.stringify({ from: "Raconte Moi Ton Histoire <onboarding@resend.dev>", to: [to], subject, html }),
   });
   if (!res.ok) console.error("Resend", res.status, await res.text());
   return res.ok;
@@ -85,7 +85,7 @@ async function request(req: Request): Promise<Response> {
     `${url}/functions/v1/media-quota?decision=${decision}&owner=${owner}&token=${token}`;
   const name = await bookName(owner);
   await sendMail(
-    `RMTH : ${name} demande plus de place pour ses photos`,
+    `Raconte Moi Ton Histoire : ${name} demande plus de place pour ses photos`,
     `<p>Le livre de <b>${name}</b> utilise ${mb(used)} sur ${mb(limit)} autorisés` +
       (incoming ? ` et voudrait ajouter ${mb(incoming)}.` : ".") + `</p>` +
       `<p><a href="${link("approve")}">Accepter (+${tranche} Mo)</a> &nbsp;·&nbsp; ` +

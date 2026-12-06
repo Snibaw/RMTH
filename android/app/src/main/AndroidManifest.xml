@@ -8,7 +8,7 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
-        android:label="Raconte-moi ton histoire"
+        android:label="Raconte Moi Ton Histoire"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

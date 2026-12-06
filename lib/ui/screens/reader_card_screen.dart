@@ -52,7 +52,7 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
       final bytes = await _capture();
       await SharePlus.instance.share(
         ShareParams(
-          text: 'Mon code lecteur dans « Raconte-moi ton histoire » : ${me.readerCode}. '
+          text: 'Mon code lecteur dans « Raconte Moi Ton Histoire » : ${me.readerCode}. '
               'Invite-moi dans ta famille avec ce code !',
           files: bytes == null ? null : [XFile.fromData(bytes, mimeType: 'image/png', name: 'carte-lecteur-${me.readerCode}.png')],
         ),
@@ -157,7 +157,7 @@ class ReaderCard extends StatelessWidget {
           children: [
             Text('CARTE DE LECTEUR', style: BookText.label(size: 12, color: BookColors.terracotta).copyWith(letterSpacing: 4)),
             const SizedBox(height: 4),
-            Text('Raconte-moi ton histoire', style: BookText.caption(size: 14)),
+            Text('Raconte Moi Ton Histoire', style: BookText.caption(size: 14)),
             const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 10, horizontal: 40)),
             QrImageView(
               data: readerQrData(person.readerCode),

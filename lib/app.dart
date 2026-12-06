@@ -152,7 +152,7 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
     return MaterialApp.router(
       // La police de lecture est lue à la construction des styles : on reconstruit tout quand elle change.
       key: ValueKey(settings.readingFont),
-      title: 'Raconte-moi ton histoire',
+      title: 'Raconte Moi Ton Histoire',
       debugShowCheckedModeBanner: false,
       theme: BookTheme.light(),
       routerConfig: appRouter,

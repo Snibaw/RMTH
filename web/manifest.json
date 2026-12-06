@@ -1,6 +1,6 @@
 {
-    "name": "raconte_moi_ton_histoire",
-    "short_name": "raconte_moi_ton_histoire",
+    "name": "Raconte Moi Ton Histoire",
+    "short_name": "Raconte Moi Ton Histoire",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

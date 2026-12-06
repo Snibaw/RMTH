@@ -32,7 +32,7 @@ Future<void> showFamilyCode(BuildContext context, WidgetRef ref, Family family) 
     return;
   }
   if (!context.mounted) return;
-  final message = 'Rejoins « ${family.name} » dans Raconte-moi ton histoire ! '
+  final message = 'Rejoins « ${family.name} » dans Raconte Moi Ton Histoire ! '
       'Dans l\'app, onglet Familles › Rejoindre avec un code, saisis : $code';
   await showModalBottomSheet<void>(
     context: context,

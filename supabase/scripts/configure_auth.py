@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 
 TEMPLATE = """<div style="font-family: Georgia, serif; color: #3b2a1f; max-width: 480px">
-  <h2 style="font-weight: normal">Raconte-moi ton histoire</h2>
+  <h2 style="font-weight: normal">Raconte Moi Ton Histoire</h2>
   <p>{intro}</p>
   <p style="font-size: 32px; letter-spacing: 6px; font-weight: bold">{{{{ .Token }}}}</p>
   <p style="color: #8a7a6a; font-size: 13px">Ce code est valable une heure. Si tu n'as rien demandé, ignore ce message.</p>
