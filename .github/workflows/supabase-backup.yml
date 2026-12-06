@@ -28,15 +28,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0 # version fixe : « latest » interroge l API GitHub, parfois limitée
       - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
 
       - name: Base de données
         run: |
           mkdir -p out/base
-          supabase db dump --linked -f out/base/1_roles.sql --role-only
-          supabase db dump --linked -f out/base/2_schema.sql
-          supabase db dump --linked -f out/base/3_donnees.sql --use-copy --data-only
+          supabase db dump --remote -f out/base/1_roles.sql --role-only
+          supabase db dump --remote -f out/base/2_schema.sql
+          supabase db dump --remote -f out/base/3_donnees.sql --use-copy --data-only
           ls -l out/base
 
       - name: Fichiers Storage
