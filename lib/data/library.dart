@@ -34,6 +34,8 @@ class Library {
     }
     final hidden = {for (final t in me.traits) if (t.startsWith('sans_')) t.substring(5)};
     for (final question in [...questions, ...customQuestions]) {
+      // Une question sans chapitre connu est ignorée.
+      if (!question.isCustom && !_categoriesById.containsKey(question.categoryId)) continue;
       _questionsById[question.id] = question;
       if (question.isCustom && question.targetId != me.id) continue;
       if (!question.isCustom && question.tags.any(hidden.contains)) continue;

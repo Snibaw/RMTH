@@ -4,7 +4,8 @@
 - e-mails « lien magique » et « changement d'adresse » qui donnent un code à saisir dans l'app
   (l'app n'ouvre pas de lien) : utilisés par « Retrouver mon livre » et « Sauvegarder mon livre ».
 
-Variables : SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF.
+Variables : SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, et facultatives GOOGLE_WEB_CLIENT_ID,
+GOOGLE_WEB_CLIENT_SECRET (connexion Google).
 """
 
 import json
@@ -20,7 +21,23 @@ TEMPLATE = """<div style="font-family: Georgia, serif; color: #3b2a1f; max-width
   <p style="color: #8a7a6a; font-size: 13px">Ce code est valable une heure. Si tu n'as rien demandé, ignore ce message.</p>
 </div>"""
 
-BASE = {"external_anonymous_users_enabled": True}
+# Connexion anonyme + liaison manuelle (pour relier un compte Google à un livre anonyme).
+BASE = {
+    "external_anonymous_users_enabled": True,
+    "security_manual_linking_enabled": True,
+}
+
+# Connexion Google : activée dès que les secrets GOOGLE_WEB_CLIENT_ID et GOOGLE_WEB_CLIENT_SECRET
+# existent dans GitHub. L'app envoie un jeton Google natif, d'où le saut de la vérification du nonce.
+if os.environ.get("GOOGLE_WEB_CLIENT_ID") and os.environ.get("GOOGLE_WEB_CLIENT_SECRET"):
+    BASE.update(
+        {
+            "external_google_enabled": True,
+            "external_google_client_id": os.environ["GOOGLE_WEB_CLIENT_ID"],
+            "external_google_secret": os.environ["GOOGLE_WEB_CLIENT_SECRET"],
+            "external_google_skip_nonce_check": True,
+        }
+    )
 
 # Modèles d'e-mail : refusés par Supabase tant que le projet gratuit utilise l'envoi intégré.
 # Ils s'appliqueront une fois un SMTP personnalisé configuré (Authentication › Emails › SMTP).
@@ -63,7 +80,7 @@ def main():
         print("Modèles d'e-mail non appliqués : il faut d'abord un SMTP personnalisé.")
         status, body = patch(BASE)
         if status < 300:
-            print("Connexion anonyme activée.")
+            print("Connexion anonyme activée" + (" et Google activé." if "external_google_enabled" in BASE else "."))
             return
     print("Refus de l'API Supabase :", status, body)
     sys.exit(1)
