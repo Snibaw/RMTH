@@ -480,6 +480,22 @@ class RmthApi {
         (json) => asJsonList(json).map(MediaItem.fromJson).toList(),
       );
 
+  /// Vérifie qu'il reste de la place pour [incoming] octets dans le livre [owner].
+  /// Si ce n'est pas le cas, une demande de place est envoyée (une seule fois) :
+  /// renvoie 'ok', 'pending' (demande en attente) ou 'refused', avec les octets utilisés et la limite.
+  Future<MediaSpace> checkMediaSpace(int incoming, {UserId? owner}) async {
+    final res = await _guard(() => _db.functions.invoke('media-quota', body: {
+          'owner': owner ?? myId,
+          'incoming': incoming,
+        }));
+    final data = res.data is Map ? res.data as Map : const {};
+    return MediaSpace(
+      status: data['status'] as String? ?? 'ok',
+      used: (data['used'] as num?)?.toInt() ?? 0,
+      limit: (data['limit'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   /// Envoie un fichier dans le dossier du livre [owner] ; renvoie son chemin.
   Future<String> uploadFile(Uint8List bytes, {required String extension, required String contentType, UserId? owner}) async {
     final folder = owner ?? myId;
@@ -637,4 +653,14 @@ class RmthApi {
     await _guard(() => _db.rpc('decline_invitation', params: {'p_invitation_id': invitationId}));
     return null;
   }
+}
+
+/// Place occupée par les photos et voix d'un livre.
+class MediaSpace {
+  const MediaSpace({required this.status, required this.used, required this.limit});
+  final String status;
+  final int used;
+  final int limit;
+  bool get ok => status == 'ok';
+  static String mb(int bytes) => '${(bytes / 1048576).round()} Mo';
 }

@@ -12,6 +12,7 @@ import '../../core/utils/formatters.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../data/library.dart';
+import '../../data/rmth_api.dart' show MediaSpace;
 import '../../data/models/models.dart';
 import '../widgets/book_rows.dart';
 import '../widgets/media.dart';
@@ -311,6 +312,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       if (!confirmed) return;
     }
 
+    if (!deleting && _pendingMedia.isNotEmpty && !await _checkMediaSpace()) return;
+
     // Le brouillon reste gardé tant que le serveur n'a pas confirmé.
     _store.saveDraft(widget.questionId, _controller.text);
     setState(() => _saving = true);
@@ -347,6 +350,35 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       a.memoryPlace.trim() == b.memoryPlace.trim() &&
       a.mentions.length == b.mentions.length &&
       a.mentions.toSet().containsAll(b.mentions);
+
+  /// Quota photos et voix : si le livre est plein, une demande de place part toute seule et
+  /// on propose d'enregistrer la page sans ses photos. Renvoie false pour ne pas enregistrer.
+  Future<bool> _checkMediaSpace() async {
+    final incoming = _pendingMedia.fold<int>(0, (sum, m) => sum + m.bytes.length);
+    final MediaSpace space;
+    try {
+      space = await ref.read(apiProvider).checkMediaSpace(incoming, owner: widget.forUserId);
+    } catch (e) {
+      debugPrint('Quota photos non vérifié : $e');
+      return true; // le serveur refusera l'envoi si la limite est vraiment atteinte
+    }
+    if (space.ok || !mounted) return true;
+    final refused = space.status == 'refused';
+    final keep = await showBookConfirm(
+      context,
+      title: 'Plus de place pour les photos',
+      message: refused
+          ? 'Ce livre a atteint sa limite (${MediaSpace.mb(space.used)} sur ${MediaSpace.mb(space.limit)}) '
+              'et la demande de place supplémentaire a été refusée.\n\nEnregistrer la page sans les photos et enregistrements ?'
+          : 'Ce livre a atteint sa limite (${MediaSpace.mb(space.used)} sur ${MediaSpace.mb(space.limit)}). '
+              'Une demande de place supplémentaire a été envoyée : tu pourras ajouter tes photos dès qu\'elle sera acceptée.\n\n'
+              'Enregistrer la page sans les photos et enregistrements ?',
+      confirmLabel: 'Enregistrer sans',
+    );
+    if (!keep) return false;
+    setState(_pendingMedia.clear);
+    return true;
+  }
 
   /// Envoie les photos et enregistrements ajoutés pendant l'écriture.
   Future<void> _uploadPending(int answerId) async {

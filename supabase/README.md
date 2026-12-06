@@ -36,14 +36,22 @@ Rien n'est lisible sans compte : pas de lien de lecture public ni d'assistant IA
 **Sauvegarde** : l'offre gratuite n'en fait aucune, d'où l'Action « Supabase - sauvegarde nocturne »
 (chaque nuit, archive `sauvegarde.7z` gardée 90 jours dans l'onglet Actions, voir plus bas).
 
-**Attention (offre gratuite)** : 1 Go de stockage
-pour les photos et les voix, sans limite dans l'app pour l'instant.
+**Attention (offre gratuite)** : 1 Go de stockage pour les photos et les voix (quota par livre ci-dessous).
+
+## Quota photos et voix
+
+Chaque livre a droit à `media_quota_mb` Mo (table `app_config`, 100 par défaut ; à changer par une
+migration). Au-delà, Storage refuse l'envoi et l'app appelle l'Edge Function `media-quota` : elle
+enregistre une demande (`media_quotas`) et envoie un e-mail (Resend) avec deux liens. **Accepter**
+ajoute une tranche de `media_quota_mb` Mo à ce livre ; **Refuser** le bloque (le lien Accepter reste
+valable). Sans clé Resend, la demande est enregistrée mais aucun e-mail ne part.
 
 ## Secrets GitHub nécessaires
 
 - `SUPABASE_ACCESS_TOKEN` : jeton personnel (supabase.com › Account › Access Tokens)
 - `SUPABASE_DB_PASSWORD` : mot de passe de la base
 - facultatifs : `GOOGLE_WEB_CLIENT_ID` et `GOOGLE_WEB_CLIENT_SECRET` (connexion Google)
+- facultatifs : `RESEND_API_KEY` (resend.com › API Keys) et `QUOTA_ADMIN_EMAIL` (l'adresse du compte Resend, qui reçoit les demandes de place)
 
 ## Sauvegardes
 
