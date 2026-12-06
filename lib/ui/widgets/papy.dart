@@ -1,286 +1,434 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../core/theme/book_theme.dart';
 
-/// Ce que Papy fait sur l'illustration.
-enum PapyPose { wave, book, heart }
-
-/// Papy, la mascotte de l'app : dessiné en code (pas d'image), il salue de la main
-/// ou tient un livre. [color] est la couleur de son gilet.
+/// Papy, le guide de l'app : un grand-père dessiné, qui respire, cligne des yeux
+/// et remue la moustache quand il parle.
 class Papy extends StatefulWidget {
-  const Papy({super.key, this.size = 170, this.color = BookColors.terracotta, this.pose = PapyPose.wave});
+  const Papy({super.key, this.size = 160, this.talking = false});
 
   final double size;
-  final Color color;
-  final PapyPose pose;
+
+  /// Bouche qui s'ouvre et se ferme, pendant qu'il raconte.
+  final bool talking;
 
   @override
   State<Papy> createState() => _PapyState();
 }
 
 class _PapyState extends State<Papy> with SingleTickerProviderStateMixin {
-  late final AnimationController _wave = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+  late final Ticker _ticker;
+  Duration _elapsed = Duration.zero;
 
   @override
   void initState() {
     super.initState();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(Papy oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.pose != widget.pose) _sync();
-  }
-
-  void _sync() {
-    if (widget.pose == PapyPose.wave) {
-      _wave.repeat();
-    } else {
-      _wave.stop();
-    }
+    _ticker = createTicker((d) => setState(() => _elapsed = d));
+    if (!BookMotion.none) _ticker.start();
   }
 
   @override
   void dispose() {
-    _wave.dispose();
+    _ticker.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
-    return Semantics(
-      label: 'Papy',
-      image: true,
-      child: AnimatedBuilder(
-        animation: _wave,
-        builder: (context, _) => CustomPaint(
-          size: Size(widget.size, widget.size * 1.05),
-          painter: _PapyPainter(color: widget.color, pose: widget.pose, wave: still ? 0 : math.sin(_wave.value * 2 * math.pi)),
-        ),
-      ),
+    final t = _elapsed.inMicroseconds / 1e6;
+    // Clignement : un battement de cils toutes les ~3,7 s (double de temps en temps).
+    final cycle = t % 3.7;
+    final blink = cycle < 0.13 || ((t ~/ 3.7) % 3 == 1 && cycle > 0.26 && cycle < 0.39);
+    final mouth = widget.talking && !BookMotion.none ? (0.5 - 0.5 * math.cos(t * 17)) * (0.6 + 0.4 * math.sin(t * 5.3).abs()) : 0.0;
+    final breath = BookMotion.full ? math.sin(t * 1.7) : 0.0;
+    final tilt = BookMotion.full ? math.sin(t * 0.9) * (widget.talking ? 0.045 : 0.02) : 0.0;
+    return SizedBox(
+      width: widget.size,
+      height: widget.size * 1.1,
+      child: CustomPaint(painter: _PapyPainter(blink: blink, mouth: mouth, breath: breath, tilt: tilt)),
     );
   }
 }
 
 class _PapyPainter extends CustomPainter {
-  _PapyPainter({required this.color, required this.pose, required this.wave});
+  _PapyPainter({required this.blink, required this.mouth, required this.breath, required this.tilt});
 
-  final Color color;
-  final PapyPose pose;
-  final double wave;
+  final bool blink;
+  final double mouth;
+  final double breath;
+  final double tilt;
 
-  static const _skin = Color(0xFFF2C9A5);
-  static const _skinShade = Color(0xFFE3AD87);
-  static const _hair = Color(0xFFF7F4EE);
-  static const _hairLine = Color(0xFFD8D0C4);
-  static const _glasses = Color(0xFF5B463A);
+  static const _skin = Color(0xFFF1C7A5);
+  static const _skinShade = Color(0xFFE2A985);
+  static const _hair = Color(0xFFF7F4EF);
+  static const _hairShade = Color(0xFFD9D3CB);
+  static const _cardigan = Color(0xFF8DAE85);
+  static const _cardiganDark = Color(0xFF6F9068);
+  static const _shirt = Color(0xFFFBF7EE);
+  static const _line = Color(0xFF5B4436);
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Dessin sur une grille de 200 x 210.
-    final s = size.width / 200;
+    // Dessin dans une boîte de 200 × 220.
     canvas.save();
-    canvas.scale(s);
+    canvas.scale(size.width / 200, size.height / 220);
 
     final fill = Paint()..isAntiAlias = true;
     final stroke = Paint()
       ..isAntiAlias = true
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
 
     // Ombre au sol.
-    canvas.drawOval(const Rect.fromLTWH(45, 196, 110, 12), fill..color = BookColors.ink.withValues(alpha: 0.08));
+    fill.color = BookColors.ink.withValues(alpha: 0.08);
+    canvas.drawOval(const Rect.fromLTWH(30, 208, 140, 12), fill);
 
-    // Gilet.
+    // ---- Buste : gilet, chemise, boutons (respire doucement). ----
+    canvas.save();
+    canvas.translate(0, -breath * 1.2);
     final body = Path()
-      ..moveTo(38, 205)
-      ..cubicTo(38, 168, 58, 148, 100, 148)
-      ..cubicTo(142, 148, 162, 168, 162, 205)
+      ..moveTo(22, 220)
+      ..cubicTo(22, 182, 46, 162, 100, 160)
+      ..cubicTo(154, 162, 178, 182, 178, 220)
       ..close();
-    canvas.drawPath(body, fill..color = color);
-    // Chemise en V et boutons.
+    fill.color = _cardigan;
+    canvas.drawPath(body, fill);
+    // Col de chemise en V.
     final shirt = Path()
-      ..moveTo(84, 150)
-      ..lineTo(100, 182)
-      ..lineTo(116, 150)
+      ..moveTo(78, 162)
+      ..lineTo(100, 200)
+      ..lineTo(122, 162)
       ..close();
-    canvas.drawPath(shirt, fill..color = BookColors.paperLight);
-    for (final y in [188.0, 198.0]) {
-      canvas.drawCircle(Offset(100, y), 2.6, fill..color = BookColors.ink.withValues(alpha: 0.35));
-    }
+    fill.color = _shirt;
+    canvas.drawPath(shirt, fill);
+    // Pointes du col.
+    fill.color = Colors.white;
+    canvas.drawPath(Path()..moveTo(80, 160)..lineTo(100, 178)..lineTo(88, 184)..close(), fill);
+    canvas.drawPath(Path()..moveTo(120, 160)..lineTo(100, 178)..lineTo(112, 184)..close(), fill);
+    // Bords du gilet.
+    stroke
+      ..color = _cardiganDark
+      ..strokeWidth = 3;
+    canvas.drawLine(const Offset(84, 170), const Offset(100, 220), stroke);
+    canvas.drawLine(const Offset(116, 170), const Offset(100, 220), stroke);
+    // Boutons.
+    fill.color = BookColors.goldLight;
+    canvas.drawCircle(const Offset(108, 202), 3.2, fill);
+    canvas.drawCircle(const Offset(105, 214), 3.2, fill);
+    // Poche avec un crayon.
+    stroke
+      ..color = _cardiganDark
+      ..strokeWidth = 2;
+    canvas.drawRRect(RRect.fromLTRBR(132, 192, 158, 210, const Radius.circular(3)), stroke);
+    fill.color = BookColors.ochre;
+    canvas.drawRRect(RRect.fromLTRBR(140, 180, 145, 194, const Radius.circular(1.5)), fill);
+    fill.color = BookColors.seal;
+    canvas.drawRRect(RRect.fromLTRBR(140, 178, 145, 182, const Radius.circular(1.5)), fill);
+    canvas.restore();
 
-    // Bras qui salue (autour de l'épaule droite).
-    if (pose == PapyPose.wave) {
-      canvas.save();
-      canvas.translate(150, 172);
-      canvas.rotate(wave * 0.22);
-      canvas.drawLine(Offset.zero, const Offset(22, -46), stroke
-        ..color = color
-        ..strokeWidth = 17);
-      canvas.drawCircle(const Offset(25, -56), 11, fill..color = _skin);
-      canvas.restore();
-    }
+    // ---- Tête (penche un peu). ----
+    canvas.save();
+    canvas.translate(100, 150);
+    canvas.rotate(tilt);
+    canvas.translate(-100, -150 - breath * 0.6);
+
+    // Cou.
+    fill.color = _skinShade;
+    canvas.drawRRect(RRect.fromLTRBR(84, 132, 116, 166, const Radius.circular(10)), fill);
 
     // Oreilles.
-    for (final x in [53.0, 147.0]) {
-      canvas.drawCircle(Offset(x, 100), 10, fill..color = _skin);
-      canvas.drawCircle(Offset(x, 100), 5, fill..color = _skinShade);
+    fill.color = _skin;
+    canvas.drawOval(const Rect.fromLTWH(36, 82, 22, 32), fill);
+    canvas.drawOval(const Rect.fromLTWH(142, 82, 22, 32), fill);
+    stroke
+      ..color = _skinShade
+      ..strokeWidth = 2.2;
+    canvas.drawArc(const Rect.fromLTWH(41, 88, 12, 20), 1.6, 3, false, stroke);
+    canvas.drawArc(const Rect.fromLTWH(147, 88, 12, 20), -1.4, 3, false, stroke);
+
+    // Visage.
+    const face = Rect.fromLTWH(46, 34, 108, 116);
+    fill.color = _skin;
+    canvas.drawOval(face, fill);
+    // Léger ombré sous le menton.
+    fill.color = _skinShade.withValues(alpha: 0.35);
+    canvas.drawArc(face.deflate(2), 0.35, math.pi - 0.7, false, fill);
+    fill.color = _skin;
+    canvas.drawOval(const Rect.fromLTWH(50, 34, 100, 108), fill);
+
+    // Crâne dégarni qui brille.
+    fill.color = Colors.white.withValues(alpha: 0.55);
+    canvas.drawOval(const Rect.fromLTWH(78, 42, 22, 10), fill);
+
+    // Rides du front.
+    stroke
+      ..color = _skinShade
+      ..strokeWidth = 1.8;
+    canvas.drawArc(const Rect.fromLTWH(78, 58, 44, 14), math.pi + 0.5, math.pi - 1.0, false, stroke);
+    canvas.drawArc(const Rect.fromLTWH(84, 64, 32, 10), math.pi + 0.55, math.pi - 1.1, false, stroke);
+
+    // Cheveux blancs en nuages sur les côtés.
+    void tuft(List<(double, double, double)> puffs) {
+      fill.color = _hairShade;
+      for (final (x, y, r) in puffs) {
+        canvas.drawCircle(Offset(x + 1, y + 1.5), r, fill);
+      }
+      fill.color = _hair;
+      for (final (x, y, r) in puffs) {
+        canvas.drawCircle(Offset(x, y), r, fill);
+      }
     }
 
-    // Tête.
-    canvas.drawCircle(const Offset(100, 94), 48, fill..color = _skin);
-
-    // Cheveux blancs sur les côtés (le dessus est chauve).
-    for (final dx in [-1.0, 1.0]) {
-      final tuft = Path()
-        ..moveTo(100 + dx * 34, 62)
-        ..cubicTo(100 + dx * 58, 64, 100 + dx * 60, 86, 100 + dx * 52, 104)
-        ..cubicTo(100 + dx * 46, 96, 100 + dx * 44, 82, 100 + dx * 38, 78)
-        ..close();
-      canvas.drawPath(tuft, fill..color = _hair);
-      canvas.drawPath(tuft, stroke
-        ..color = _hairLine
-        ..strokeWidth = 1.2);
-    }
-    // Reflet sur le crâne.
-    canvas.drawOval(const Rect.fromLTWH(80, 52, 22, 9), fill..color = Colors.white.withValues(alpha: 0.35));
+    tuft(const [(50, 62, 11), (42, 74, 12), (44, 88, 10), (56, 54, 9), (40, 98, 7)]);
+    tuft(const [(150, 62, 11), (158, 74, 12), (156, 88, 10), (144, 54, 9), (160, 98, 7)]);
 
     // Sourcils broussailleux.
-    for (final dx in [-1.0, 1.0]) {
-      canvas.drawLine(Offset(100 + dx * 9, 78), Offset(100 + dx * 26, 75), stroke
-        ..color = _hair
-        ..strokeWidth = 5);
-    }
-
-    // Lunettes.
     stroke
-      ..color = _glasses
-      ..strokeWidth = 2.6;
-    canvas.drawCircle(const Offset(82, 93), 12.5, fill..color = Colors.white.withValues(alpha: 0.35));
-    canvas.drawCircle(const Offset(118, 93), 12.5, fill..color = Colors.white.withValues(alpha: 0.35));
-    canvas.drawCircle(const Offset(82, 93), 12.5, stroke);
-    canvas.drawCircle(const Offset(118, 93), 12.5, stroke);
-    canvas.drawLine(const Offset(94.5, 92), const Offset(105.5, 92), stroke);
+      ..color = _hairShade
+      ..strokeWidth = 7;
+    canvas.drawArc(const Rect.fromLTWH(64, 70, 28, 14), math.pi + 0.3, math.pi - 0.6, false, stroke);
+    canvas.drawArc(const Rect.fromLTWH(108, 70, 28, 14), math.pi + 0.3, math.pi - 0.6, false, stroke);
+    stroke
+      ..color = _hair
+      ..strokeWidth = 5;
+    canvas.drawArc(const Rect.fromLTWH(64, 69, 28, 14), math.pi + 0.3, math.pi - 0.6, false, stroke);
+    canvas.drawArc(const Rect.fromLTWH(108, 69, 28, 14), math.pi + 0.3, math.pi - 0.6, false, stroke);
 
-    // Yeux rieurs.
-    stroke.strokeWidth = 2.4;
-    for (final x in [82.0, 118.0]) {
-      canvas.drawArc(Rect.fromCenter(center: Offset(x, 95), width: 10, height: 8), math.pi, math.pi, false, stroke);
-    }
+    // Joues roses.
+    fill.color = BookColors.rose.withValues(alpha: 0.38);
+    canvas.drawOval(const Rect.fromLTWH(58, 104, 22, 14), fill);
+    canvas.drawOval(const Rect.fromLTWH(120, 104, 22, 14), fill);
 
-    // Joues.
-    for (final x in [70.0, 130.0]) {
-      canvas.drawCircle(Offset(x, 112), 7, fill..color = BookColors.rose.withValues(alpha: 0.35));
-    }
-
-    // Nez.
-    canvas.drawOval(const Rect.fromLTWH(93, 100, 14, 12), fill..color = _skinShade);
-
-    // Sourire puis moustache par-dessus.
-    canvas.drawArc(const Rect.fromLTWH(88, 112, 24, 16), 0.15 * math.pi, 0.7 * math.pi, false, stroke
-      ..color = BookColors.leatherDark
-      ..strokeWidth = 2.4);
-    final moustache = Path()
-      ..moveTo(100, 112)
-      ..cubicTo(90, 108, 76, 112, 74, 122)
-      ..cubicTo(84, 118, 92, 122, 100, 118)
-      ..cubicTo(108, 122, 116, 118, 126, 122)
-      ..cubicTo(124, 112, 110, 108, 100, 112)
-      ..close();
-    canvas.drawPath(moustache, fill..color = _hair);
-    canvas.drawPath(moustache, stroke
-      ..color = _hairLine
-      ..strokeWidth = 1.2);
-
-    // Accessoire tenu devant lui.
-    if (pose == PapyPose.book) {
-      final book = RRect.fromRectAndRadius(const Rect.fromLTWH(66, 160, 68, 44), const Radius.circular(4));
-      canvas.drawRRect(book, fill..color = BookColors.leather);
-      canvas.drawRect(const Rect.fromLTWH(70, 163, 60, 38), fill..color = BookColors.paperLight);
-      canvas.drawLine(const Offset(100, 163), const Offset(100, 201), stroke
-        ..color = BookColors.leatherDark
-        ..strokeWidth = 2);
+    // Yeux rieurs (ou fermés quand il cligne).
+    const eyeL = Offset(78, 94);
+    const eyeR = Offset(122, 94);
+    if (blink) {
       stroke
-        ..color = BookColors.inkFaint
-        ..strokeWidth = 1.4;
-      for (var i = 0; i < 4; i++) {
-        final y = 171.0 + i * 7;
-        canvas.drawLine(Offset(75, y), Offset(95, y), stroke);
-        canvas.drawLine(Offset(105, y), Offset(125, y), stroke);
+        ..color = _line
+        ..strokeWidth = 2.6;
+      for (final c in [eyeL, eyeR]) {
+        canvas.drawArc(Rect.fromCenter(center: c, width: 14, height: 8), 0.2, math.pi - 0.4, false, stroke);
       }
-      for (final x in [60.0, 140.0]) {
-        canvas.drawCircle(Offset(x, 182), 10, fill..color = _skin);
+    } else {
+      fill.color = _line;
+      for (final c in [eyeL, eyeR]) {
+        canvas.drawOval(Rect.fromCenter(center: c, width: 9, height: 11), fill);
       }
-    } else if (pose == PapyPose.heart) {
-      final heart = Path()
-        ..moveTo(100, 200)
-        ..cubicTo(70, 182, 72, 160, 88, 160)
-        ..cubicTo(95, 160, 99, 165, 100, 170)
-        ..cubicTo(101, 165, 105, 160, 112, 160)
-        ..cubicTo(128, 160, 130, 182, 100, 200)
-        ..close();
-      canvas.drawPath(heart, fill..color = BookColors.seal);
-      for (final x in [76.0, 124.0]) {
-        canvas.drawCircle(Offset(x, 182), 10, fill..color = _skin);
+      fill.color = Colors.white;
+      for (final c in [eyeL, eyeR]) {
+        canvas.drawCircle(c + const Offset(2, -2.5), 2, fill);
       }
     }
+    // Pattes d'oie.
+    stroke
+      ..color = _skinShade
+      ..strokeWidth = 1.6;
+    canvas.drawLine(const Offset(58, 92), const Offset(53, 89), stroke);
+    canvas.drawLine(const Offset(58, 97), const Offset(53, 98), stroke);
+    canvas.drawLine(const Offset(142, 92), const Offset(147, 89), stroke);
+    canvas.drawLine(const Offset(142, 97), const Offset(147, 98), stroke);
 
+    // Lunettes rondes dorées.
+    fill.color = Colors.white.withValues(alpha: 0.18);
+    canvas.drawCircle(eyeL, 15, fill);
+    canvas.drawCircle(eyeR, 15, fill);
+    stroke
+      ..color = BookColors.leather
+      ..strokeWidth = 3;
+    canvas.drawCircle(eyeL, 15, stroke);
+    canvas.drawCircle(eyeR, 15, stroke);
+    canvas.drawArc(const Rect.fromLTWH(92, 88, 16, 10), math.pi + 0.3, math.pi - 0.6, false, stroke);
+    canvas.drawLine(const Offset(63, 91), const Offset(52, 87), stroke);
+    canvas.drawLine(const Offset(137, 91), const Offset(148, 87), stroke);
+    // Reflet sur les verres.
+    stroke
+      ..color = Colors.white.withValues(alpha: 0.7)
+      ..strokeWidth = 2;
+    canvas.drawArc(Rect.fromCircle(center: eyeL, radius: 11), math.pi + 0.5, 0.8, false, stroke);
+    canvas.drawArc(Rect.fromCircle(center: eyeR, radius: 11), math.pi + 0.5, 0.8, false, stroke);
+
+    // Bouche : un sourire au repos, qui s'ouvre quand il parle.
+    const mouthCenter = Offset(100, 128);
+    final open = mouth.clamp(0.0, 1.0);
+    if (open > 0.05) {
+      fill.color = const Color(0xFF8A4B45);
+      canvas.drawOval(Rect.fromCenter(center: mouthCenter + Offset(0, 1 + open * 2), width: 20 - open * 3, height: 4 + open * 12), fill);
+      fill.color = BookColors.rose;
+      canvas.drawOval(Rect.fromCenter(center: mouthCenter + Offset(0, 3 + open * 6), width: 11, height: 2 + open * 4), fill);
+    } else {
+      stroke
+        ..color = const Color(0xFF8A4B45)
+        ..strokeWidth = 2.6;
+      canvas.drawArc(Rect.fromCenter(center: mouthCenter, width: 22, height: 10), 0.3, math.pi - 0.6, false, stroke);
+    }
+
+    // Moustache blanche en deux grosses mèches, qui se soulève un peu quand il parle.
+    final lift = -open * 2.5;
+    final stache = Path()
+      ..moveTo(100, 116 + lift)
+      ..cubicTo(92, 110 + lift, 76, 110 + lift, 70, 120 + lift)
+      ..cubicTo(66, 126 + lift, 70, 130 + lift, 74, 127 + lift)
+      ..cubicTo(82, 124 + lift, 92, 126 + lift, 100, 122 + lift)
+      ..cubicTo(108, 126 + lift, 118, 124 + lift, 126, 127 + lift)
+      ..cubicTo(130, 130 + lift, 134, 126 + lift, 130, 120 + lift)
+      ..cubicTo(124, 110 + lift, 108, 110 + lift, 100, 116 + lift)
+      ..close();
+    fill.color = _hairShade;
+    canvas.drawPath(stache.shift(const Offset(0, 1.5)), fill);
+    fill.color = _hair;
+    canvas.drawPath(stache, fill);
+
+    // Nez rond.
+    fill.color = _skinShade;
+    canvas.drawOval(const Rect.fromLTWH(89, 98, 22, 18), fill);
+    fill.color = Colors.white.withValues(alpha: 0.4);
+    canvas.drawOval(const Rect.fromLTWH(95, 101, 7, 5), fill);
+
+    canvas.restore();
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_PapyPainter old) => old.wave != wave || old.color != color || old.pose != pose;
+  bool shouldRepaint(_PapyPainter old) =>
+      old.blink != blink || old.mouth != mouth || old.breath != breath || old.tilt != tilt;
 }
 
-/// Bulle de dialogue avec une petite pointe vers le haut (vers Papy).
-class PapyBubble extends StatelessWidget {
-  const PapyBubble({super.key, required this.child});
+/// Papy qui raconte : une bulle dont le texte s'écrit comme s'il parlait.
+/// Un toucher sur la bulle affiche tout le texte d'un coup.
+class PapySays extends StatefulWidget {
+  const PapySays({
+    super.key,
+    required this.text,
+    this.active = true,
+    this.papySize = 150,
+    this.textStyle,
+    this.accent,
+  });
 
-  final Widget child;
+  final String text;
+
+  /// Le texte ne commence à s'écrire que quand la page est à l'écran.
+  final bool active;
+  final double papySize;
+  final TextStyle? textStyle;
+
+  /// Petite pastille de couleur au bord de la bulle.
+  final Widget? accent;
+
+  @override
+  State<PapySays> createState() => _PapySaysState();
+}
+
+class _PapySaysState extends State<PapySays> with SingleTickerProviderStateMixin {
+  static const _charsPerSecond = 48.0;
+  late final Ticker _ticker;
+  int _shown = 0;
+
+  bool get _done => _shown >= widget.text.length;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_tick);
+    if (BookMotion.none) {
+      _shown = widget.text.length;
+    } else if (widget.active) {
+      _ticker.start();
+    }
+  }
+
+  @override
+  void didUpdateWidget(PapySays old) {
+    super.didUpdateWidget(old);
+    if (old.text != widget.text) {
+      _ticker.stop();
+      _shown = BookMotion.none ? widget.text.length : 0;
+    }
+    if (widget.active && !_done && !_ticker.isActive) _ticker.start();
+  }
+
+  void _tick(Duration d) {
+    final n = math.min(widget.text.length, (d.inMicroseconds / 1e6 * _charsPerSecond).floor());
+    if (n != _shown) setState(() => _shown = n);
+    if (_done) _ticker.stop();
+  }
+
+  void _showAll() {
+    if (_done) return;
+    _ticker.stop();
+    setState(() => _shown = widget.text.length);
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final style = widget.textStyle ?? BookText.body(size: 17.5, color: BookColors.ink);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        CustomPaint(size: const Size(26, 13), painter: _TailPainter()),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-          decoration: BoxDecoration(
-            color: BookColors.paperLight,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: BookColors.paperEdge, width: 1.4),
-            boxShadow: [BoxShadow(color: BookColors.ink.withValues(alpha: 0.06), blurRadius: 10, offset: const Offset(0, 3))],
+        GestureDetector(
+          onTap: _showAll,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              CustomPaint(
+                painter: _BubblePainter(),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: widget.text.substring(0, _shown)),
+                      // Le reste est déjà là, invisible : la bulle ne change pas de taille.
+                      TextSpan(text: widget.text.substring(_shown), style: const TextStyle(color: Colors.transparent)),
+                    ]),
+                    style: style,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+              if (widget.accent != null) Positioned(top: -14, right: -6, child: widget.accent!),
+            ],
           ),
-          child: child,
         ),
+        Papy(size: widget.papySize, talking: widget.active && !_done),
       ],
     );
   }
 }
 
-class _TailPainter extends CustomPainter {
+/// Bulle de papier, pointe vers le bas (vers Papy).
+class _BubblePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..moveTo(0, size.height + 1.5)
-      ..lineTo(size.width / 2, 0)
-      ..lineTo(size.width, size.height + 1.5);
+    const tail = 16.0;
+    final body = RRect.fromLTRBR(0, 0, size.width, size.height - tail, const Radius.circular(22));
+    final cx = size.width / 2;
+    final tailPath = Path()
+      ..moveTo(cx - 14, size.height - tail - 1)
+      ..quadraticBezierTo(cx - 2, size.height - tail + 6, cx - 6, size.height)
+      ..quadraticBezierTo(cx + 10, size.height - tail + 4, cx + 16, size.height - tail - 1)
+      ..close();
+    final path = Path.combine(PathOperation.union, Path()..addRRect(body), tailPath);
+    canvas.drawShadow(path, BookColors.ink.withValues(alpha: 0.5), 3, false);
     canvas.drawPath(path, Paint()..color = BookColors.paperLight);
-    canvas.drawPath(
-      path,
+    canvas.drawRRect(
+      body.deflate(5),
       Paint()
-        ..color = BookColors.paperEdge
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4,
+        ..strokeWidth = 1
+        ..color = BookColors.paperEdge,
     );
   }
 
   @override
-  bool shouldRepaint(_TailPainter oldDelegate) => false;
+  bool shouldRepaint(_BubblePainter old) => false;
 }
