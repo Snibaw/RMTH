@@ -82,11 +82,6 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       pageBuilder: (context, state) => pageTurnPage(state, const PacksScreen()),
     ),
     GoRoute(
-      path: '/liens',
-      parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) => pageTurnPage(state, const ShareLinksScreen()),
-    ),
-    GoRoute(
       path: '/livre-de/:userId',
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, ManagedBookScreen(userId: state.pathParameters['userId']!)),

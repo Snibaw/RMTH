@@ -240,7 +240,6 @@ class RmthApi {
           'fichiers': await _db.from('media').select().eq('user_id', id),
           'familles': await _db.from('family_members').select('role, joined_at, families(name)').eq('user_id', id),
           'parentes': await _db.from('relations').select().eq('user_id', id),
-          'liens_de_lecture': await _db.from('share_links').select(),
         });
     return const JsonEncoder.withIndent('  ').convert(data);
   }
@@ -541,24 +540,6 @@ class RmthApi {
         (json) => asJsonList(json).map(Capsule.fromJson).toList(),
       );
 
-  Future<List<ShareLink>> getShareLinks() async {
-    final rows = await _guard(() => _db.from('share_links').select().eq('user_id', myId).order('created_at'));
-    return asJsonList(rows).map(ShareLink.fromJson).toList();
-  }
-
-  Future<ShareLink> createShareLink({int? answerId, Duration? validFor}) async {
-    final row = await _guard(() => _db
-        .from('share_links')
-        .insert({
-          'answer_id': answerId,
-          if (validFor != null) 'expires_at': DateTime.now().add(validFor).toUtc().toIso8601String(),
-        })
-        .select()
-        .single());
-    return ShareLink.fromJson(row);
-  }
-
-  Future<void> deleteShareLink(String token) => _guard(() => _db.from('share_links').delete().eq('token', token));
 
   // ---------------------------------------------------------------------------
   // Parentés
@@ -573,18 +554,6 @@ class RmthApi {
   Future<void> setRelation(UserId relatedId, String relation) => _guard(() => relation.trim().isEmpty
       ? _db.from('relations').delete().eq('user_id', myId).eq('related_id', relatedId)
       : _db.from('relations').upsert({'user_id': myId, 'related_id': relatedId, 'relation': relation.trim()}));
-
-  // ---------------------------------------------------------------------------
-  // Assistant d'écriture (fonction serveur « plume »)
-  // ---------------------------------------------------------------------------
-
-  /// [mode] : « relances » (questions de suivi) ou « propre » (orthographe et ponctuation).
-  Future<Json> assistant(String mode, {required String question, required String text}) async {
-    final response = await _guard(() => _db.functions.invoke('plume', body: {'mode': mode, 'question': question, 'text': text}));
-    final data = response.data;
-    if (data is Map) return Map<String, dynamic>.from(data);
-    throw ApiException.server('Réponse inattendue de l\'assistant');
-  }
 
   // ---------------------------------------------------------------------------
   // Familles

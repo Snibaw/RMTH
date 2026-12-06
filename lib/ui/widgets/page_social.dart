@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/router/navigation.dart';
@@ -13,25 +12,6 @@ import '../../state/providers.dart';
 import 'avatars.dart';
 import 'book_dialogs.dart';
 import 'media.dart';
-
-/// Page web de lecture sans l'app (dossier docs/ du dépôt, publié par GitHub Pages).
-const readingPageUrl = 'https://snibaw.github.io/RMTH/lire.html';
-
-String readingLink(String token) => '$readingPageUrl#$token';
-
-/// Crée un lien de lecture (toute la page ou tout le livre) et ouvre le partage.
-Future<void> shareReadingLink(WidgetRef ref, {int? answerId, String? title}) async {
-  await runBookAction(() async {
-    final link = await ref.read(apiProvider).createShareLink(answerId: answerId);
-    final url = readingLink(link.token);
-    await SharePlus.instance.share(ShareParams(
-      text: answerId == null
-          ? 'Voici mon livre de souvenirs, à lire sans rien installer : $url'
-          : '${title == null ? 'Une page de mon livre' : '« $title »'}, à lire sans rien installer : $url',
-    ));
-    return null;
-  });
-}
 
 /// Petites étiquettes sous une page : année, lieu, personnes citées, confidentialité, capsule.
 class AnswerMeta extends StatelessWidget {

@@ -593,23 +593,6 @@ class Capsule {
   final int? questionId;
 }
 
-/// Lien de lecture sans l'app.
-class ShareLink {
-  const ShareLink({required this.token, this.answerId, this.createdAt, this.expiresAt});
-
-  factory ShareLink.fromJson(Json json) => ShareLink(
-        token: asString(json['token']),
-        answerId: json['answer_id'] == null ? null : asInt(json['answer_id']),
-        createdAt: asDate(json['created_at']),
-        expiresAt: asDate(json['expires_at']),
-      );
-
-  final String token;
-  final int? answerId;
-  final DateTime? createdAt;
-  final DateTime? expiresAt;
-}
-
 /// Lien de parenté indiqué par un lecteur (« c'est ma fille »).
 class Relation {
   const Relation({required this.userId, required this.relatedId, required this.relation});

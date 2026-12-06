@@ -28,7 +28,6 @@ class AppSettings {
     this.familyNotify = false,
     this.gentleReminder = false,
     this.weeklySummary = true,
-    this.aiConsent = false,
   });
 
   /// Multiplicateur de la taille du texte, de 0,9 à 1,5, en plus du réglage du téléphone.
@@ -54,7 +53,6 @@ class AppSettings {
   final bool weeklySummary;
 
   /// Accord pour envoyer le texte d'une page à l'assistant d'écriture.
-  final bool aiConsent;
 
   /// La tâche de fond tourne si l'une des notifications serveur est demandée.
   bool get wantsBackgroundChecks => familyNotify || weeklySummary;
@@ -72,7 +70,6 @@ class AppSettings {
     bool? familyNotify,
     bool? gentleReminder,
     bool? weeklySummary,
-    bool? aiConsent,
   }) =>
       AppSettings(
         textScale: textScale ?? this.textScale,
@@ -87,7 +84,6 @@ class AppSettings {
         familyNotify: familyNotify ?? this.familyNotify,
         gentleReminder: gentleReminder ?? this.gentleReminder,
         weeklySummary: weeklySummary ?? this.weeklySummary,
-        aiConsent: aiConsent ?? this.aiConsent,
       );
 
   Map<String, Object> toJson() => {
@@ -103,7 +99,6 @@ class AppSettings {
         'familyNotify': familyNotify,
         'gentleReminder': gentleReminder,
         'weeklySummary': weeklySummary,
-        'aiConsent': aiConsent,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -124,7 +119,6 @@ class AppSettings {
       familyNotify: json['familyNotify'] as bool? ?? d.familyNotify,
       gentleReminder: json['gentleReminder'] as bool? ?? d.gentleReminder,
       weeklySummary: json['weeklySummary'] as bool? ?? d.weeklySummary,
-      aiConsent: json['aiConsent'] as bool? ?? d.aiConsent,
     );
   }
 }

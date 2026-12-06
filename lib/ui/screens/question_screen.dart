@@ -367,13 +367,6 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
               title: Text('Partager en image « page de livre »', style: BookText.body()),
               onTap: () => Navigator.pop(context, 'image'),
             ),
-            if (widget.mine && widget.answer.visibility != PageVisibility.private)
-              ListTile(
-                leading: const Icon(Icons.link_rounded),
-                title: Text('Lien de lecture, sans l\'app', style: BookText.body()),
-                subtitle: Text('Pour quelqu\'un qui n\'a pas l\'application', style: BookText.caption(size: 13)),
-                onTap: () => Navigator.pop(context, 'link'),
-              ),
           ],
         ),
       ),
@@ -384,8 +377,6 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
         showBookToast('Page copiée.');
       case 'text':
         await SharePlus.instance.share(ShareParams(text: text));
-      case 'link':
-        await shareReadingLink(ref, answerId: widget.answer.id, title: question?.fullTitle);
       case 'image':
         final boundary = _shotKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
         if (boundary == null) return;

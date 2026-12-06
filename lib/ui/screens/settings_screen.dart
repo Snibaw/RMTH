@@ -111,12 +111,6 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: 'Vie professionnelle, recettes, voyages, fêtes…',
             onTap: () => context.push('/packs'),
           ),
-          _Tile(
-            icon: Icons.link_rounded,
-            title: 'Mes liens de lecture',
-            subtitle: 'Faire lire ton livre à quelqu\'un qui n\'a pas l\'app',
-            onTap: () => context.push('/liens'),
-          ),
 
           const _Section('Lecture'),
           _TextSizeCard(
