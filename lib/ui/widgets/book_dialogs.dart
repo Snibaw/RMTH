@@ -41,7 +41,7 @@ Future<bool> runBookAction(Future<String?> Function() action, {String? successFa
     showBookToast(message ?? successFallback);
     return true;
   } on ApiException catch (e) {
-    if (!e.isNetwork) showBookToast(e.userMessage, error: true);
+    if (!e.isNetwork && !e.isCancelled) showBookToast(e.userMessage, error: true);
     return false;
   } catch (e) {
     showBookToast(describeError(e), error: true);

@@ -9,7 +9,15 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../core/api/api_exception.dart';
 import '../../data/library.dart';
+import '../../data/models/models.dart';
+import '../../state/settings.dart';
+import '../widgets/book_rows.dart';
+import '../widgets/media.dart';
+import '../widgets/page_details.dart';
 import '../../state/local_store.dart';
 import '../../state/providers.dart';
 import '../widgets/avatars.dart';
@@ -35,9 +43,12 @@ const _writingPrompts = [
 /// Écriture d'une page, en plein écran sur papier réglé.
 /// Le brouillon est gardé sur le téléphone pendant qu'on écrit : rien ne se perd.
 class WriteScreen extends ConsumerStatefulWidget {
-  const WriteScreen({super.key, required this.questionId});
+  const WriteScreen({super.key, required this.questionId, this.forUserId});
 
   final int questionId;
+
+  /// Livre d'un proche sans compte, écrit par un membre de sa famille (null : mon livre).
+  final String? forUserId;
 
   @override
   ConsumerState<WriteScreen> createState() => _WriteScreenState();
@@ -64,6 +75,16 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   String _dictationBase = '';
   int _lastMilestone = 0;
   Timer? _draftTimer;
+  PageDetails _details = const PageDetails();
+  bool _showDetails = false;
+  final List<PendingMedia> _pendingMedia = [];
+  bool _assistantBusy = false;
+
+  bool get _forOther => widget.forUserId != null;
+
+  Library? _library() => _forOther
+      ? ref.read(managedLibraryProvider(widget.forUserId!)).valueOrNull
+      : ref.read(libraryProvider).valueOrNull;
 
   /// Cachet de cire qui descend sur la page à l'enregistrement.
   late final AnimationController _seal = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
@@ -101,6 +122,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       } else {
         _store.clearDraft(widget.questionId);
       }
+      // Le brouillon part aussi sur le serveur : il suit sur un autre appareil.
+      if (!_forOther) ref.read(apiProvider).saveDraft(widget.questionId, _dirty ? _controller.text : '').catchError((_) {});
     });
     _celebrateMilestones();
     setState(() {});
@@ -146,13 +169,25 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   void _initFrom(Library library) {
     if (_initialized) return;
     _initialized = true;
-    _initialText = library.myAnswerFor(widget.questionId)?.text ?? '';
-    final draft = _store.draft(widget.questionId);
+    final existing = library.myAnswerFor(widget.questionId);
+    _initialText = existing?.text ?? '';
+    _details = PageDetails.of(existing);
+    var draft = _forOther ? null : _store.draft(widget.questionId);
+    // Brouillon plus récent écrit sur un autre appareil ?
+    final server = _forOther ? null : ref.read(serverDraftsProvider).valueOrNull?[widget.questionId];
+    if (server != null && (draft == null || server.updatedAt.isAfter(draft.savedAt))) {
+      draft = Draft(server.text, server.updatedAt);
+    }
     final text = draft != null && draft.text.trim() != _initialText.trim() ? draft.text : _initialText;
     _restoredDraft = text != _initialText;
     _lastMilestone = [300, 100, 50].firstWhere((m) => wordCount(text) >= m, orElse: () => 0);
     _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
     _dirty = _restoredDraft;
+  }
+
+  void _clearDrafts() {
+    _store.clearDraft(widget.questionId);
+    if (!_forOther) ref.read(apiProvider).saveDraft(widget.questionId, '').catchError((_) {});
   }
 
   void _leave() {
@@ -163,8 +198,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   }
 
   Future<void> _close() async {
-    if (!_dirty) {
-      _store.clearDraft(widget.questionId);
+    if (!_dirty && _pendingMedia.isEmpty) {
+      _clearDrafts();
       _leave();
       return;
     }
@@ -185,9 +220,10 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     if (!mounted || choice == null) return;
     if (choice == 'keep') {
       _store.saveDraft(widget.questionId, _controller.text);
-      showBookToast('Brouillon gardé : tu le retrouveras en revenant sur cette page.');
+      if (!_forOther) ref.read(apiProvider).saveDraft(widget.questionId, _controller.text).catchError((_) {});
+      showBookToast('Brouillon gardé : tu le retrouveras en revenant sur cette page, même sur un autre appareil.');
     } else {
-      _store.clearDraft(widget.questionId);
+      _clearDrafts();
     }
     _leave();
   }
@@ -256,19 +292,18 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     final text = _controller.text.trim();
     final existing = library.myAnswerFor(widget.questionId);
     final actions = ref.read(bookActionsProvider);
+    final detailsChanged = existing != null && !_sameDetails(PageDetails.of(existing), _details);
 
-    if (text == _initialText.trim()) {
-      _store.clearDraft(widget.questionId);
+    if (text == _initialText.trim() && !detailsChanged && _pendingMedia.isEmpty) {
+      _clearDrafts();
       _leave();
       return;
     }
 
-    final Future<String?> Function() action;
-    final String fallback;
     final deleting = text.isEmpty;
     if (deleting) {
       if (existing == null) {
-        _store.clearDraft(widget.questionId);
+        _clearDrafts();
         _leave();
         return;
       }
@@ -276,25 +311,26 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       final confirmed = await showBookConfirm(
         context,
         title: 'Effacer cette page ?',
-        message: 'La page est vide : ton souvenir précédent sera supprimé.',
+        message: 'La page est vide : ton souvenir partira à la corbeille (récupérable pendant 30 jours).',
         confirmLabel: 'Effacer',
         destructive: true,
       );
       if (!confirmed) return;
-      action = () => actions.deleteAnswer(existing.id);
-      fallback = 'Page effacée.';
-    } else {
-      action = () => actions.saveAnswer(widget.questionId, text);
-      fallback = 'Ta page a été ajoutée au livre.';
     }
 
     // Le brouillon reste gardé tant que le serveur n'a pas confirmé.
     _store.saveDraft(widget.questionId, _controller.text);
     setState(() => _saving = true);
-    final success = await runBookAction(action, successFallback: fallback);
+    final success = await runBookAction(() async {
+      if (deleting) return actions.deleteAnswer(existing!.id);
+      final answerId = await actions.saveAnswer(widget.questionId, text, details: _details, forUser: widget.forUserId);
+      await _uploadPending(answerId);
+      if (_details.isSealedInFuture) return 'Capsule scellée jusqu\'au ${formatFrenchDate(_details.sealedUntil)}.';
+      return 'Ta page a été ajoutée au livre.';
+    });
     if (!mounted) return;
     if (success) {
-      _store.clearDraft(widget.questionId);
+      _clearDrafts();
       if (!deleting && !BookMotion.none) {
         BookFeedback.play(BookSound.stamp);
         _seal.forward(from: 0);
@@ -309,9 +345,129 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     }
   }
 
+  static bool _sameDetails(PageDetails a, PageDetails b) =>
+      a.visibility == b.visibility &&
+      a.familyId == b.familyId &&
+      a.sealedUntil == b.sealedUntil &&
+      a.recipientId == b.recipientId &&
+      a.memoryYear == b.memoryYear &&
+      a.memoryPlace.trim() == b.memoryPlace.trim() &&
+      a.mentions.length == b.mentions.length &&
+      a.mentions.toSet().containsAll(b.mentions);
+
+  /// Envoie les photos et enregistrements ajoutés pendant l'écriture.
+  Future<void> _uploadPending(int answerId) async {
+    if (_pendingMedia.isEmpty) return;
+    final api = ref.read(apiProvider);
+    final existing = ref.read(socialProvider).valueOrNull?.mediaOf(answerId).length ?? 0;
+    for (var i = 0; i < _pendingMedia.length; i++) {
+      final m = _pendingMedia[i];
+      final path = await api.uploadFile(m.bytes, extension: m.extension, contentType: m.contentType, owner: widget.forUserId);
+      await api.addMedia(answerId, m.kind, path, durationMs: m.durationMs, position: existing + i, owner: widget.forUserId);
+    }
+    _pendingMedia.clear();
+    ref.invalidate(socialProvider);
+  }
+
+  Future<void> _addPhoto() async {
+    final source = await showBookChoice<ImageSource>(
+      context,
+      title: 'Ajouter une photo',
+      options: const [
+        (ImageSource.camera, 'Prendre une photo', 'Une photo d\'époque, un objet, un lieu'),
+        (ImageSource.gallery, 'Choisir dans la galerie', null),
+      ],
+    );
+    if (source == null) return;
+    try {
+      final file = await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 80);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      setState(() => _pendingMedia.add(PendingMedia(bytes: bytes, kind: MediaKind.photo, extension: 'jpg', contentType: 'image/jpeg')));
+    } catch (e) {
+      showBookToast('Impossible d\'ajouter cette photo.', error: true);
+    }
+  }
+
+  Future<void> _addRecording() async {
+    if (_listening) await _speech.stop();
+    if (!mounted) return;
+    final result = await showDialog<PendingMedia>(context: context, builder: (_) => const VoiceRecorderDialog());
+    if (result != null) setState(() => _pendingMedia.add(result));
+  }
+
+  Future<bool> _assistantAllowed() async {
+    if (ref.read(settingsProvider).aiConsent) return true;
+    final ok = await showBookConfirm(
+      context,
+      title: 'Assistant d\'écriture',
+      message: 'Pour t\'aider, le texte de cette page est envoyé à un service d\'intelligence artificielle, '
+          'qui ne le garde pas. Tu peux retirer cet accord dans les réglages.',
+      confirmLabel: 'D\'accord',
+    );
+    if (ok) ref.read(settingsProvider.notifier).update((s) => s.copyWith(aiConsent: true));
+    return ok;
+  }
+
+  /// Questions de suivi proposées par l'assistant ; on peut les ajouter à ses questions sur mesure.
+  Future<void> _followUps(Question question) async {
+    if (_controller.text.trim().length < 40) {
+      showBookToast('Écris d\'abord quelques lignes : l\'assistant s\'en inspire pour te relancer.');
+      return;
+    }
+    if (!await _assistantAllowed() || !mounted) return;
+    setState(() => _assistantBusy = true);
+    try {
+      final data = await ref.read(apiProvider).assistant('relances', question: question.fullTitle, text: _controller.text);
+      final ideas = [for (final q in (data['questions'] as List? ?? const [])) q.toString()];
+      if (!mounted) return;
+      setState(() => _assistantBusy = false);
+      if (ideas.isEmpty) {
+        showBookToast('L\'assistant n\'a rien trouvé à ajouter.');
+        return;
+      }
+      final picked = await showBookChoice<String>(
+        context,
+        title: 'Pour aller plus loin',
+        options: [for (final i in ideas) (i, i, 'Toucher pour l\'ajouter à tes questions sur mesure')],
+      );
+      if (picked == null) return;
+      final me = _library()?.me;
+      if (me == null) return;
+      await runBookAction(() async {
+        await ref.read(bookActionsProvider).askQuestion(me.id, picked);
+        return 'Question ajoutée au chapitre « Questions sur mesure ».';
+      });
+    } catch (e) {
+      if (mounted) setState(() => _assistantBusy = false);
+      showBookToast(describeError(e), error: true);
+    }
+  }
+
+  /// Corrige l'orthographe et la ponctuation sans changer le style (annulable avec la flèche retour).
+  Future<void> _tidy(Question question) async {
+    if (_controller.text.trim().isEmpty) return;
+    if (!await _assistantAllowed() || !mounted) return;
+    setState(() => _assistantBusy = true);
+    try {
+      final data = await ref.read(apiProvider).assistant('propre', question: question.fullTitle, text: _controller.text);
+      final text = data['text']?.toString() ?? '';
+      if (!mounted) return;
+      setState(() => _assistantBusy = false);
+      if (text.trim().isEmpty) return;
+      _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+      showBookToast('Texte mis au propre. La flèche retour annule.');
+    } catch (e) {
+      if (mounted) setState(() => _assistantBusy = false);
+      showBookToast(describeError(e), error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final library = ref.watch(libraryProvider).valueOrNull;
+    final library = _forOther
+        ? ref.watch(managedLibraryProvider(widget.forUserId!)).valueOrNull
+        : ref.watch(libraryProvider).valueOrNull;
     if (library == null) {
       return const Scaffold(body: PaperBackground(child: Center(child: PseudoTextLoader())));
     }
@@ -326,8 +482,11 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     final words = wordCount(_controller.text);
     final family = library.othersAnswersFor(question.id);
     final prompts = [
-      for (var i = 0; i < 3; i++) _writingPrompts[(question.id * 3 + i * 4) % _writingPrompts.length],
+      for (var i = 0; i < 3; i++) _writingPrompts[(question.id.abs() * 3 + i * 4) % _writingPrompts.length],
     ];
+    final aiEnabled = ref.watch(configProvider).valueOrNull?.feature('ai') ?? false;
+    final existing = library.myAnswerFor(question.id);
+    final savedMedia = existing == null ? const <MediaItem>[] : ref.watch(socialProvider).valueOrNull?.mediaOf(existing.id) ?? const [];
 
     return PopScope(
       canPop: _allowPop || (!_dirty && !_saving),
@@ -360,7 +519,11 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                             ...[
                               const SizedBox(height: 8),
                               Text(
-                                '${library.me.displayName}, le ${formatFrenchDate(DateTime.now())}',
+                                _forOther
+                                    ? 'Pour ${library.me.displayName}, le ${formatFrenchDate(DateTime.now())}'
+                                    : question.isCustom && question.askerId != library.me.id
+                                        ? 'Question de ${library.person(question.askerId!).displayName}'
+                                        : '${library.me.displayName}, le ${formatFrenchDate(DateTime.now())}',
                                 style: BookText.caption(size: 14),
                               ),
                               if (_restoredDraft)
@@ -400,6 +563,27 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                       Padding(
                                         padding: const EdgeInsets.only(bottom: 4),
                                         child: Text('· $p', style: BookText.hand(size: 20, color: BookColors.inkSoft)),
+                                      ),
+                                    if (aiEnabled)
+                                      Wrap(
+                                        spacing: 8,
+                                        children: [
+                                          TextButton.icon(
+                                            onPressed: _assistantBusy ? null : () => _followUps(question),
+                                            icon: const Icon(Icons.psychology_alt_outlined, size: 18),
+                                            label: const Text('Me relancer'),
+                                          ),
+                                          TextButton.icon(
+                                            onPressed: _assistantBusy ? null : () => _tidy(question),
+                                            icon: const Icon(Icons.spellcheck_rounded, size: 18),
+                                            label: const Text('Mettre au propre'),
+                                          ),
+                                          if (_assistantBusy)
+                                            const Padding(
+                                              padding: EdgeInsets.all(10),
+                                              child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                                            ),
+                                        ],
                                       ),
                                   ],
                                 ),
@@ -447,6 +631,27 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                 enabled: !_saving,
                               ),
                             ),
+                            MediaStrip(
+                              saved: savedMedia,
+                              pending: _pendingMedia,
+                              onRemovePending: (m) => setState(() => _pendingMedia.remove(m)),
+                              onRemoveSaved: (m) => runBookAction(() async {
+                                await ref.read(bookActionsProvider).deleteMedia(m);
+                                return m.kind == MediaKind.photo ? 'Photo retirée.' : 'Enregistrement retiré.';
+                              }),
+                            ),
+                            const SizedBox(height: 12),
+                            _Foldable(
+                              open: _showDetails,
+                              onToggle: () => setState(() => _showDetails = !_showDetails),
+                              icon: Icons.tune_rounded,
+                              title: 'Détails de la page${_details.summary.isEmpty ? '' : ' · ${_details.summary}'}',
+                              child: PageDetailsEditor(
+                                details: _details,
+                                library: library,
+                                onChanged: (d) => setState(() => _details = d),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -457,6 +662,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                       undo: _undo,
                       onDictate: _saving ? null : _toggleDictation,
                       onErase: _saving ? null : _eraseAll,
+                      onPhoto: _saving ? null : _addPhoto,
+                      onRecord: _saving ? null : _addRecording,
                     ),
                   ],
                 ),
@@ -565,6 +772,8 @@ class _BottomBar extends StatelessWidget {
     required this.undo,
     required this.onDictate,
     required this.onErase,
+    required this.onPhoto,
+    required this.onRecord,
   });
 
   final int words;
@@ -572,6 +781,8 @@ class _BottomBar extends StatelessWidget {
   final UndoHistoryController undo;
   final VoidCallback? onDictate;
   final VoidCallback? onErase;
+  final VoidCallback? onPhoto;
+  final VoidCallback? onRecord;
 
   @override
   Widget build(BuildContext context) {
@@ -585,6 +796,8 @@ class _BottomBar extends StatelessWidget {
           Expanded(
             child: Text(
               words == 0 ? 'Page blanche' : pluralize(words, 'mot'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: BookText.caption(size: 13.5),
             ),
           ),
@@ -606,6 +819,18 @@ class _BottomBar extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Ajouter une photo',
+            onPressed: onPhoto,
+            icon: const Icon(Icons.add_a_photo_outlined),
+            color: BookColors.inkSoft,
+          ),
+          IconButton(
+            tooltip: 'Enregistrer ma voix',
+            onPressed: onRecord,
+            icon: const Icon(Icons.graphic_eq_rounded),
+            color: BookColors.inkSoft,
           ),
           IconButton(
             tooltip: 'Tout effacer',

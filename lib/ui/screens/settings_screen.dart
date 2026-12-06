@@ -1,4 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,6 +11,7 @@ import '../../core/api/api_exception.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/services/reminders.dart';
 import '../../core/theme/book_theme.dart';
+import '../../core/utils/formatters.dart';
 import '../../data/library.dart';
 import '../../state/daily.dart';
 import '../../state/local_store.dart';
@@ -13,9 +19,10 @@ import '../../state/providers.dart';
 import '../../state/settings.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
+import '../widgets/book_rows.dart';
 import '../widgets/ornaments.dart';
 
-const appVersion = '0.2.0';
+const appVersion = '0.3.0';
 
 /// Réglages : le compte, le confort de lecture, les rappels et les données.
 class SettingsScreen extends ConsumerWidget {
@@ -38,7 +45,11 @@ class SettingsScreen extends ConsumerWidget {
       final next = ref.read(settingsProvider);
       if (next.reminderEnabled) await Reminders.requestPermission();
       final pick = ref.read(dailyPickProvider).valueOrNull;
-      await Reminders.scheduleDaily(next, todayWritten: pick?.written ?? false, question: pick?.question.fullTitle);
+      DateTime? last;
+      for (final a in library?.answersBy(library.me.id) ?? const []) {
+        if (a.lastUpdated != null && (last == null || a.lastUpdated!.isAfter(last))) last = a.lastUpdated;
+      }
+      await Reminders.scheduleDaily(next, todayWritten: pick?.written ?? false, question: pick?.question.fullTitle, lastWritten: last);
     }
 
     return Scaffold(
@@ -59,20 +70,52 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => context.push('/carte'),
           ),
           _Tile(
-            icon: Icons.mark_email_read_outlined,
+            icon: Icons.cloud_done_outlined,
             title: 'Sauvegarder mon livre',
             subtitle: me == null
                 ? null
-                : me.email.isEmpty
-                    ? 'Relie ton adresse e-mail pour ne jamais perdre ton livre'
-                    : 'Relié à ${me.email}',
-            onTap: me == null || me.email.isNotEmpty ? null : () => saveBook(context, ref),
+                : me.isAnonymous
+                    ? 'Relie ton compte Google pour ne jamais perdre ton livre'
+                    : 'Sauvegardé avec ${me.email.isEmpty ? 'ton compte Google' : me.email}',
+            onTap: me == null || !me.isAnonymous ? null : () => saveBook(context, ref),
           ),
           _Tile(
             icon: Icons.restore_page_outlined,
             title: 'Retrouver mon livre',
-            subtitle: 'Reprendre sur ce téléphone le livre relié à ton adresse e-mail',
+            subtitle: 'Reprendre sur ce téléphone le livre relié à ton compte Google',
             onTap: () => recoverBook(context, ref),
+          ),
+          _Tile(
+            icon: Icons.cake_outlined,
+            title: 'Mon anniversaire',
+            subtitle: me?.birthday == null ? 'Pour que tes proches y pensent' : formatFrenchDate(me!.birthday),
+            onTap: me == null ? null : () => pickBirthday(context, ref),
+          ),
+          _Tile(
+            icon: Icons.shield_outlined,
+            title: 'Gardien de mon livre',
+            subtitle: me?.guardianId == null
+                ? 'Un proche qui pourra garder ton livre, même privé, si tu ne l\'ouvres plus pendant un an'
+                : 'Gardé par ${library?.person(me!.guardianId!).displayName ?? '…'}',
+            onTap: me == null ? null : () => pickGuardian(context, ref),
+          ),
+          _Tile(
+            icon: Icons.tune_rounded,
+            title: 'Mon profil de questions',
+            subtitle: 'Masquer les questions qui ne te concernent pas',
+            onTap: me == null ? null : () => editTraits(context, ref),
+          ),
+          _Tile(
+            icon: Icons.library_add_outlined,
+            title: 'Packs de questions',
+            subtitle: 'Vie professionnelle, recettes, voyages, fêtes…',
+            onTap: () => context.push('/packs'),
+          ),
+          _Tile(
+            icon: Icons.link_rounded,
+            title: 'Mes liens de lecture',
+            subtitle: 'Faire lire ton livre à quelqu\'un qui n\'a pas l\'app',
+            onTap: () => context.push('/liens'),
           ),
 
           const _Section('Lecture'),
@@ -133,14 +176,31 @@ class SettingsScreen extends ConsumerWidget {
                 await setReminders((s) => s.copyWith(reminderHour: picked.hour, reminderMinute: picked.minute));
               },
             ),
+          if (settings.reminderEnabled)
+            _Switch(
+              title: 'Rappel doux',
+              subtitle: 'Seulement si tu n\'as rien écrit depuis 3 jours',
+              value: settings.gentleReminder,
+              onChanged: (v) => setReminders((s) => s.copyWith(gentleReminder: v)),
+            ),
+          _Switch(
+            title: 'Résumé du lundi',
+            subtitle: 'Ce qui s\'est passé dans tes familles pendant la semaine',
+            value: settings.weeklySummary,
+            onChanged: (v) async {
+              set((s) => s.copyWith(weeklySummary: v));
+              if (v) await Reminders.requestPermission();
+              await Reminders.watchFamily(ref.read(settingsProvider).wantsBackgroundChecks);
+            },
+          ),
           _Switch(
             title: 'Quand mes proches écrivent',
-            subtitle: "Être prévenu quand quelqu'un de ta famille répond à une question",
+            subtitle: "Nouvelles pages, questions, réactions, petits mots, capsules et anniversaires",
             value: settings.familyNotify,
             onChanged: (v) async {
               set((s) => s.copyWith(familyNotify: v));
               if (v) await Reminders.requestPermission();
-              await Reminders.watchFamily(v);
+              await Reminders.watchFamily(ref.read(settingsProvider).wantsBackgroundChecks);
             },
           ),
 
@@ -180,11 +240,38 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
           _Tile(
+            icon: Icons.delete_outline_rounded,
+            title: 'Corbeille',
+            subtitle: library == null || library.trash.isEmpty
+                ? 'Les pages effacées y restent 30 jours'
+                : '${library.trash.length} page(s) récupérable(s)',
+            onTap: () => context.push('/corbeille'),
+          ),
+          _Tile(
+            icon: Icons.download_rounded,
+            title: 'Télécharger mes données',
+            subtitle: 'Tout ton livre dans un fichier',
+            onTap: () => exportMyData(ref),
+          ),
+          _Tile(
+            icon: Icons.feedback_outlined,
+            title: 'Une idée, un souci ?',
+            subtitle: 'Écrire à l\'équipe',
+            onTap: () => sendFeedback(context, ref),
+          ),
+          _Tile(
             icon: Icons.delete_sweep_outlined,
             title: 'Effacer toutes mes pages',
             subtitle: library == null ? null : '${library.myPagesCount} page(s) écrite(s)',
             destructive: true,
             onTap: library == null || library.myPagesCount == 0 ? null : () => _deleteAll(context, ref, library),
+          ),
+          _Tile(
+            icon: Icons.person_off_outlined,
+            title: 'Supprimer mon compte',
+            subtitle: 'Efface ton livre et tout ce qu\'il contient',
+            destructive: true,
+            onTap: () => deleteMyAccount(context, ref),
           ),
           Padding(
             padding: const EdgeInsets.only(top: 6, left: 4),
@@ -206,7 +293,7 @@ class SettingsScreen extends ConsumerWidget {
     final first = await showBookConfirm(
       context,
       title: 'Effacer toutes tes pages ?',
-      message: 'Tes ${library.myPagesCount} page(s) vont être supprimées du livre, pour toi et pour ta famille.',
+      message: 'Tes ${library.myPagesCount} page(s) vont partir à la corbeille : tu pourras les récupérer pendant 30 jours.',
       confirmLabel: 'Continuer',
       destructive: true,
     );
@@ -214,14 +301,14 @@ class SettingsScreen extends ConsumerWidget {
     final second = await showBookConfirm(
       context,
       title: 'Vraiment tout effacer ?',
-      message: 'C\'est définitif : on ne pourra pas les retrouver.',
+      message: 'Ta famille ne les verra plus.',
       confirmLabel: 'Tout effacer',
       destructive: true,
     );
     if (!second) return;
     await runBookAction(() async {
       final count = await ref.read(bookActionsProvider).deleteAllMyAnswers();
-      return '$count page(s) effacée(s).';
+      return '$count page(s) mise(s) à la corbeille.';
     });
   }
 }
@@ -243,75 +330,212 @@ Future<void> renameMe(BuildContext context, WidgetRef ref) async {
   await runBookAction(() => ref.read(bookActionsProvider).rename(values[0], values[1]), successFallback: 'Nom mis à jour.');
 }
 
-/// Demande une adresse e-mail puis le code reçu. Renvoie (adresse, code), ou null si annulé.
-/// [send] envoie le code ; s'il échoue, l'erreur est affichée et on s'arrête.
-Future<(String, String)?> _askEmailAndCode(
-  BuildContext context, {
-  required String title,
-  required String message,
-  required Future<void> Function(String email) send,
-}) async {
-  final values = await showBookTextInput(
-    context,
-    title: title,
-    message: message,
-    fields: const [BookField(label: 'Adresse e-mail', hint: 'prenom@exemple.fr')],
-    confirmLabel: 'Recevoir un code',
-  );
-  final email = values?.first.trim() ?? '';
-  if (email.isEmpty || !context.mounted) return null;
-  final sent = await runBookAction(() async {
-    await send(email);
-    return null;
-  });
-  if (!sent || !context.mounted) return null;
-  final code = await showBookTextInput(
-    context,
-    title: 'Code reçu par e-mail',
-    message: 'Un code vient d\'être envoyé à $email. Pense à regarder dans les indésirables.',
-    fields: const [BookField(label: 'Code', numeric: true)],
-    confirmLabel: 'Valider',
-  );
-  final token = code?.first.replaceAll(' ', '') ?? '';
-  if (token.isEmpty) return null;
-  return (email, token);
-}
-
-/// Relier une adresse e-mail au livre actuel, pour le retrouver après une désinstallation.
+/// Relier un compte Google au livre actuel, pour le retrouver après une désinstallation.
 Future<void> saveBook(BuildContext context, WidgetRef ref) async {
-  final api = ref.read(apiProvider);
-  final answer = await _askEmailAndCode(
+  try {
+    final linked = await ref.read(sessionProvider.notifier).linkGoogle();
+    if (linked) {
+      showBookToast('Ton livre est sauvegardé : tu le retrouveras avec ce compte Google.');
+      return;
+    }
+  } on ApiException catch (e) {
+    if (!e.isNetwork && !e.isCancelled) showBookToast(e.userMessage, error: true);
+    return;
+  }
+  if (!context.mounted) return;
+  // Ce compte Google a déjà un livre : proposer de passer dessus.
+  final switchBook = await showBookConfirm(
     context,
-    title: 'Sauvegarder mon livre',
-    message: 'Ton livre sera relié à ton adresse e-mail : sur un nouveau téléphone, '
-        'tu le retrouveras avec « Retrouver mon livre ».',
-    send: api.sendLinkCode,
+    title: 'Ce compte a déjà un livre',
+    message: 'Ce compte Google est relié à un autre livre. Veux-tu ouvrir ce livre-là sur ce téléphone ? '
+        'Le livre actuel, non sauvegardé, sera abandonné.',
+    confirmLabel: 'Ouvrir l\'autre livre',
+    destructive: true,
   );
-  if (answer == null) return;
-  await runBookAction(() => ref.read(sessionProvider.notifier).confirmLink(answer.$1, answer.$2));
+  if (switchBook && context.mounted) await _switchToGoogleBook(ref);
 }
 
-/// Reprendre sur ce téléphone le livre relié à une adresse e-mail. Renvoie vrai si c'est fait.
+/// Reprendre sur ce téléphone le livre relié à un compte Google. Renvoie vrai si c'est fait.
 Future<bool> recoverBook(BuildContext context, WidgetRef ref) async {
-  final api = ref.read(apiProvider);
-  final answer = await _askEmailAndCode(
-    context,
-    title: 'Retrouver mon livre',
-    message: 'Saisis l\'adresse e-mail reliée à ton livre. '
-        'Le livre actuel de ce téléphone sera remplacé.',
-    send: api.sendRecoveryCode,
-  );
-  if (answer == null) return false;
+  final me = ref.read(sessionProvider).valueOrNull;
+  final library = ref.read(libraryProvider).valueOrNull;
+  if (me != null && me.isAnonymous && (library?.myPagesCount ?? 0) > 0) {
+    final ok = await showBookConfirm(
+      context,
+      title: 'Retrouver mon livre',
+      message: 'Le livre actuel de ce téléphone n\'est pas sauvegardé : il sera remplacé par celui de ton compte Google.',
+      confirmLabel: 'Continuer',
+      destructive: true,
+    );
+    if (!ok) return false;
+  }
+  return _switchToGoogleBook(ref);
+}
+
+Future<bool> _switchToGoogleBook(WidgetRef ref) async {
   try {
-    final person = await ref.read(sessionProvider.notifier).recover(answer.$1, answer.$2);
+    final person = await ref.read(sessionProvider.notifier).signInWithGoogle();
     await ref.read(localStoreProvider).clearReaderData();
     retryEverything(ref);
     showBookToast('Bon retour, ${person.displayName} !');
     return true;
   } on ApiException catch (e) {
-    showBookToast(e.userMessage, error: true);
+    if (!e.isNetwork && !e.isCancelled) showBookToast(e.userMessage, error: true);
     return false;
   }
+}
+
+/// Télécharger toutes ses données (fichier JSON partagé).
+Future<void> exportMyData(WidgetRef ref) async {
+  await runBookAction(() async {
+    final json = await ref.read(apiProvider).exportMyData();
+    await SharePlus.instance.share(ShareParams(
+      files: [XFile.fromData(Uint8List.fromList(utf8.encode(json)), mimeType: 'application/json', name: 'mon-livre.json')],
+      text: 'Mes données de Raconte-moi ton histoire',
+    ));
+    return null;
+  });
+}
+
+/// Supprimer son compte et tout son contenu, avec double confirmation.
+Future<void> deleteMyAccount(BuildContext context, WidgetRef ref) async {
+  final first = await showBookConfirm(
+    context,
+    title: 'Supprimer mon compte ?',
+    message: 'Ton livre, tes pages, tes photos, tes enregistrements et tes petits mots seront effacés. '
+        'Les familles que tu as créées passeront à un autre membre.',
+    confirmLabel: 'Continuer',
+    destructive: true,
+  );
+  if (!first || !context.mounted) return;
+  final second = await showBookConfirm(
+    context,
+    title: 'Vraiment tout supprimer ?',
+    message: 'C\'est définitif. Pense à télécharger tes données avant si tu veux en garder une copie.',
+    confirmLabel: 'Supprimer mon compte',
+    destructive: true,
+  );
+  if (!second) return;
+  final ok = await runBookAction(() async {
+    await ref.read(sessionProvider.notifier).deleteAccount();
+    await ref.read(localStoreProvider).clearReaderData();
+    retryEverything(ref);
+    return 'Ton compte a été supprimé. Un livre neuf t\'attend.';
+  });
+  if (ok && context.mounted) context.go('/accueil');
+}
+
+/// Envoyer une idée ou signaler un souci.
+Future<void> sendFeedback(BuildContext context, WidgetRef ref) async {
+  final values = await showBookTextInput(
+    context,
+    title: 'Une idée, un souci ?',
+    message: 'Ton message arrive directement à l\'équipe, avec la version de l\'app et le modèle de téléphone.',
+    fields: const [BookField(label: 'Ton message', hint: 'Il serait bien de…')],
+    confirmLabel: 'Envoyer',
+  );
+  final text = values?.first.trim() ?? '';
+  if (text.isEmpty) return;
+  await runBookAction(() async {
+    await ref.read(apiProvider).sendFeedback(
+          text,
+          appVersion: appVersion,
+          device: '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+        );
+    return 'Merci, ton message est bien parti !';
+  });
+}
+
+/// Choisir son gardien parmi les membres de ses familles.
+Future<void> pickGuardian(BuildContext context, WidgetRef ref) async {
+  final library = ref.read(libraryProvider).valueOrNull;
+  final me = ref.read(sessionProvider).valueOrNull;
+  if (library == null || me == null) return;
+  final people = library.knownPeople.where((p) => p.id != me.id && !p.isManaged).toList();
+  if (people.isEmpty) {
+    showBookToast('Rejoins d\'abord une famille pour choisir un gardien.');
+    return;
+  }
+  final choice = await showBookChoice<String>(
+    context,
+    title: 'Gardien de mon livre',
+    selected: me.guardianId ?? '',
+    options: [
+      ('', 'Personne', null),
+      for (final p in people) (p.id, p.displayName, null),
+    ],
+  );
+  if (choice == null) return;
+  await runBookAction(
+    () async {
+      await ref.read(bookActionsProvider).setGuardian(choice.isEmpty ? null : choice);
+      return null;
+    },
+    successFallback: choice.isEmpty ? 'Plus de gardien.' : 'Gardien choisi.',
+  );
+}
+
+/// Date d'anniversaire (rappelée aux proches).
+Future<void> pickBirthday(BuildContext context, WidgetRef ref) async {
+  final me = ref.read(sessionProvider).valueOrNull;
+  final picked = await showDatePicker(
+    context: context,
+    initialDate: me?.birthday ?? DateTime(1960, 1, 1),
+    firstDate: DateTime(1900),
+    lastDate: DateTime.now(),
+    helpText: 'Ta date de naissance',
+    initialEntryMode: DatePickerEntryMode.input,
+  );
+  if (picked == null) return;
+  final day = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+  await runBookAction(() async {
+    await ref.read(bookActionsProvider).updateProfile({'birthday': day});
+    return 'Date enregistrée : tes proches seront prévenus le jour venu.';
+  });
+}
+
+/// Petit profil qui masque les questions qui ne nous concernent pas.
+Future<void> editTraits(BuildContext context, WidgetRef ref) async {
+  final me = ref.read(sessionProvider).valueOrNull;
+  if (me == null) return;
+  final traits = {...me.traits};
+  const options = [
+    ('sans_enfants', 'Je n\'ai pas d\'enfants'),
+    ('sans_couple', 'Je n\'ai pas vécu en couple'),
+    ('sans_travail', 'Je n\'ai pas travaillé'),
+    ('sans_armee', 'Je n\'ai pas fait de service militaire'),
+  ];
+  final result = await showDialog<Set<String>>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text('Mon profil de questions', style: BookText.heading(size: 22)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Les questions qui ne te concernent pas seront masquées de ton livre.',
+                style: BookText.caption(size: 14.5)),
+            for (final (key, label) in options)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: traits.contains(key),
+                title: Text(label, style: BookText.body(size: 15.5)),
+                onChanged: (v) => setState(() => v == true ? traits.add(key) : traits.remove(key)),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(context, traits), child: const Text('Enregistrer')),
+        ],
+      ),
+    ),
+  );
+  if (result == null) return;
+  await runBookAction(() async {
+    await ref.read(bookActionsProvider).updateProfile({'traits': result.toList()});
+    return 'Ton livre a été ajusté.';
+  });
 }
 
 class _Section extends StatelessWidget {
