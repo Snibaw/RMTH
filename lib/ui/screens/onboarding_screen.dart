@@ -11,10 +11,11 @@ import '../../state/providers.dart';
 import '../../state/settings.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/ornaments.dart';
+import '../widgets/papy.dart';
 import '../widgets/paper.dart';
 import 'settings_screen.dart';
 
-/// Accueil de bienvenue au premier lancement : trois pages qu'on tourne, puis le prénom.
+/// Accueil de bienvenue au premier lancement : Papy présente l'app en trois pages, puis le prénom.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -30,29 +31,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _saving = false;
   bool _prefilled = false;
 
+  /// Papy présente l'app en trois pages.
   static const _intro = [
     (
-      Icons.auto_stories_rounded,
-      'Le livre de tes souvenirs',
-      'Ton enfance, tes premiers amours, la cuisine de ta grand-mère, les voyages qui t\'ont changé… '
-          'Ici, chaque page garde un morceau de ta vie. Tu écris comme si tu racontais à un proche, '
-          'assis à côté de toi.',
+      PapyPose.wave,
+      'Bonjour, moi c\'est Papy !',
+      'Ici, chacun a son livre pour raconter ses souvenirs : ton enfance, tes premiers amours, '
+          'la cuisine de ta grand-mère, les voyages qui t\'ont changé… '
+          'Tu écris comme si tu me racontais, assis à côté de moi.',
       BookColors.terracotta,
     ),
     (
-      Icons.family_restroom_rounded,
-      'Ta famille',
-      'Tes proches racontent aussi leurs souvenirs, et vous lisez les pages des uns et des autres. '
-          'Page après page, vos histoires se répondent et tissent la mémoire de votre famille, '
-          'celle qu\'on transmettra aux suivants.',
-      BookColors.rose,
+      PapyPose.book,
+      'Des livres en famille',
+      'Tes proches ont leur livre eux aussi. Vous lisez les pages des uns et des autres, '
+          'vos histoires se répondent, et petit à petit vous écrivez la mémoire de la famille, '
+          'celle qu\'on transmettra aux petits.',
+      BookColors.sage,
     ),
     (
-      Icons.wb_sunny_outlined,
+      PapyPose.heart,
       'Un souvenir à la fois',
-      'Chaque jour, une petite question t\'attend sur un post-it. Quelques lignes suffisent : '
-          'un souvenir après l\'autre, tu laisses à ceux que tu aimes un peu de ton histoire.',
-      BookColors.sage,
+      'Chaque jour, une petite question t\'attend sur un post-it. Quelques lignes suffisent. '
+          'Allez, à toi : ceux que tu aimes seront contents de te lire !',
+      BookColors.rose,
     ),
   ];
 
@@ -124,7 +126,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   controller: _pages,
                   onPageChanged: (i) => setState(() => _index = i),
                   children: [
-                    for (final (icon, title, text, color) in _intro) _IntroPage(icon: icon, title: title, text: text, color: color),
+                    for (final (pose, title, text, color) in _intro) _IntroPage(pose: pose, title: title, text: text, color: color),
                     _NamePage(
                       first: _first,
                       last: _last,
@@ -166,26 +168,33 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 }
 
 class _IntroPage extends StatelessWidget {
-  const _IntroPage({required this.icon, required this.title, required this.text, required this.color});
+  const _IntroPage({required this.pose, required this.title, required this.text, required this.color});
 
-  final IconData icon;
+  final PapyPose pose;
   final String title;
   final String text;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 34),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          WaxSeal(size: 86, color: color, child: Icon(icon, color: Colors.white, size: 40)),
-          const SizedBox(height: 30),
-          Text(title, textAlign: TextAlign.center, style: BookText.display(size: 36)),
-          const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 16, horizontal: 60)),
-          Text(text, textAlign: TextAlign.center, style: BookText.body(size: 18, color: BookColors.inkSoft)),
-        ],
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+        child: Column(
+          children: [
+            Papy(size: 170, color: color, pose: pose),
+            const SizedBox(height: 4),
+            PapyBubble(
+              child: Column(
+                children: [
+                  Text(title, textAlign: TextAlign.center, style: BookText.display(size: 30)),
+                  const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 12, horizontal: 50)),
+                  Text(text, textAlign: TextAlign.center, style: BookText.body(size: 18, color: BookColors.inkSoft)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -204,6 +213,8 @@ class _NamePage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 20),
       children: [
+        const Center(child: Papy(size: 110, pose: PapyPose.book)),
+        const SizedBox(height: 6),
         Text('Ce livre appartient à…', textAlign: TextAlign.center, style: BookText.display(size: 30)),
         const SizedBox(height: 18),
         TextField(
