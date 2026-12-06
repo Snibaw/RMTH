@@ -30,3 +30,11 @@ android/app/release/
 # OS
 .DS_Store
 Thumbs.db
+
+# Secrets locaux (jeton Supabase, etc.)
+.env
+.env.*
+
+# Supabase CLI
+supabase/.temp/
+supabase/.branches/
