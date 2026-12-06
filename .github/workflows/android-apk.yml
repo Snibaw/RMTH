@@ -24,41 +24,52 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Sans la clé de signature (secret DEBUG_KEYSTORE_B64), on ne construit rien.
+    env:
+      HAS_KEY: ${{ secrets.DEBUG_KEYSTORE_B64 != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Clé absente
+        if: env.HAS_KEY != 'true'
+        run: echo "::warning::Secret DEBUG_KEYSTORE_B64 manquant, pas d APK construit."
 
-      - uses: actions/setup-java@v4
+      - if: env.HAS_KEY == 'true'
+        uses: actions/checkout@v4
+
+      - if: env.HAS_KEY == 'true'
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: subosito/flutter-action@v2
+      - if: env.HAS_KEY == 'true'
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
       # Même clé de signature que sur le PC : sans elle, chaque APK aurait une
       # signature différente (mise à jour refusée par Android, connexion Google cassée).
-      - name: Clé de signature
+      - if: env.HAS_KEY == 'true'
+        name: Clé de signature
         env:
           DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
-          if [ -z "$DEBUG_KEYSTORE_B64" ]; then
-            echo "::error::Secret DEBUG_KEYSTORE_B64 manquant (keystore debug du PC en base64)."
-            exit 1
-          fi
           mkdir -p ~/.android
           echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
 
-      - run: flutter pub get
+      - if: env.HAS_KEY == 'true'
+        run: flutter pub get
 
-      - name: Build APK
+      - if: env.HAS_KEY == 'true'
+        name: Build APK
         run: flutter build apk --release --build-number=${{ github.run_number }}
 
-      - name: Renommer
+      - if: env.HAS_KEY == 'true'
+        name: Renommer
         run: cp build/app/outputs/flutter-apk/app-release.apk Raconte-moi-ton-histoire.apk
 
-      - name: Publier la Release
+      - if: env.HAS_KEY == 'true'
+        name: Publier la Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
