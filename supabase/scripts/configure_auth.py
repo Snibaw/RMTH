@@ -9,6 +9,8 @@ Variables : SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF.
 
 import json
 import os
+import sys
+import urllib.error
 import urllib.request
 
 TEMPLATE = """<div style="font-family: Georgia, serif; color: #3b2a1f; max-width: 480px">
@@ -42,8 +44,12 @@ def main():
         },
         method="PATCH",
     )
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        print("Réglages d'authentification appliqués :", resp.status)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            print("Réglages d'authentification appliqués :", resp.status)
+    except urllib.error.HTTPError as e:
+        print("Refus de l'API Supabase :", e.code, e.read().decode(errors="replace"))
+        sys.exit(1)
 
 
 if __name__ == "__main__":
