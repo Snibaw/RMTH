@@ -9,6 +9,8 @@ Variables : SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF.
 
 import json
 import os
+import sys
+import urllib.error
 import urllib.request
 
 TEMPLATE = """<div style="font-family: Georgia, serif; color: #3b2a1f; max-width: 480px">
@@ -18,8 +20,11 @@ TEMPLATE = """<div style="font-family: Georgia, serif; color: #3b2a1f; max-width
   <p style="color: #8a7a6a; font-size: 13px">Ce code est valable une heure. Si tu n'as rien demandé, ignore ce message.</p>
 </div>"""
 
-CONFIG = {
-    "external_anonymous_users_enabled": True,
+BASE = {"external_anonymous_users_enabled": True}
+
+# Modèles d'e-mail : refusés par Supabase tant que le projet gratuit utilise l'envoi intégré.
+# Ils s'appliqueront une fois un SMTP personnalisé configuré (Authentication › Emails › SMTP).
+TEMPLATES = {
     "mailer_subjects_magic_link": "Ton code pour retrouver ton livre",
     "mailer_templates_magic_link_content": TEMPLATE.format(
         intro="Voici le code à saisir dans l'app pour retrouver ton livre :"
@@ -31,19 +36,37 @@ CONFIG = {
 }
 
 
-def main():
+def patch(config):
     ref = os.environ["SUPABASE_PROJECT_REF"]
     req = urllib.request.Request(
         f"https://api.supabase.com/v1/projects/{ref}/config/auth",
-        data=json.dumps(CONFIG).encode(),
+        data=json.dumps(config).encode(),
         headers={
             "Authorization": "Bearer " + os.environ["SUPABASE_ACCESS_TOKEN"],
             "Content-Type": "application/json",
         },
         method="PATCH",
     )
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        print("Réglages d'authentification appliqués :", resp.status)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return resp.status, ""
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode(errors="replace")
+
+
+def main():
+    status, body = patch({**BASE, **TEMPLATES})
+    if status < 300:
+        print("Réglages d'authentification et modèles d'e-mail appliqués.")
+        return
+    if "entitlement_required" in body:
+        print("Modèles d'e-mail non appliqués : il faut d'abord un SMTP personnalisé.")
+        status, body = patch(BASE)
+        if status < 300:
+            print("Connexion anonyme activée.")
+            return
+    print("Refus de l'API Supabase :", status, body)
+    sys.exit(1)
 
 
 if __name__ == "__main__":
