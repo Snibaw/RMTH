@@ -1,7 +1,13 @@
 name: Supabase - importer le catalogue
 
-# À lancer à la main (onglet Actions) : recopie chapitres et questions de l'ancienne API.
+# Recopie chapitres et questions de l'ancienne API (idempotent).
+# Se lance à la main (onglet Actions), ou quand ce workflow ou le script changent sur main.
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/scripts/import_catalogue.py'
+      - '.github/workflows/supabase-import-catalogue.yml'
   workflow_dispatch:
 
 jobs:
