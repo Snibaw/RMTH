@@ -1,0 +1,50 @@
+"""Réglages d'authentification du projet Supabase, appliqués par l'API de gestion.
+
+- connexion anonyme activée (premier lancement de l'app sans compte) ;
+- e-mails « lien magique » et « changement d'adresse » qui donnent un code à saisir dans l'app
+  (l'app n'ouvre pas de lien) : utilisés par « Retrouver mon livre » et « Sauvegarder mon livre ».
+
+Variables : SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF.
+"""
+
+import json
+import os
+import urllib.request
+
+TEMPLATE = """<div style="font-family: Georgia, serif; color: #3b2a1f; max-width: 480px">
+  <h2 style="font-weight: normal">Raconte-moi ton histoire</h2>
+  <p>{intro}</p>
+  <p style="font-size: 32px; letter-spacing: 6px; font-weight: bold">{{{{ .Token }}}}</p>
+  <p style="color: #8a7a6a; font-size: 13px">Ce code est valable une heure. Si tu n'as rien demandé, ignore ce message.</p>
+</div>"""
+
+CONFIG = {
+    "external_anonymous_users_enabled": True,
+    "mailer_subjects_magic_link": "Ton code pour retrouver ton livre",
+    "mailer_templates_magic_link_content": TEMPLATE.format(
+        intro="Voici le code à saisir dans l'app pour retrouver ton livre :"
+    ),
+    "mailer_subjects_email_change": "Ton code pour sauvegarder ton livre",
+    "mailer_templates_email_change_content": TEMPLATE.format(
+        intro="Voici le code à saisir dans l'app pour relier cette adresse à ton livre :"
+    ),
+}
+
+
+def main():
+    ref = os.environ["SUPABASE_PROJECT_REF"]
+    req = urllib.request.Request(
+        f"https://api.supabase.com/v1/projects/{ref}/config/auth",
+        data=json.dumps(CONFIG).encode(),
+        headers={
+            "Authorization": "Bearer " + os.environ["SUPABASE_ACCESS_TOKEN"],
+            "Content-Type": "application/json",
+        },
+        method="PATCH",
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        print("Réglages d'authentification appliqués :", resp.status)
+
+
+if __name__ == "__main__":
+    main()
