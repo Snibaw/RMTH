@@ -33,8 +33,7 @@ Future<void> showFamilyCode(BuildContext context, WidgetRef ref, Family family) 
   }
   if (!context.mounted) return;
   final message = 'Rejoins « ${family.name} » dans Raconte-moi ton histoire ! '
-      'Dans l\'app, onglet Familles › Rejoindre avec un code, saisis : $code\n'
-      '(ou ouvre ce lien sur ton téléphone : https://snibaw.github.io/RMTH/rejoindre.html#$code)';
+      'Dans l\'app, onglet Familles › Rejoindre avec un code, saisis : $code';
   await showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -118,7 +117,7 @@ Future<void> joinFamilyWithCode(BuildContext context, WidgetRef ref, {String? co
   if (ok && familyId != null && context.mounted) context.go('/familles/famille/$familyId');
 }
 
-/// Écran ouvert par un lien rmth://app/rejoindre/CODE (via la page web rejoindre.html).
+/// Écran ouvert par un lien rmth://app/rejoindre/CODE.
 class JoinFamilyScreen extends ConsumerStatefulWidget {
   const JoinFamilyScreen({super.key, required this.code});
 

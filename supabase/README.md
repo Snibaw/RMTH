@@ -24,19 +24,14 @@ Fonctions (RPC) : `create_family(p_name)`, `invite_to_family(p_family_id, p_read
 Depuis la migration `20261206190000_nouvelles_fonctions.sql` : pages personnalisées (visibilité,
 capsules, destinataire, année/lieu, mentions), corbeille, versions, brouillons serveur, réactions,
 notes, signalements, photos et voix (bucket privé `media`, dossier `<uid>/`), questions sur mesure,
-rôles de famille, codes de famille, livres de proches (`create_managed_book`), liens de lecture
-(`public_book`, lisible sans compte), packs, configuration distante (`app_config`), avis,
+rôles de famille, codes de famille, livres de proches (`create_managed_book`), packs, configuration distante (`app_config`), avis,
 fil d'activité (`my_activity`), suppression du compte, ménage nocturne (pg_cron) et
 statistiques (schéma `stats`, à lire dans l'éditeur SQL de Supabase).
 
 Authentification : connexion anonyme au premier lancement (un profil est créé automatiquement),
 puis connexion Google facultative pour sauvegarder et retrouver son livre sur un autre téléphone.
 
-Fonction `functions/plume` : assistant d'écriture (relances, mise au propre) avec Claude.
-Elle ne sert que si `app_config.features.ai` vaut `true` et que le secret `ANTHROPIC_API_KEY` existe.
-
-Pages web publiques (`docs/`, GitHub Pages) : `lire.html#JETON` (lien de lecture) et
-`rejoindre.html#CODE` (ouvre l'app sur l'écran « Rejoindre une famille »).
+Rien n'est lisible sans compte : pas de lien de lecture public ni d'assistant IA (retirés le 2026-12-06).
 
 **Attention (offre gratuite)** : aucune sauvegarde automatique de la base, et 1 Go de stockage
 pour les photos et les voix, sans limite dans l'app pour l'instant.
@@ -45,5 +40,4 @@ pour les photos et les voix, sans limite dans l'app pour l'instant.
 
 - `SUPABASE_ACCESS_TOKEN` : jeton personnel (supabase.com › Account › Access Tokens)
 - `SUPABASE_DB_PASSWORD` : mot de passe de la base
-- facultatifs : `GOOGLE_WEB_CLIENT_ID` et `GOOGLE_WEB_CLIENT_SECRET` (connexion Google),
-  `ANTHROPIC_API_KEY` (assistant d'écriture)
+- facultatifs : `GOOGLE_WEB_CLIENT_ID` et `GOOGLE_WEB_CLIENT_SECRET` (connexion Google)

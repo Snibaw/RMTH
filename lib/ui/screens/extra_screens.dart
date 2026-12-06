@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/router/navigation.dart';
 import '../../core/theme/book_theme.dart';
@@ -15,7 +13,6 @@ import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/book_rows.dart';
 import '../widgets/ornaments.dart';
-import '../widgets/page_social.dart';
 import '../widgets/paper.dart';
 
 // ---------------------------------------------------------------------------
@@ -141,88 +138,6 @@ class PacksScreen extends ConsumerWidget {
 
 // ---------------------------------------------------------------------------
 // Liens de lecture (F1)
-// ---------------------------------------------------------------------------
-
-final _shareLinksProvider = FutureProvider.autoDispose<List<ShareLink>>((ref) => ref.watch(apiProvider).getShareLinks());
-
-class ShareLinksScreen extends ConsumerWidget {
-  const ShareLinksScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final library = ref.watch(libraryProvider).valueOrNull;
-    return Scaffold(
-      body: AsyncBook<List<ShareLink>>(
-        value: ref.watch(_shareLinksProvider),
-        backLabel: 'Liens de lecture',
-        builder: (links) => BookPage(
-          backLabel: 'Liens de lecture',
-          onRefresh: () async => ref.invalidate(_shareLinksProvider),
-          children: [
-            Text(
-              'Un lien de lecture ouvre ton livre dans un navigateur, sans installer l\'app. '
-              'Les pages privées, scellées ou adressées à une seule personne n\'y apparaissent jamais. '
-              'Supprime un lien pour le rendre inutilisable.',
-              style: BookText.caption(size: 15),
-            ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              onPressed: () async {
-                await shareReadingLink(ref);
-                ref.invalidate(_shareLinksProvider);
-              },
-              icon: const Icon(Icons.add_link_rounded),
-              label: const Text('Partager tout mon livre'),
-            ),
-            const SizedBox(height: 10),
-            if (links.isEmpty) const EmptyNote('Aucun lien pour l\'instant.'),
-            for (final link in links)
-              BookTile(
-                icon: link.answerId == null ? Icons.menu_book_outlined : Icons.description_outlined,
-                title: link.answerId == null
-                    ? 'Tout mon livre'
-                    : library?.question(library.answers.where((a) => a.id == link.answerId).firstOrNull?.questionId ?? 0)?.fullTitle ??
-                        'Une page',
-                subtitle: 'Créé ${relativeFrenchDate(link.createdAt)}',
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Copier',
-                      icon: const Icon(Icons.copy_rounded, size: 20),
-                      onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: readingLink(link.token)));
-                        showBookToast('Lien copié.');
-                      },
-                    ),
-                    IconButton(
-                      tooltip: 'Partager',
-                      icon: const Icon(Icons.ios_share_rounded, size: 20),
-                      onPressed: () => SharePlus.instance.share(ShareParams(text: readingLink(link.token))),
-                    ),
-                    IconButton(
-                      tooltip: 'Supprimer',
-                      icon: const Icon(Icons.link_off_rounded, size: 20, color: BookColors.seal),
-                      onPressed: () async {
-                        final ok = await runBookAction(() async {
-                          await ref.read(apiProvider).deleteShareLink(link.token);
-                          return 'Lien supprimé : il ne fonctionne plus.';
-                        });
-                        if (ok) ref.invalidate(_shareLinksProvider);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Fil d'activité (B10)
 // ---------------------------------------------------------------------------
 
 class ActivityScreen extends ConsumerWidget {

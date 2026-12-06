@@ -11,10 +11,8 @@ import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../core/api/api_exception.dart';
 import '../../data/library.dart';
 import '../../data/models/models.dart';
-import '../../state/settings.dart';
 import '../widgets/book_rows.dart';
 import '../widgets/media.dart';
 import '../widgets/page_details.dart';
@@ -78,13 +76,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   PageDetails _details = const PageDetails();
   bool _showDetails = false;
   final List<PendingMedia> _pendingMedia = [];
-  bool _assistantBusy = false;
 
   bool get _forOther => widget.forUserId != null;
-
-  Library? _library() => _forOther
-      ? ref.read(managedLibraryProvider(widget.forUserId!)).valueOrNull
-      : ref.read(libraryProvider).valueOrNull;
 
   /// Cachet de cire qui descend sur la page à l'enregistrement.
   late final AnimationController _seal = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
@@ -396,73 +389,6 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     if (result != null) setState(() => _pendingMedia.add(result));
   }
 
-  Future<bool> _assistantAllowed() async {
-    if (ref.read(settingsProvider).aiConsent) return true;
-    final ok = await showBookConfirm(
-      context,
-      title: 'Assistant d\'écriture',
-      message: 'Pour t\'aider, le texte de cette page est envoyé à un service d\'intelligence artificielle, '
-          'qui ne le garde pas. Tu peux retirer cet accord dans les réglages.',
-      confirmLabel: 'D\'accord',
-    );
-    if (ok) ref.read(settingsProvider.notifier).update((s) => s.copyWith(aiConsent: true));
-    return ok;
-  }
-
-  /// Questions de suivi proposées par l'assistant ; on peut les ajouter à ses questions sur mesure.
-  Future<void> _followUps(Question question) async {
-    if (_controller.text.trim().length < 40) {
-      showBookToast('Écris d\'abord quelques lignes : l\'assistant s\'en inspire pour te relancer.');
-      return;
-    }
-    if (!await _assistantAllowed() || !mounted) return;
-    setState(() => _assistantBusy = true);
-    try {
-      final data = await ref.read(apiProvider).assistant('relances', question: question.fullTitle, text: _controller.text);
-      final ideas = [for (final q in (data['questions'] as List? ?? const [])) q.toString()];
-      if (!mounted) return;
-      setState(() => _assistantBusy = false);
-      if (ideas.isEmpty) {
-        showBookToast('L\'assistant n\'a rien trouvé à ajouter.');
-        return;
-      }
-      final picked = await showBookChoice<String>(
-        context,
-        title: 'Pour aller plus loin',
-        options: [for (final i in ideas) (i, i, 'Toucher pour l\'ajouter à tes questions sur mesure')],
-      );
-      if (picked == null) return;
-      final me = _library()?.me;
-      if (me == null) return;
-      await runBookAction(() async {
-        await ref.read(bookActionsProvider).askQuestion(me.id, picked);
-        return 'Question ajoutée au chapitre « Questions sur mesure ».';
-      });
-    } catch (e) {
-      if (mounted) setState(() => _assistantBusy = false);
-      showBookToast(describeError(e), error: true);
-    }
-  }
-
-  /// Corrige l'orthographe et la ponctuation sans changer le style (annulable avec la flèche retour).
-  Future<void> _tidy(Question question) async {
-    if (_controller.text.trim().isEmpty) return;
-    if (!await _assistantAllowed() || !mounted) return;
-    setState(() => _assistantBusy = true);
-    try {
-      final data = await ref.read(apiProvider).assistant('propre', question: question.fullTitle, text: _controller.text);
-      final text = data['text']?.toString() ?? '';
-      if (!mounted) return;
-      setState(() => _assistantBusy = false);
-      if (text.trim().isEmpty) return;
-      _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
-      showBookToast('Texte mis au propre. La flèche retour annule.');
-    } catch (e) {
-      if (mounted) setState(() => _assistantBusy = false);
-      showBookToast(describeError(e), error: true);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final library = _forOther
@@ -484,7 +410,6 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     final prompts = [
       for (var i = 0; i < 3; i++) _writingPrompts[(question.id.abs() * 3 + i * 4) % _writingPrompts.length],
     ];
-    final aiEnabled = ref.watch(configProvider).valueOrNull?.feature('ai') ?? false;
     final existing = library.myAnswerFor(question.id);
     final savedMedia = existing == null ? const <MediaItem>[] : ref.watch(socialProvider).valueOrNull?.mediaOf(existing.id) ?? const [];
 
@@ -563,27 +488,6 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                       Padding(
                                         padding: const EdgeInsets.only(bottom: 4),
                                         child: Text('· $p', style: BookText.hand(size: 20, color: BookColors.inkSoft)),
-                                      ),
-                                    if (aiEnabled)
-                                      Wrap(
-                                        spacing: 8,
-                                        children: [
-                                          TextButton.icon(
-                                            onPressed: _assistantBusy ? null : () => _followUps(question),
-                                            icon: const Icon(Icons.psychology_alt_outlined, size: 18),
-                                            label: const Text('Me relancer'),
-                                          ),
-                                          TextButton.icon(
-                                            onPressed: _assistantBusy ? null : () => _tidy(question),
-                                            icon: const Icon(Icons.spellcheck_rounded, size: 18),
-                                            label: const Text('Mettre au propre'),
-                                          ),
-                                          if (_assistantBusy)
-                                            const Padding(
-                                              padding: EdgeInsets.all(10),
-                                              child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                                            ),
-                                        ],
                                       ),
                                   ],
                                 ),

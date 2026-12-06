@@ -1,17 +1,14 @@
 name: Supabase - appliquer le schéma
 
-# Applique les migrations de supabase/migrations au projet Supabase,
-# les réglages d'authentification (supabase/scripts/configure_auth.py)
-# et déploie la fonction « plume » (assistant d'écriture).
+# Applique les migrations de supabase/migrations au projet Supabase
+# et les réglages d'authentification (supabase/scripts/configure_auth.py).
 # Secrets requis : SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD.
-# Secrets facultatifs : GOOGLE_WEB_CLIENT_ID + GOOGLE_WEB_CLIENT_SECRET (connexion Google),
-# ANTHROPIC_API_KEY (assistant d'écriture).
+# Secrets facultatifs : GOOGLE_WEB_CLIENT_ID + GOOGLE_WEB_CLIENT_SECRET (connexion Google).
 on:
   push:
     branches: [main]
     paths:
       - 'supabase/migrations/**'
-      - 'supabase/functions/**'
       - 'supabase/scripts/configure_auth.py'
       - '.github/workflows/supabase-deploy.yml'
   workflow_dispatch:
@@ -27,7 +24,6 @@ jobs:
       SUPABASE_PROJECT_REF: paqejdxlfjlnfszfxbem
       GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
       GOOGLE_WEB_CLIENT_SECRET: ${{ secrets.GOOGLE_WEB_CLIENT_SECRET }}
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
@@ -36,8 +32,3 @@ jobs:
       - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
       - run: supabase db push --remote --include-all --yes
       - run: python3 supabase/scripts/configure_auth.py
-      - name: Clé de l'assistant d'écriture
-        if: env.ANTHROPIC_API_KEY != ''
-        run: supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
-      - name: Fonction plume
-        run: supabase functions deploy plume --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes

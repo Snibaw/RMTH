@@ -1,0 +1,79 @@
+name: APK Android (Release GitHub)
+
+# Fabrique l'APK à chaque mise à jour de main et le publie dans une Release GitHub.
+# Sur le téléphone, Obtainium surveille ces Releases et propose la mise à jour.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "android/**"
+      - "assets/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Sans la clé de signature (secret DEBUG_KEYSTORE_B64), on ne construit rien.
+    env:
+      HAS_KEY: ${{ secrets.DEBUG_KEYSTORE_B64 != '' }}
+    steps:
+      - name: Clé absente
+        if: env.HAS_KEY != 'true'
+        run: echo "::warning::Secret DEBUG_KEYSTORE_B64 manquant, pas d APK construit."
+
+      - if: env.HAS_KEY == 'true'
+        uses: actions/checkout@v4
+
+      - if: env.HAS_KEY == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - if: env.HAS_KEY == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Même clé de signature que sur le PC : sans elle, chaque APK aurait une
+      # signature différente (mise à jour refusée par Android, connexion Google cassée).
+      - if: env.HAS_KEY == 'true'
+        name: Clé de signature
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+
+      - if: env.HAS_KEY == 'true'
+        run: flutter pub get
+
+      - if: env.HAS_KEY == 'true'
+        name: Build APK
+        run: flutter build apk --release --build-number=${{ github.run_number }}
+
+      - if: env.HAS_KEY == 'true'
+        name: Renommer
+        run: cp build/app/outputs/flutter-apk/app-release.apk Raconte-moi-ton-histoire.apk
+
+      - if: env.HAS_KEY == 'true'
+        name: Publier la Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          body: "APK construit depuis ${{ github.sha }}."
+          files: Raconte-moi-ton-histoire.apk
+          make_latest: true
