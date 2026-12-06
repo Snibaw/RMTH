@@ -1,0 +1,57 @@
+name: Supabase - sauvegarde nocturne
+
+# Chaque nuit : copie complète de la base (rôles, schéma, données, comptes) et des fichiers
+# Storage (photos, voix), rangée dans une archive 7z chiffrée (AES-256, noms de fichiers compris)
+# avec le mot de passe de la base (secret SUPABASE_DB_PASSWORD).
+# Le dépôt est public : rien n'est lisible sans ce mot de passe.
+# L'archive est gardée 90 jours comme artefact du run (onglet Actions de GitHub).
+on:
+  schedule:
+    - cron: '23 1 * * *' # vers 2 h 23 (heure de Paris, hiver)
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/scripts/backup_storage.py'
+      - '.github/workflows/supabase-backup.yml'
+  workflow_dispatch:
+
+concurrency: supabase-backup
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: paqejdxlfjlnfszfxbem
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+
+      - name: Base de données
+        run: |
+          mkdir -p out/base
+          supabase db dump --linked -f out/base/1_roles.sql --role-only
+          supabase db dump --linked -f out/base/2_schema.sql
+          supabase db dump --linked -f out/base/3_donnees.sql --use-copy --data-only
+          ls -l out/base
+
+      - name: Fichiers Storage
+        run: python3 supabase/scripts/backup_storage.py out/fichiers
+
+      - name: Archive chiffrée
+        run: |
+          date -u +%Y-%m-%d > out/date.txt
+          echo "DATE=$(date -u +%Y-%m-%d)" >> "$GITHUB_ENV"
+          cd out && 7z a -t7z -mhe=on -mx=7 -p"$SUPABASE_DB_PASSWORD" ../sauvegarde.7z . > /dev/null
+          ls -l ../sauvegarde.7z
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sauvegarde-${{ env.DATE }}
+          path: sauvegarde.7z
+          retention-days: 90
+          compression-level: 0
