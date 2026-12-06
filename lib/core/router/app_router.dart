@@ -2,7 +2,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../ui/screens/archives_screen.dart';
 import '../../ui/screens/chapter_screen.dart';
+import '../../ui/screens/extra_screens.dart';
 import '../../ui/screens/families_screen.dart';
+import '../../ui/widgets/family_features.dart';
 import '../../ui/screens/family_reader_screen.dart';
 import '../../ui/screens/family_detail_screen.dart';
 import '../../ui/screens/home_screen.dart';
@@ -32,6 +34,10 @@ List<RouteBase> _detailRoutes() => [
       GoRoute(
         path: 'famille/:familyId',
         pageBuilder: (context, state) => pageTurnPage(state, FamilyDetailScreen(familyId: _id(state, 'familyId'))),
+      ),
+      GoRoute(
+        path: 'activite',
+        pageBuilder: (context, state) => pageTurnPage(state, const ActivityScreen()),
       ),
       GoRoute(
         path: 'lecteur/:userId',
@@ -66,6 +72,31 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       pageBuilder: (context, state) => pageTurnPage(state, const SettingsScreen()),
     ),
     GoRoute(
+      path: '/corbeille',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => pageTurnPage(state, const TrashScreen()),
+    ),
+    GoRoute(
+      path: '/packs',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => pageTurnPage(state, const PacksScreen()),
+    ),
+    GoRoute(
+      path: '/liens',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => pageTurnPage(state, const ShareLinksScreen()),
+    ),
+    GoRoute(
+      path: '/livre-de/:userId',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => pageTurnPage(state, ManagedBookScreen(userId: state.pathParameters['userId']!)),
+    ),
+    GoRoute(
+      path: '/rejoindre/:code',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => pageTurnPage(state, JoinFamilyScreen(code: state.pathParameters['code']!)),
+    ),
+    GoRoute(
       path: '/carte',
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, const ReaderCardScreen()),
@@ -92,7 +123,10 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
     GoRoute(
       path: '/ecrire/:questionId',
       parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) => pageTurnPage(state, WriteScreen(questionId: _id(state, 'questionId'))),
+      pageBuilder: (context, state) => pageTurnPage(
+        state,
+        WriteScreen(questionId: _id(state, 'questionId'), forUserId: state.uri.queryParameters['pour']),
+      ),
     ),
   ],
 );

@@ -90,7 +90,12 @@ abstract final class Reminders {
   /// Rappel quotidien : une notification par jour pour les prochains jours, à l'heure choisie.
   /// Celle d'aujourd'hui est sautée si le souvenir du jour est déjà écrit. Reprogrammé à chaque
   /// ouverture et à chaque page écrite, donc on ne reçoit jamais de rappel inutile.
-  static Future<void> scheduleDaily(AppSettings settings, {required bool todayWritten, String? question}) async {
+  static Future<void> scheduleDaily(
+    AppSettings settings, {
+    required bool todayWritten,
+    String? question,
+    DateTime? lastWritten,
+  }) async {
     if (!_ready) return;
     for (var i = 0; i < _daysAhead; i++) {
       await _plugin.cancel(id: _dailyBase + i);
@@ -102,6 +107,8 @@ abstract final class Reminders {
       final at = tz.TZDateTime(tz.local, day.year, day.month, day.day, settings.reminderHour, settings.reminderMinute);
       if (!at.isAfter(now)) continue;
       if (i == 0 && todayWritten) continue;
+      // Rappel doux : rien tant que la dernière page date de moins de 3 jours.
+      if (settings.gentleReminder && lastWritten != null && at.isBefore(lastWritten.add(const Duration(days: 3)))) continue;
       await _plugin.zonedSchedule(
         id: _dailyBase + i,
         scheduledDate: at,
@@ -133,50 +140,49 @@ abstract final class Reminders {
     }
   }
 
-  /// Retient les pages déjà vues dans l'app : la tâche de fond ne préviendra que des suivantes.
-  static Future<void> rememberKnownAnswers(SharedPreferences prefs, Iterable<int> answerIds) async {
-    final known = {...?prefs.getStringList(knownAnswersKey), ...answerIds.map((e) => '$e')};
-    await prefs.setStringList(knownAnswersKey, known.toList());
-  }
+  /// Moment jusqu'où tout a été vu (dans l'app ou par une notification).
+  static const lastCheckKey = 'notify_last_check';
+  static const _weeklyKey = 'notify_weekly_sent';
+  static const _birthdayKey = 'notify_birthdays_sent';
 
-  /// Exécuté en arrière-plan : récupère les pages, et prévient pour celles des proches arrivées depuis.
+  /// L'app est ouverte : ce qui s'est passé jusqu'ici ne fera pas l'objet d'une notification.
+  static Future<void> markAllSeen(SharedPreferences prefs) =>
+      prefs.setString(lastCheckKey, DateTime.now().toUtc().toIso8601String());
+
+  /// Ancienne mécanique (pages déjà connues) gardée pour compatibilité.
+  static Future<void> rememberKnownAnswers(SharedPreferences prefs, Iterable<int> answerIds) => markAllSeen(prefs);
+
+  /// Exécuté en arrière-plan : nouvelles pages, questions, réactions, petits mots, capsules,
+  /// invitations ; résumé du lundi ; anniversaires des proches.
   static Future<void> checkFamilyPages() async {
     final prefs = await SharedPreferences.getInstance();
     final settingsRaw = prefs.getString('settings');
-    if (settingsRaw != null) {
-      final settings = AppSettings.fromJson(jsonDecode(settingsRaw) as Map<String, dynamic>);
-      if (!settings.familyNotify) return;
-    }
+    final settings = settingsRaw == null
+        ? const AppSettings()
+        : AppSettings.fromJson(jsonDecode(settingsRaw) as Map<String, dynamic>);
+    if (!settings.wantsBackgroundChecks) return;
 
     // La session Supabase gardée par l'app est relue au démarrage du client.
     await RmthApi.init();
     final db = Supabase.instance.client;
     final userId = db.auth.currentUser?.id;
     if (userId == null) return;
-
-    final answers = asJsonList(await db.from('answers').select('id, user_id, question_id'));
-    final known = prefs.getStringList(knownAnswersKey);
-    final ids = <int>[];
-    final fresh = <Json>[];
-    for (final a in answers) {
-      final id = asInt(a['id']);
-      ids.add(id);
-      if (known != null && !known.contains('$id') && asString(a['user_id']) != userId) fresh.add(a);
-    }
-    await rememberKnownAnswers(prefs, ids);
-    // Première fois : on retient seulement ce qui existe déjà.
-    if (known == null || fresh.isEmpty) return;
+    if (!_ready) await _initPlugin();
 
     // Noms des proches et intitulés des questions, depuis les copies gardées par l'app.
     final names = <String, String>{};
+    final birthdays = <String, DateTime>{};
     final families = prefs.getString('cache_families_$userId');
     if (families != null) {
       for (final family in asJsonList(jsonDecode(families))) {
         for (final m in asJsonList(family['family_members'])) {
           final p = m['profiles'];
           if (p is! Map) continue;
+          final id = asString(p['id']);
           final name = '${asString(p['firstname'])} ${asString(p['lastname'])}'.trim();
-          if (name.isNotEmpty) names[asString(p['id'])] = name;
+          if (name.isNotEmpty) names[id] = name;
+          final birthday = asDate(p['birthday']);
+          if (birthday != null && id != userId) birthdays[id] = birthday;
         }
       }
     }
@@ -187,29 +193,138 @@ abstract final class Reminders {
         titles[asInt(q['id'])] = asString(q['full_title'], asString(q['short_title']));
       }
     }
+    String who(String id) => names[id] ?? 'Un de tes proches';
 
-    if (!_ready) await _initPlugin();
-    if (fresh.length == 1) {
-      final a = fresh.single;
-      final who = names[asString(a['user_id'])] ?? 'Un de tes proches';
-      final title = titles[asInt(a['question_id'])];
+    final now = DateTime.now();
+    if (settings.familyNotify) {
+      final since = DateTime.tryParse(prefs.getString(lastCheckKey) ?? '');
+      await markAllSeen(prefs);
+      // Première fois : on retient seulement le moment présent.
+      if (since != null) {
+        final events = asJsonList(await db.rpc('my_activity', params: {'p_since': since.toUtc().toIso8601String(), 'p_limit': 50}));
+        await _notifyEvents(events, who, titles);
+      }
+      await _notifyBirthdays(prefs, birthdays, who, now);
+    }
+    if (settings.weeklySummary && now.weekday == DateTime.monday && now.hour >= 9) {
+      final week = '${now.year}-${now.month}-${now.day}';
+      if (prefs.getString(_weeklyKey) != week) {
+        await prefs.setString(_weeklyKey, week);
+        final events = asJsonList(await db.rpc('my_activity', params: {
+          'p_since': now.subtract(const Duration(days: 7)).toUtc().toIso8601String(),
+          'p_limit': 500,
+        }));
+        final pages = events.where((e) => e['kind'] == 'page').length;
+        final asked = events.where((e) => e['kind'] == 'question').length;
+        final social = events.where((e) => const {'reaction', 'comment', 'version'}.contains(e['kind'])).length;
+        if (pages + asked + social > 0) {
+          final parts = [
+            if (pages > 0) pages == 1 ? '1 nouvelle page' : '$pages nouvelles pages',
+            if (asked > 0) asked == 1 ? '1 question pour toi' : '$asked questions pour toi',
+            if (social > 0) social == 1 ? '1 réaction à tes pages' : '$social réactions et petits mots',
+          ];
+          await _plugin.show(
+            id: _familyBase + 5,
+            title: 'Ta semaine en famille',
+            body: '${_names(parts)}.',
+            notificationDetails: _familyDetails,
+            payload: '/familles/activite',
+          );
+        }
+      }
+    }
+  }
+
+  static Future<void> _notifyEvents(List<Json> events, String Function(String) who, Map<int, String> titles) async {
+    if (events.isEmpty) return;
+    String? questionRoute(Json e) {
+      final q = e['question_id'] ?? (e['custom_question_id'] == null ? null : -asInt(e['custom_question_id']));
+      return q == null ? null : '/familles/question/$q';
+    }
+
+    // Une notification par sorte d'évènement, pour ne pas inonder le téléphone.
+    final byKind = <String, List<Json>>{};
+    for (final e in events) {
+      (byKind[asString(e['kind'])] ??= []).add(e);
+    }
+    var slot = 0;
+    Future<void> show(String title, String body, String route) => _plugin.show(
+          id: _familyBase + 10 + slot++,
+          title: title,
+          body: body,
+          notificationDetails: _familyDetails,
+          payload: route,
+        );
+
+    final pages = byKind['page'] ?? const [];
+    if (pages.length == 1) {
+      final a = pages.single;
+      final title = titles[asInt(a['question_id'])] ?? asString(a['detail']);
+      await show('${who(asString(a['actor_id']))} a écrit une nouvelle page',
+          title.isEmpty ? 'Viens la lire dans ton livre.' : title, questionRoute(a) ?? '/familles');
+    } else if (pages.length > 1) {
+      final writers = pages.map((a) => who(asString(a['actor_id']))).toSet().toList();
+      await show('${pages.length} nouvelles pages dans ta famille', 'Écrites par ${_names(writers)}.', '/familles/activite');
+    }
+    for (final e in byKind['question'] ?? const <Json>[]) {
+      await show('${who(asString(e['actor_id']))} te pose une question', asString(e['detail']), questionRoute(e) ?? '/accueil');
+    }
+    for (final e in byKind['answered'] ?? const <Json>[]) {
+      await show('${who(asString(e['actor_id']))} a répondu à ta question', asString(e['detail']), questionRoute(e) ?? '/familles');
+    }
+    final social = [...?byKind['reaction'], ...?byKind['comment'], ...?byKind['version']];
+    if (social.length == 1) {
+      final e = social.single;
+      final name = who(asString(e['actor_id']));
+      final text = switch (asString(e['kind'])) {
+        'reaction' => '$name a réagi à ta page',
+        'version' => '$name a raconté sa version de ton souvenir',
+        _ => '$name t\'a laissé un petit mot',
+      };
+      await show(text, asString(e['kind']) == 'reaction' ? 'Viens voir.' : asString(e['detail']),
+          questionRoute(e) ?? '/familles/activite');
+    } else if (social.length > 1) {
+      await show('Tes pages font réagir', '${social.length} réactions et petits mots t\'attendent.', '/familles/activite');
+    }
+    for (final e in byKind['mention'] ?? const <Json>[]) {
+      await show('${who(asString(e['actor_id']))} parle de toi dans une page', 'Viens lire ce qu\'on raconte sur toi.',
+          questionRoute(e) ?? '/familles/activite');
+    }
+    for (final e in byKind['capsule'] ?? const <Json>[]) {
+      await show('Une capsule vient de s\'ouvrir', '${who(asString(e['actor_id']))} l\'avait scellée pour aujourd\'hui.',
+          questionRoute(e) ?? '/familles/activite');
+    }
+    for (final e in byKind['invitation'] ?? const <Json>[]) {
+      await show('${who(asString(e['actor_id']))} t\'invite dans une famille', 'Accepte l\'invitation pour lire leur livre.', '/familles');
+    }
+  }
+
+  static Future<void> _notifyBirthdays(
+    SharedPreferences prefs,
+    Map<String, DateTime> birthdays,
+    String Function(String) who,
+    DateTime now,
+  ) async {
+    if (birthdays.isEmpty) return;
+    final sent = {...?prefs.getStringList(_birthdayKey)};
+    final today = DateTime(now.year, now.month, now.day);
+    for (final entry in birthdays.entries) {
+      final b = entry.value;
+      final date = DateTime(today.year, b.month, b.day);
+      final left = date.difference(today).inDays;
+      if (left != 0 && left != 1) continue;
+      final key = '${entry.key}:${today.year}:$left';
+      if (sent.contains(key)) continue;
+      sent.add(key);
       await _plugin.show(
-        id: _familyBase,
-        title: '$who a écrit une nouvelle page',
-        body: title == null || title.isEmpty ? 'Viens la lire dans ton livre.' : title,
+        id: _familyBase + 40 + (entry.key.hashCode % 50).abs(),
+        title: left == 0 ? 'C\'est l\'anniversaire de ${who(entry.key)} !' : 'Demain, c\'est l\'anniversaire de ${who(entry.key)}',
+        body: 'Pourquoi ne pas lui poser une question, ou écrire un souvenir avec elle ou lui ?',
         notificationDetails: _familyDetails,
-        payload: '/familles/question/${asInt(a['question_id'])}',
-      );
-    } else {
-      final writers = fresh.map((a) => names[asString(a['user_id'])]).whereType<String>().toSet().toList();
-      await _plugin.show(
-        id: _familyBase,
-        title: '${fresh.length} nouvelles pages dans ta famille',
-        body: writers.isEmpty ? 'Tes proches ont écrit. Viens les lire.' : 'Écrites par ${_names(writers)}.',
-        notificationDetails: _familyDetails,
-        payload: '/familles',
+        payload: '/familles/lecteur/${entry.key}',
       );
     }
+    await prefs.setStringList(_birthdayKey, sent.toList());
   }
 
   static String _names(List<String> names) {

@@ -1,4 +1,4 @@
-enum ApiErrorKind { network, server, rejected }
+enum ApiErrorKind { network, server, rejected, cancelled }
 
 class ApiException implements Exception {
   const ApiException._(this.kind, this.userMessage, [this.details]);
@@ -16,6 +16,9 @@ class ApiException implements Exception {
           details,
         );
 
+  /// Le lecteur a fermé la fenêtre (Google…) : rien à afficher.
+  const ApiException.cancelled() : this._(ApiErrorKind.cancelled, '');
+
   factory ApiException.rejected({String? userMessage, String? details}) {
     final message = (userMessage == null || userMessage.trim().isEmpty)
         ? "L'action n'a pas pu aboutir."
@@ -28,6 +31,7 @@ class ApiException implements Exception {
   final String? details;
 
   bool get isNetwork => kind == ApiErrorKind.network;
+  bool get isCancelled => kind == ApiErrorKind.cancelled;
 
   @override
   String toString() => 'ApiException(${kind.name}): $userMessage${details == null ? '' : ' [$details]'}';

@@ -12,6 +12,8 @@ import 'state/settings.dart';
 import 'ui/widgets/ambiance.dart';
 import 'ui/widgets/book_dialogs.dart';
 import 'ui/widgets/launch_cover.dart';
+import 'data/models/models.dart';
+import 'ui/screens/settings_screen.dart' show appVersion;
 
 class RmthApp extends ConsumerStatefulWidget {
   const RmthApp({super.key});
@@ -36,7 +38,8 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
     // La couverture s'ouvre à chaque lancement (sauf si l'on arrive par une notification).
     _showCover = store.onboardingDone && Reminders.launchRoute == null;
     final settings = ref.read(settingsProvider);
-    Reminders.watchFamily(settings.familyNotify);
+    Reminders.watchFamily(settings.wantsBackgroundChecks);
+    ref.read(apiProvider).touchMe();
     if (store.onboardingDone && settings.reminderEnabled) {
       WidgetsBinding.instance.addPostFrameCallback((_) => Reminders.requestPermission());
     }
@@ -57,12 +60,51 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
       case AppLifecycleState.resumed:
         final pausedAt = _pausedAt;
         _pausedAt = null;
+        // Plusieurs appareils : au retour, on recharge pour voir ce qui a été écrit ailleurs.
         if (pausedAt != null && DateTime.now().difference(pausedAt) >= _refreshAfter) {
           refreshBook(ref);
+          ref.read(apiProvider).touchMe();
         }
       default:
         break;
     }
+  }
+
+  DateTime? _lastWritten() {
+    final library = ref.read(libraryProvider).valueOrNull;
+    if (library == null) return null;
+    DateTime? last;
+    for (final a in library.answersBy(library.me.id)) {
+      final d = a.lastUpdated;
+      if (d != null && (last == null || d.isAfter(last))) last = d;
+    }
+    return last;
+  }
+
+  bool _updateAsked = false;
+
+  /// Version trop ancienne pour le serveur : on demande de mettre l'app à jour.
+  Future<void> _checkMinVersion(AppConfig config) async {
+    if (_updateAsked || !_isOlder(appVersion, config.minVersion)) return;
+    _updateAsked = true;
+    final context = rootNavigatorKey.currentContext;
+    if (context == null) return;
+    await showBookConfirm(
+      context,
+      title: 'Une mise à jour t\'attend',
+      message: 'Cette version de l\'app est trop ancienne pour la bibliothèque. Installe la nouvelle version pour continuer à écrire.',
+      confirmLabel: 'Compris',
+    );
+  }
+
+  static bool _isOlder(String current, String minimum) {
+    List<int> parse(String v) => [for (final p in v.split('.')) int.tryParse(p) ?? 0];
+    final a = parse(current), b = parse(minimum);
+    for (var i = 0; i < 3; i++) {
+      final x = i < a.length ? a[i] : 0, y = i < b.length ? b[i] : 0;
+      if (x != y) return x < y;
+    }
+    return false;
   }
 
   Future<void> _showOfflineDialog() async {
@@ -85,13 +127,23 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
     ref.listen(dailyPickProvider, (previous, next) {
       final pick = next.valueOrNull;
       if (pick == null) return;
-      Reminders.scheduleDaily(ref.read(settingsProvider), todayWritten: pick.written, question: pick.question.fullTitle);
+      Reminders.scheduleDaily(
+        ref.read(settingsProvider),
+        todayWritten: pick.written,
+        question: pick.question.fullTitle,
+        lastWritten: _lastWritten(),
+      );
     });
     // Les pages vues dans l'app ne feront pas l'objet d'une notification « mes proches ont écrit ».
     ref.listen(libraryProvider, (previous, next) {
       final library = next.valueOrNull;
       if (library == null) return;
       Reminders.rememberKnownAnswers(ref.read(sharedPrefsProvider), library.answers.map((a) => a.id));
+    });
+
+    ref.listen(configProvider, (previous, next) {
+      final config = next.valueOrNull;
+      if (config != null) WidgetsBinding.instance.addPostFrameCallback((_) => _checkMinVersion(config));
     });
 
     final settings = ref.watch(settingsProvider);

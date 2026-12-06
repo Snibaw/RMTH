@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/router/navigation.dart';
 import '../../core/services/book_feedback.dart';
@@ -18,6 +17,8 @@ import '../widgets/ambiance.dart';
 import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
+import '../widgets/family_features.dart';
+import 'settings_screen.dart' show saveBook;
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
@@ -73,6 +74,7 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
     final page = BookPage(
       onRefresh: () => refreshBook(ref),
       children: [
+        const ConfigBanner(),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -160,7 +162,8 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
           const SizedBox(height: 40),
           _NewsSinceLastVisit(news: news, library: library),
         ],
-        if (library.myPagesCount >= 3 && !store.backupNoteDismissed) ...[
+        PendingQuestionsCard(library: library),
+        if (library.myPagesCount >= 3 && library.me.isAnonymous && !store.backupNoteDismissed) ...[
           const SizedBox(height: 40),
           _BackupNote(onDismiss: store.dismissBackupNote),
         ],
@@ -298,20 +301,19 @@ class _BackupNote extends StatelessWidget {
           Text('Ton livre prend de l\'épaisseur !', style: BookText.heading(size: 19)),
           const SizedBox(height: 4),
           Text(
-            'Enregistre ta carte de lecteur : avec elle, tu retrouveras tes pages même sur un nouveau téléphone.',
+            'Sauvegarde-le avec ton compte Google : tu le retrouveras même sur un nouveau téléphone.',
             style: BookText.caption(size: 14.5),
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               TextButton(onPressed: onDismiss, child: const Text('Plus tard')),
-              TextButton.icon(
-                onPressed: () {
-                  onDismiss();
-                  context.push('/carte');
-                },
-                icon: const Icon(Icons.qr_code_2_rounded, size: 18),
-                label: const Text('Ma carte'),
+              Consumer(
+                builder: (context, ref, _) => TextButton.icon(
+                  onPressed: () => saveBook(context, ref),
+                  icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                  label: const Text('Sauvegarder'),
+                ),
               ),
             ],
           ),

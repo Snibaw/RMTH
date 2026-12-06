@@ -93,7 +93,7 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
             const SizedBox(height: 22),
             Text(
               'Donne ce code à tes proches, ou fais-leur scanner le QR code : ils pourront t\'inviter dans leur famille. '
-              'Pour ne jamais perdre ton livre, relie ton adresse e-mail (Réglages › Sauvegarder mon livre).',
+              'Pour ne jamais perdre ton livre, relie ton compte Google (Réglages › Sauvegarder mon livre).',
               textAlign: TextAlign.center,
               style: BookText.caption(size: 15),
             ),

@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'models/models.dart';
 
 /// Vue agrégée du « livre » : catalogue, réponses visibles, familles et lecteur courant.
@@ -9,16 +11,35 @@ class Library {
     required List<Answer> answers,
     required this.families,
     required this.me,
-  }) : categories = List.unmodifiable(categories) {
-    for (final category in this.categories) {
+    List<Question> customQuestions = const [],
+    this.packs = const [],
+    this.enabledPacks = const {},
+  })  : _allCategories = categories,
+        _allQuestions = questions,
+        _allAnswers = answers,
+        _customQuestions = customQuestions,
+        categories = List.unmodifiable([
+          for (final c in categories)
+            if (c.packId == null || enabledPacks.contains(c.packId)) c,
+          if (customQuestions.any((q) => q.targetId == me.id))
+            const Category(id: Category.customId, title: 'Questions sur mesure', color: Color(0xFFB0643C)),
+        ]) {
+    for (final category in _allCategories) {
       _categoriesById[category.id] = category;
+    }
+    _categoriesById[Category.customId] =
+        const Category(id: Category.customId, title: 'Questions sur mesure', color: Color(0xFFB0643C));
+    for (final category in this.categories) {
       _questionsByCategory[category.id] = [];
     }
-    for (final question in questions) {
-      final bucket = _questionsByCategory[question.categoryId];
-      if (bucket == null) continue;
-      bucket.add(question);
+    final hidden = {for (final t in me.traits) if (t.startsWith('sans_')) t.substring(5)};
+    for (final question in [...questions, ...customQuestions]) {
+      // Une question sans chapitre connu est ignorée.
+      if (!question.isCustom && !_categoriesById.containsKey(question.categoryId)) continue;
       _questionsById[question.id] = question;
+      if (question.isCustom && question.targetId != me.id) continue;
+      if (!question.isCustom && question.tags.any(hidden.contains)) continue;
+      _questionsByCategory[question.categoryId]?.add(question);
     }
     // L'ordre des pages suit l'ordre des chapitres, puis celui des questions.
     this.questions = [for (final c in this.categories) ..._questionsByCategory[c.id]!];
@@ -26,7 +47,10 @@ class Library {
       _pageNumbers[this.questions[i].id] = i + 1;
     }
 
-    this.answers = answers.where((a) => _questionsById.containsKey(a.questionId)).toList();
+    final known = answers.where((a) => _questionsById.containsKey(a.questionId)).toList();
+    trash = known.where((a) => a.isDeleted && a.userId == me.id).toList()
+      ..sort((a, b) => b.deletedAt!.compareTo(a.deletedAt!));
+    this.answers = known.where((a) => !a.isDeleted).toList();
     for (final answer in this.answers) {
       (_answersByQuestion[answer.questionId] ??= []).add(answer);
     }
@@ -40,6 +64,81 @@ class Library {
         if (member.id != me.id) _people[member.id] = member;
       }
     }
+  }
+
+  final List<Category> _allCategories;
+  final List<Question> _allQuestions;
+  final List<Answer> _allAnswers;
+  final List<Question> _customQuestions;
+  final List<Pack> packs;
+  final Set<int> enabledPacks;
+
+  /// Mes pages mises à la corbeille (les plus récentes d'abord).
+  late final List<Answer> trash;
+
+  /// Le même livre, mais du point de vue de [person] : sert à écrire le livre d'un proche sans compte.
+  Library asSeenBy(Person person) => Library(
+        categories: _allCategories,
+        questions: _allQuestions,
+        answers: _allAnswers,
+        families: families,
+        me: person,
+        customQuestions: _customQuestions,
+        packs: packs,
+        enabledPacks: enabledPacks,
+      );
+
+  /// Questions sur mesure posées à [userId] par d'autres et encore sans réponse.
+  List<Question> pendingQuestionsFor(UserId userId) => [
+        for (final q in _customQuestions)
+          if (q.targetId == userId && q.askerId != userId && !answersFor(q.id).any((a) => a.userId == userId)) q,
+      ];
+
+  /// Questions que j'ai posées (à moi ou aux autres).
+  List<Question> questionsAskedBy(UserId userId) => [for (final q in _customQuestions) if (q.askerId == userId) q];
+
+  /// Pages qui parlent de [userId] (mentions).
+  List<Answer> pagesMentioning(UserId userId) =>
+      answers.where((a) => a.mentions.contains(userId) && a.userId != userId).toList()
+        ..sort((a, b) => _dateOf(b).compareTo(_dateOf(a)));
+
+  /// Pages datées de [userId], dans l'ordre de la vie.
+  List<Answer> timelineOf(UserId userId) =>
+      answersBy(userId).where((a) => a.memoryYear != null).toList()..sort((a, b) => a.memoryYear!.compareTo(b.memoryYear!));
+
+  /// Lieux cités par [userId], avec leurs pages.
+  Map<String, List<Answer>> placesOf(UserId userId) {
+    final map = <String, List<Answer>>{};
+    for (final a in answersBy(userId)) {
+      final place = a.memoryPlace.trim();
+      if (place.isNotEmpty) (map[place] ??= []).add(a);
+    }
+    return map;
+  }
+
+  /// Une question du catalogue choisie pour la semaine, la même pour toute la famille.
+  Question? weeklyQuestion(int familyId, DateTime now) {
+    final pool = questions.where((q) => !q.isCustom).toList();
+    if (pool.isEmpty) return null;
+    final monday = DateTime.utc(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+    final week = monday.millisecondsSinceEpoch ~/ (Duration.millisecondsPerDay * 7);
+    return pool[(week * 7919 + familyId * 104729) % pool.length];
+  }
+
+  /// Anniversaires des proches dans les [days] prochains jours : (personne, date, jours restants).
+  List<(Person, DateTime, int)> upcomingBirthdays(DateTime now, {int days = 30}) {
+    final today = DateTime(now.year, now.month, now.day);
+    final result = <(Person, DateTime, int)>[];
+    for (final p in knownPeople) {
+      final b = p.birthday;
+      if (b == null) continue;
+      var next = DateTime(today.year, b.month, b.day);
+      if (next.isBefore(today)) next = DateTime(today.year + 1, b.month, b.day);
+      final left = next.difference(today).inDays;
+      if (left <= days) result.add((p, next, left));
+    }
+    result.sort((a, b) => a.$3.compareTo(b.$3));
+    return result;
   }
 
   final List<Category> categories;
