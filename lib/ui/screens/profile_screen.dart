@@ -18,6 +18,7 @@ import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
+import '../widgets/profile_features.dart';
 
 /// Profil du lecteur courant ([userId] nul) ou d'un membre de la famille.
 class ProfileScreen extends ConsumerWidget {
@@ -49,6 +50,8 @@ class ProfileScreen extends ConsumerWidget {
               onSettings: isMe ? () => context.push('/reglages') : null,
               onCard: isMe ? () => context.push('/carte') : null,
             ),
+            BookCover(person: person, editable: isMe),
+            if (!isMe) ProfileActions(person: person, library: library),
             const SizedBox(height: 20),
             Row(
               children: [
@@ -61,6 +64,7 @@ class ProfileScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             _RichStats(library: library, person: person),
+            ProfileExtras(person: person, library: library, isMe: isMe),
             if (!isMe) ..._unread(context, ref, library, person),
             if (isMe) ...[
               const OrnamentDivider(label: 'Mes chapitres', padding: EdgeInsets.only(top: 26, bottom: 12)),

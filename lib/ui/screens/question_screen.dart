@@ -20,6 +20,7 @@ import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/memory_card.dart';
+import '../widgets/page_social.dart';
 import '../widgets/page_swipe.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
@@ -137,6 +138,44 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
         ChapterLabel(chapter, suffix: 'PAGE $page', color: color),
         const SizedBox(height: 10),
         Text(question.fullTitle, style: BookText.display(size: 30)),
+        if (question.isCustom)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: [
+                const Icon(Icons.forum_outlined, size: 18, color: BookColors.leather),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    question.askerId == question.targetId
+                        ? 'Une question que ${library.person(question.targetId!).displayName} s\'est posée'
+                        : 'Question de ${library.person(question.askerId!).displayName} pour ${library.person(question.targetId!).displayName}',
+                    style: BookText.caption(size: 14),
+                  ),
+                ),
+                if (question.askerId == library.me.id || question.targetId == library.me.id)
+                  IconButton(
+                    tooltip: 'Retirer cette question',
+                    icon: const Icon(Icons.delete_outline_rounded, size: 20, color: BookColors.inkFaint),
+                    onPressed: () async {
+                      final ok = await showBookConfirm(
+                        context,
+                        title: 'Retirer cette question ?',
+                        message: 'La question et ses réponses disparaîtront du livre.',
+                        confirmLabel: 'Retirer',
+                        destructive: true,
+                      );
+                      if (!ok) return;
+                      final done = await runBookAction(() async {
+                        await ref.read(bookActionsProvider).deleteCustomQuestion(question.customId);
+                        return 'Question retirée.';
+                      });
+                      if (done && context.mounted) context.pop();
+                    },
+                  ),
+              ],
+            ),
+          ),
         if (authors.isNotEmpty) ...[
           const SizedBox(height: 16),
           Row(
@@ -328,6 +367,13 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
               title: Text('Partager en image « page de livre »', style: BookText.body()),
               onTap: () => Navigator.pop(context, 'image'),
             ),
+            if (widget.mine && widget.answer.visibility != PageVisibility.private)
+              ListTile(
+                leading: const Icon(Icons.link_rounded),
+                title: Text('Lien de lecture, sans l\'app', style: BookText.body()),
+                subtitle: Text('Pour quelqu\'un qui n\'a pas l\'application', style: BookText.caption(size: 13)),
+                onTap: () => Navigator.pop(context, 'link'),
+              ),
           ],
         ),
       ),
@@ -338,6 +384,8 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
         showBookToast('Page copiée.');
       case 'text':
         await SharePlus.instance.share(ShareParams(text: text));
+      case 'link':
+        await shareReadingLink(ref, answerId: widget.answer.id, title: question?.fullTitle);
       case 'image':
         final boundary = _shotKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
         if (boundary == null) return;
@@ -400,6 +448,8 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
               ),
             const SizedBox(height: 12),
             IlluminatedDropCap(text: answer.text, style: BookText.prose(size: widget.mine ? 17.5 : 16.5), color: widget.color),
+            AnswerMeta(answer: answer, library: library),
+            AnswerMedia(answerId: answer.id),
             const SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -467,6 +517,13 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
               icon: const Icon(Icons.ios_share_rounded, size: 20),
               color: BookColors.inkSoft,
             ),
+            if (widget.mine)
+              IconButton(
+                tooltip: 'Versions précédentes',
+                onPressed: () => showVersions(context, ref, answer),
+                icon: const Icon(Icons.history_rounded, size: 21),
+                color: BookColors.inkSoft,
+              ),
             if (widget.mine) ...[
               TextButton.icon(
                 onPressed: _delete,
@@ -474,13 +531,16 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
                 label: const Text('Arracher'),
               ),
               OutlinedButton.icon(
-                onPressed: () => context.openWriter(answer.questionId),
+                onPressed: () => library.me.isManaged
+                    ? context.push('/ecrire/${answer.questionId}?pour=${library.me.id}')
+                    : context.openWriter(answer.questionId),
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 label: const Text('Réécrire'),
               ),
             ],
           ],
         ),
+        PageSocial(answer: answer, library: library),
       ],
     );
 

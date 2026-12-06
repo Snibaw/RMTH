@@ -13,7 +13,10 @@ import '../../data/models/models.dart';
 import '../../state/local_store.dart';
 import '../../state/providers.dart';
 import '../widgets/book_dialogs.dart';
+import 'package:go_router/go_router.dart';
+
 import '../widgets/book_page.dart';
+import '../widgets/family_features.dart';
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
@@ -58,6 +61,13 @@ class _FamiliesScreenState extends ConsumerState<FamiliesScreen> {
     await runBookAction(() => ref.read(bookActionsProvider).createFamily(values.first), successFallback: 'Famille créée.');
   }
 
+  /// Évènements depuis la dernière visite (hors pages, déjà signalées par le ruban « nouveau »).
+  int _newCount(WidgetRef ref) {
+    final since = ref.read(localStoreProvider).previousVisit;
+    final events = ref.watch(activityProvider).valueOrNull ?? const <ActivityEvent>[];
+    return events.where((e) => e.kind != 'page' && (since == null || (e.createdAt?.isAfter(since) ?? false))).length;
+  }
+
   @override
   Widget build(BuildContext context) {
     final invitations = ref.watch(invitationsProvider).valueOrNull ?? const <Invitation>[];
@@ -78,6 +88,24 @@ class _FamiliesScreenState extends ConsumerState<FamiliesScreen> {
             Text('Ta bibliothèque', style: BookText.display(size: 33)),
             const SizedBox(height: 6),
             Text('Chaque famille est un volume, écrit à plusieurs mains.', style: BookText.caption(size: 15)),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () => context.push('/familles/activite'),
+                  icon: const Icon(Icons.notifications_none_rounded, size: 19),
+                  label: Text(_newCount(ref) == 0 ? 'Quoi de neuf ?' : 'Quoi de neuf ? (${_newCount(ref)})'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => joinFamilyWithCode(context, ref),
+                  icon: const Icon(Icons.group_add_outlined, size: 19),
+                  label: const Text('Rejoindre avec un code'),
+                ),
+              ],
+            ),
+            BirthdaysCard(library: library),
             if (invitations.isNotEmpty) ...[
               const OrnamentDivider(label: 'Courrier', padding: EdgeInsets.only(top: 26, bottom: 16)),
               for (final invitation in invitations) _Envelope(key: ValueKey(invitation.id), invitation: invitation),

@@ -20,6 +20,13 @@ class _ScanScreenState extends State<ScanScreen> {
   void _onDetect(BarcodeCapture capture) {
     if (_done) return;
     for (final code in capture.barcodes) {
+      // QR code d'une famille : renvoyé tel quel, la page appelante sait le lire.
+      final raw = code.rawValue ?? '';
+      if (raw.startsWith('RMTH-FAMILLE:')) {
+        _done = true;
+        context.pop(raw);
+        return;
+      }
       final id = parseReaderQr(code.rawValue);
       if (id != null) {
         _done = true;

@@ -39,7 +39,7 @@ class BookTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: BookText.body(size: 16.5, color: onTap == null ? BookColors.inkFaint : color)),
-                  if (subtitle != null) Text(subtitle!, style: BookText.caption(size: 13.5)),
+                  if (subtitle != null) Text(subtitle!, maxLines: 3, overflow: TextOverflow.ellipsis, style: BookText.caption(size: 13.5)),
                 ],
               ),
             ),

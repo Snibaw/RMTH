@@ -15,6 +15,7 @@ import 'home_screen.dart' show RibbonProgress;
 import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
+import '../widgets/family_features.dart';
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
 
@@ -57,11 +58,21 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
               title: Text('Saisir son code lecteur', style: BookText.body()),
               onTap: () => Navigator.pop(context, 'type'),
             ),
+            ListTile(
+              leading: const Icon(Icons.ios_share_rounded, color: BookColors.leather),
+              title: Text('Envoyer le code de la famille', style: BookText.body()),
+              subtitle: Text('Par message : il suffit de le saisir dans l\'app', style: BookText.caption(size: 13.5)),
+              onTap: () => Navigator.pop(context, 'code'),
+            ),
           ],
         ),
       ),
     );
     if (how == null || !mounted) return;
+    if (how == 'code') {
+      await showFamilyCode(context, ref, family);
+      return;
+    }
     String? code;
     if (how == 'scan') {
       code = await context.push<String>('/scanner');
@@ -102,21 +113,6 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
     if (success && mounted) context.pop();
   }
 
-  Future<void> _remove(Family family, Person member) async {
-    final confirmed = await showBookConfirm(
-      context,
-      title: 'Retirer ${member.displayName} ?',
-      message: 'Cette personne ne fera plus partie de « ${family.name} ».',
-      confirmLabel: 'Retirer',
-      destructive: true,
-    );
-    if (!confirmed) return;
-    await runBookAction(
-      () => ref.read(bookActionsProvider).removeMember(family.id, member.id),
-      successFallback: 'Membre retiré.',
-    );
-  }
-
   /// Liste complète des membres (profil, retrait par le fondateur, invitation, départ),
   /// dans une feuille qui remonte du bas plutôt qu'au milieu de la page.
   void _showMembersSheet(int familyId) {
@@ -131,7 +127,7 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
           final library = ref.watch(libraryProvider).valueOrNull;
           final family = library?.family(familyId);
           if (library == null || family == null) return const SizedBox(height: 120);
-          final isOwner = family.ownerId == library.me.id;
+          final canInvite = family.canInvite(library.me.id);
           return SafeArea(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.75),
@@ -153,22 +149,31 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                     _MemberRow(
                       member: member,
                       pages: library.pagesWrittenBy(member.id),
-                      isFounder: member.id == family.ownerId,
-                      onOpen: () {
-                        Navigator.of(sheetContext).pop();
-                        this.context.openReader(member.id);
-                      },
-                      onRemove: isOwner && member.id != library.me.id ? () => _remove(family, member) : null,
+                      role: family.roleOf(member.id) ?? 'member',
+                      relation: ref.watch(socialProvider).valueOrNull?.relationOf(library.me.id, member.id),
+                      onOpen: () => showMemberActions(context, ref, family, member, library),
                     ),
                   const SizedBox(height: 12),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: () => _invite(family),
-                        icon: const Icon(Icons.person_add_alt_1_outlined, size: 19),
-                        label: const Text('Inviter un proche'),
-                      ),
-                      const Spacer(),
+                      if (canInvite)
+                        OutlinedButton.icon(
+                          onPressed: () => _invite(family),
+                          icon: const Icon(Icons.person_add_alt_1_outlined, size: 19),
+                          label: const Text('Inviter un proche'),
+                        ),
+                      if (canInvite)
+                        TextButton.icon(
+                          onPressed: () {
+                            Navigator.of(sheetContext).pop();
+                            createManagedBook(this.context, ref, family);
+                          },
+                          icon: const Icon(Icons.history_edu_rounded, size: 19),
+                          label: const Text('Livre d\'un proche'),
+                        ),
                       TextButton.icon(
                         style: TextButton.styleFrom(foregroundColor: BookColors.seal),
                         onPressed: () {
@@ -202,7 +207,6 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
             children: [EmptyNote('Tu ne fais pas (ou plus) partie de cette famille.')],
           );
         }
-        final isOwner = family.ownerId == library.me.id;
         final days = daysSince(family.createdAt);
         final author = _author == null ? null : family.members.where((m) => m.id == _author).firstOrNull;
         final all = library.latestAnswers(familyId: family.id, userId: author?.id, limit: 100000);
@@ -272,9 +276,12 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
               child: TextButton.icon(
                 onPressed: () => _showMembersSheet(family.id),
                 icon: const Icon(Icons.people_alt_outlined, size: 18),
-                label: Text(isOwner ? 'Gérer les membres' : 'Voir les membres'),
+                label: Text(family.canManage(library.me.id) ? 'Gérer les membres' : 'Voir les membres'),
               ),
             ),
+            const SizedBox(height: 10),
+            WeeklyQuestionCard(family: family, library: library),
+            BirthdaysCard(library: library, familyId: family.id),
             const OrnamentDivider(label: 'Où en est le livre', padding: EdgeInsets.only(top: 10, bottom: 12)),
             for (final c in library.categories)
               _FamilyChapterProgress(
@@ -621,13 +628,13 @@ class _Portrait extends StatelessWidget {
 }
 
 class _MemberRow extends StatelessWidget {
-  const _MemberRow({required this.member, required this.pages, required this.isFounder, required this.onOpen, this.onRemove});
+  const _MemberRow({required this.member, required this.pages, required this.role, required this.onOpen, this.relation});
 
   final Person member;
   final int pages;
-  final bool isFounder;
+  final String role;
+  final String? relation;
   final VoidCallback onOpen;
-  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -646,21 +653,19 @@ class _MemberRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    isFounder ? '${member.displayName}  ·  fondateur' : member.displayName,
+                    [
+                      member.displayName,
+                      if (role != 'member') roleLabels[role] ?? role,
+                      if (member.isManaged) 'livre tenu par la famille',
+                      if (relation != null) relation!.toLowerCase(),
+                    ].join('  ·  '),
                     style: BookText.body(size: 16.5).copyWith(fontWeight: FontWeight.w600),
                   ),
                   Text('${pluralize(pages, 'page')}$joined', style: BookText.caption(size: 13.5)),
                 ],
               ),
             ),
-            if (onRemove != null)
-              IconButton(
-                tooltip: 'Retirer de la famille',
-                onPressed: onRemove,
-                icon: const Icon(Icons.person_remove_outlined, color: BookColors.seal, size: 21),
-              )
-            else
-              const Icon(Icons.chevron_right_rounded, color: BookColors.inkFaint),
+            const Icon(Icons.more_horiz_rounded, color: BookColors.inkFaint),
           ],
         ),
       ),
