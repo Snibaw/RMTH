@@ -9,6 +9,11 @@ android {
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
+    // Lint plante sur image_picker_android (NoSuchMethodError List.removeLast) : pas de lint en release.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
