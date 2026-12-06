@@ -28,3 +28,4 @@ jobs:
           version: latest
       - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
       - run: supabase db push --remote --include-all --yes
+      - run: python3 supabase/scripts/configure_auth.py
