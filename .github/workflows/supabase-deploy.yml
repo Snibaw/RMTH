@@ -40,4 +40,4 @@ jobs:
         if: env.ANTHROPIC_API_KEY != ''
         run: supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
       - name: Fonction plume
-        run: supabase functions deploy plume --project-ref "$SUPABASE_PROJECT_REF" --use-api
+        run: supabase functions deploy plume --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
