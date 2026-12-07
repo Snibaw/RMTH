@@ -305,24 +305,18 @@ class RmthApi {
         (json) => asJsonList(json).map(Question.fromJson).toList(),
       );
 
-  Future<List<Pack>> getPacks({String version = ''}) => _catalogRead(
-        'packs',
-        version,
-        () => _db.from('packs').select().order('position'),
-        (json) => asJsonList(json).map(Pack.fromJson).toList(),
+  /// Questions du catalogue marquées « je ne suis pas concerné ».
+  Future<Set<int>> getSkippedQuestions() => _read(
+        'skipped_$myId',
+        () => _db.from('skipped_questions').select('question_id').eq('user_id', myId),
+        (json) => {for (final r in asJsonList(json)) asInt(r['question_id'])},
       );
 
-  Future<Set<int>> getMyPacks() => _read(
-        'my_packs_$myId',
-        () => _db.from('user_packs').select('pack_id').eq('user_id', myId),
-        (json) => {for (final r in asJsonList(json)) asInt(r['pack_id'])},
-      );
-
-  Future<void> setPack(int packId, bool enabled, {UserId? forUser}) async {
-    final id = forUser ?? myId;
-    await _guard(() => enabled
-        ? _db.from('user_packs').upsert({'user_id': id, 'pack_id': packId})
-        : _db.from('user_packs').delete().eq('user_id', id).eq('pack_id', packId));
+  Future<void> setSkipped(int questionId, bool skipped) async {
+    final id = myId;
+    await _guard(() => skipped
+        ? _db.from('skipped_questions').upsert({'user_id': id, 'question_id': questionId})
+        : _db.from('skipped_questions').delete().eq('user_id', id).eq('question_id', questionId));
   }
 
   // ---------------------------------------------------------------------------
@@ -348,8 +342,6 @@ class RmthApi {
   Future<void> updateProfile(Map<String, Object?> fields, {UserId? forUser}) =>
       _guard(() => _db.from('profiles').update(fields).eq('id', forUser ?? myId));
 
-  Future<void> setGuardian(UserId? guardianId) =>
-      _guard(() => _db.rpc('set_guardian', params: {'p_guardian_id': guardianId}));
 
   // ---------------------------------------------------------------------------
   // Pages
@@ -416,13 +408,6 @@ class RmthApi {
     return rows.length;
   }
 
-  Future<List<AnswerVersion>> getVersions(int answerId) async {
-    final rows = await _guard(() => _db.from('answer_versions').select().eq('answer_id', answerId).order('id', ascending: false));
-    return asJsonList(rows).map(AnswerVersion.fromJson).toList();
-  }
-
-  Future<void> restoreVersion(int answerId, String text) =>
-      _guard(() => _db.from('answers').update({'text': text}).eq('id', answerId));
 
   // ---------------------------------------------------------------------------
   // Brouillons sur le serveur

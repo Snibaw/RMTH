@@ -1,12 +1,9 @@
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:go_router/go_router.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/router/navigation.dart';
 import '../../core/services/book_feedback.dart';
@@ -102,7 +99,6 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
 
   void _goTo(Question? target, {required bool back}) {
     if (target == null) return;
-    BookFeedback.play(BookSound.page);
     final segments = GoRouterState.of(context).uri.pathSegments;
     final root = segments.isEmpty ? '/accueil' : '/${segments.first}';
     context.pushReplacement('$root/question/${target.id}', extra: {'back': back});
@@ -204,7 +200,7 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
             onSpeak: () => _speak(mine),
           )
         else
-          _BlankPage(questionId: question.id, color: color),
+          _BlankPage(questionId: question.id, color: color, library: library),
         if (library.othersAnswersFor(question.id).isNotEmpty) ...[
           const OrnamentDivider(label: 'La famille raconte', padding: EdgeInsets.only(top: 34, bottom: 14)),
           if (library.families.length > 1)
@@ -297,7 +293,6 @@ class _AnswerBlock extends ConsumerStatefulWidget {
 }
 
 class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerProviderStateMixin {
-  final _shotKey = GlobalKey();
   bool _showFullDate = false;
 
   /// La page qu'on arrache se déchire et tombe hors de l'écran.
@@ -341,56 +336,6 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
     store.setMarginNote(widget.answer.id, values.first);
   }
 
-  Future<void> _share() async {
-    final author = widget.library.person(widget.answer.userId);
-    final question = widget.library.question(widget.answer.questionId);
-    final text = '« ${question?.fullTitle ?? ''} »\n\n${widget.answer.text}\n\n— ${author.displayName}';
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: BookColors.paperLight,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.copy_rounded),
-              title: Text('Copier le texte', style: BookText.body()),
-              onTap: () => Navigator.pop(context, 'copy'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.notes_rounded),
-              title: Text('Partager le texte', style: BookText.body()),
-              onTap: () => Navigator.pop(context, 'text'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.image_outlined),
-              title: Text('Partager en image « page de livre »', style: BookText.body()),
-              onTap: () => Navigator.pop(context, 'image'),
-            ),
-          ],
-        ),
-      ),
-    );
-    switch (choice) {
-      case 'copy':
-        await Clipboard.setData(ClipboardData(text: text));
-        showBookToast('Page copiée.');
-      case 'text':
-        await SharePlus.instance.share(ShareParams(text: text));
-      case 'image':
-        final boundary = _shotKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-        if (boundary == null) return;
-        final image = await boundary.toImage(pixelRatio: 2.5);
-        final data = await image.toByteData(format: ui.ImageByteFormat.png);
-        image.dispose();
-        if (data == null) return;
-        await SharePlus.instance.share(ShareParams(
-          files: [XFile.fromData(data.buffer.asUint8List(), mimeType: 'image/png', name: 'page.png')],
-          text: question?.fullTitle,
-        ));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(localStoreProvider);
@@ -400,9 +345,7 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
     final note = store.marginNote(answer.id);
     final question = library.question(answer.questionId);
 
-    final sheet = RepaintBoundary(
-      key: _shotKey,
-      child: Container(
+    final sheet = Container(
         color: widget.mine ? null : Colors.transparent,
         padding: const EdgeInsets.only(top: 4, bottom: 4),
         child: Column(
@@ -458,7 +401,6 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
             if (question != null && !widget.mine) const SizedBox(height: 2),
           ],
         ),
-      ),
     );
 
     final body = Column(
@@ -500,19 +442,6 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
                 tooltip: 'Comparer avec ma page',
                 onPressed: widget.onCompare,
                 icon: const Icon(Icons.compare_outlined, size: 21),
-                color: BookColors.inkSoft,
-              ),
-            IconButton(
-              tooltip: 'Copier ou partager',
-              onPressed: _share,
-              icon: const Icon(Icons.ios_share_rounded, size: 20),
-              color: BookColors.inkSoft,
-            ),
-            if (widget.mine)
-              IconButton(
-                tooltip: 'Versions précédentes',
-                onPressed: () => showVersions(context, ref, answer),
-                icon: const Icon(Icons.history_rounded, size: 21),
                 color: BookColors.inkSoft,
               ),
             if (widget.mine) ...[
@@ -689,17 +618,31 @@ class _SideBySide extends StatelessWidget {
 }
 
 /// Page vierge réglée qui invite à écrire.
-class _BlankPage extends StatelessWidget {
-  const _BlankPage({required this.questionId, required this.color});
+class _BlankPage extends ConsumerWidget {
+  const _BlankPage({required this.questionId, required this.color, required this.library});
 
   final int questionId;
   final Color color;
+  final Library library;
+
+  Future<void> _setSkipped(WidgetRef ref, bool skipped) => runBookAction(
+        () async {
+          await ref.read(bookActionsProvider).setSkipped(questionId, skipped);
+          return null;
+        },
+        successFallback: skipped
+            ? 'Question mise de côté : elle compte comme faite pour toi.'
+            : 'La question est de nouveau à écrire.',
+      );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final skipped = library.isSkippedByMe(questionId);
+    // « Pas concerné » : seulement pour les questions du catalogue, dans son propre livre.
+    final canSkip = questionId > 0 && !library.me.isManaged;
     return PaperSheet(
       padding: EdgeInsets.zero,
-      onTap: () => context.openWriter(questionId),
+      onTap: skipped ? null : () => context.openWriter(questionId),
       child: CustomPaint(
         painter: RuledLinesPainter(lineHeight: 30, topOffset: 8, marginColor: color, marginX: 22),
         child: Padding(
@@ -709,18 +652,41 @@ class _BlankPage extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text('Cette page t\'attend…', style: BookText.prose(size: 19, color: BookColors.inkSoft))),
-                  Transform.rotate(angle: 0.6, child: const Icon(Icons.edit, color: BookColors.goldLight, size: 34)),
+                  Expanded(
+                    child: Text(
+                      skipped ? 'Tu n\'es pas concerné par cette question.' : 'Cette page t\'attend…',
+                      style: BookText.prose(size: 19, color: BookColors.inkSoft),
+                    ),
+                  ),
+                  Transform.rotate(
+                    angle: skipped ? 0 : 0.6,
+                    child: Icon(skipped ? Icons.do_not_disturb_on_outlined : Icons.edit, color: BookColors.goldLight, size: 34),
+                  ),
                 ],
               ),
               const SizedBox(height: 30),
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.icon(
-                  onPressed: () => context.openWriter(questionId),
-                  icon: const Icon(Icons.edit_outlined, size: 19),
-                  label: const Text('Écrire ma page'),
-                ),
+              Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (canSkip && !skipped)
+                    TextButton(
+                      onPressed: () => _setSkipped(ref, true),
+                      child: const Text('Je ne suis pas concerné'),
+                    ),
+                  if (skipped)
+                    TextButton(
+                      onPressed: () => _setSkipped(ref, false),
+                      child: const Text('Finalement, je suis concerné'),
+                    ),
+                  FilledButton.icon(
+                    onPressed: () => context.openWriter(questionId),
+                    icon: const Icon(Icons.edit_outlined, size: 19),
+                    label: const Text('Écrire ma page'),
+                  ),
+                ],
               ),
             ],
           ),

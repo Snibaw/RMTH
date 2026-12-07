@@ -264,6 +264,7 @@ class Person {
     this.joinedAt,
     this.role = 'member',
     this.coverPath,
+    this.avatarPath,
     this.coverTitle = '',
     this.birthday,
     this.guardianId,
@@ -285,6 +286,7 @@ class Person {
         joinedAt: joinedAt,
         role: role ?? 'member',
         coverPath: json['cover_path']?.toString(),
+        avatarPath: json['avatar_path']?.toString(),
         coverTitle: asString(json['cover_title']),
         birthday: asDate(json['birthday']),
         guardianId: json['guardian_id']?.toString(),
@@ -314,6 +316,9 @@ class Person {
   /// Couverture du livre (chemin dans le stockage) et son titre.
   final String? coverPath;
   final String coverTitle;
+
+  /// Photo de profil (chemin dans le stockage).
+  final String? avatarPath;
   final DateTime? birthday;
   final UserId? guardianId;
 

@@ -102,11 +102,10 @@ final configProvider = FutureProvider<AppConfig>((ref) async {
 });
 
 class Catalog {
-  const Catalog(this.categories, this.questions, this.packs);
+  const Catalog(this.categories, this.questions);
 
   final List<Category> categories;
   final List<Question> questions;
-  final List<Pack> packs;
 }
 
 final catalogProvider = FutureProvider<Catalog>((ref) async {
@@ -115,9 +114,8 @@ final catalogProvider = FutureProvider<Catalog>((ref) async {
   final results = await Future.wait<Object>([
     api.getCategories(version: version),
     api.getQuestions(version: version),
-    api.getPacks(version: version).catchError((_) => <Pack>[]),
   ]);
-  return Catalog(results[0] as List<Category>, results[1] as List<Question>, results[2] as List<Pack>);
+  return Catalog(results[0] as List<Category>, results[1] as List<Question>);
 });
 
 final answersProvider = FutureProvider<List<Answer>>((ref) async {
@@ -130,10 +128,11 @@ final customQuestionsProvider = FutureProvider<List<Question>>((ref) async {
   return ref.watch(apiProvider).getCustomQuestions();
 });
 
-final myPacksProvider = FutureProvider<Set<int>>((ref) async {
+/// Questions marquées « je ne suis pas concerné ».
+final skippedQuestionsProvider = FutureProvider<Set<int>>((ref) async {
   await ref.watch(_userIdProvider.future);
   try {
-    return await ref.watch(apiProvider).getMyPacks();
+    return await ref.watch(apiProvider).getSkippedQuestions();
   } catch (_) {
     return <int>{};
   }
@@ -220,7 +219,7 @@ final libraryProvider = FutureProvider<Library>((ref) async {
     ref.watch(familiesProvider.future),
     ref.watch(sessionProvider.future),
     ref.watch(customQuestionsProvider.future).catchError((_) => <Question>[]),
-    ref.watch(myPacksProvider.future),
+    ref.watch(skippedQuestionsProvider.future),
   ]);
   final catalog = results[0] as Catalog;
   return Library(
@@ -230,8 +229,7 @@ final libraryProvider = FutureProvider<Library>((ref) async {
     families: results[2] as List<Family>,
     me: results[3] as Person,
     customQuestions: results[4] as List<Question>,
-    packs: catalog.packs,
-    enabledPacks: results[5] as Set<int>,
+    skipped: results[5] as Set<int>,
   );
 });
 
@@ -263,7 +261,7 @@ void retryEverything(WidgetRef ref) {
   ref.invalidate(sessionProvider);
   ref.invalidate(catalogProvider);
   ref.invalidate(customQuestionsProvider);
-  ref.invalidate(myPacksProvider);
+  ref.invalidate(skippedQuestionsProvider);
   ref.invalidate(socialProvider);
   ref.invalidate(activityProvider);
   ref.invalidate(capsulesProvider);
@@ -312,9 +310,10 @@ class BookActions {
     await _reload([answersProvider]);
   }
 
-  Future<void> restoreVersion(int answerId, String text) async {
-    await _api.restoreVersion(answerId, text);
-    await _reload([answersProvider]);
+  /// « Je ne suis pas concerné par cette question » (ou l'inverse).
+  Future<void> setSkipped(int questionId, bool skipped) async {
+    await _api.setSkipped(questionId, skipped);
+    await _reload([skippedQuestionsProvider]);
   }
 
   Future<void> askQuestion(UserId targetId, String text) async {
@@ -352,20 +351,10 @@ class BookActions {
     _ref.invalidate(socialProvider);
   }
 
-  Future<void> setPack(int packId, bool enabled) async {
-    await _api.setPack(packId, enabled);
-    await _reload([myPacksProvider]);
-  }
-
   Future<void> updateProfile(Map<String, Object?> fields, {UserId? forUser}) async {
     await _api.updateProfile(fields, forUser: forUser);
     _ref.invalidate(sessionProvider);
     await _reload([familiesProvider]);
-  }
-
-  Future<void> setGuardian(UserId? guardianId) async {
-    await _api.setGuardian(guardianId);
-    _ref.invalidate(sessionProvider);
   }
 
   Future<void> setMemberRole(int familyId, UserId memberId, String role) async {

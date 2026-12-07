@@ -12,7 +12,7 @@ import '../../state/local_store.dart';
 import '../../state/providers.dart';
 import '../widgets/stamps.dart';
 import 'home_screen.dart' show RibbonProgress;
-import 'settings_screen.dart' show renameMe;
+import 'settings_screen.dart' show editAvatar, renameMe;
 import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
@@ -49,8 +49,8 @@ class ProfileScreen extends ConsumerWidget {
               onRename: isMe ? () => renameMe(context, ref) : null,
               onSettings: isMe ? () => context.push('/reglages') : null,
               onCard: isMe ? () => context.push('/carte') : null,
+              onAvatar: isMe ? () => editAvatar(context, ref) : null,
             ),
-            BookCover(person: person, editable: isMe),
             if (!isMe) ProfileActions(person: person, library: library),
             const SizedBox(height: 20),
             Row(
@@ -163,13 +163,14 @@ class _RichStats extends StatelessWidget {
 
 /// Ex-libris : l'étiquette collée à l'intérieur de la couverture, au nom du propriétaire du livre.
 class _ExLibris extends StatelessWidget {
-  const _ExLibris({required this.person, required this.isMe, this.onRename, this.onSettings, this.onCard});
+  const _ExLibris({required this.person, required this.isMe, this.onRename, this.onSettings, this.onCard, this.onAvatar});
 
   final Person person;
   final bool isMe;
   final VoidCallback? onRename;
   final VoidCallback? onSettings;
   final VoidCallback? onCard;
+  final VoidCallback? onAvatar;
 
   Future<void> _copyId() async {
     await Clipboard.setData(ClipboardData(text: person.readerCode));
@@ -221,7 +222,28 @@ class _ExLibris extends StatelessWidget {
               ],
             ),
             const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 10, horizontal: 50)),
-            PersonAvatar(person: person, size: 80),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                PersonAvatar(person: person, size: 88, onTap: onAvatar),
+                if (onAvatar != null)
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: BookColors.paperLight,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: BookColors.line),
+                        ),
+                        child: const Icon(Icons.photo_camera_outlined, size: 15, color: BookColors.inkSoft),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

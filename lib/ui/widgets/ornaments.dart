@@ -76,7 +76,7 @@ class ChapterLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = 'CHAPITRE ${toRoman(number)}${suffix == null ? '' : '  ·  $suffix'}';
-    return Text(text, style: BookText.label(color: BookColors.deepen(color, 0.3)));
+    return Text(text, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: BookText.label(color: BookColors.deepen(color, 0.3)));
   }
 }
 

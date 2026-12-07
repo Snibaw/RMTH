@@ -227,7 +227,7 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                 onPressed: library.pagesInFamily(family.id) == 0
                     ? null
                     : () {
-                        BookFeedback.play(BookSound.page);
+                        BookFeedback.play(BookSound.bookOpen);
                         context.push('/livre/${family.id}');
                       },
                 icon: const Icon(Icons.auto_stories_rounded),
@@ -257,7 +257,7 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
               Transform.rotate(
                 angle: -0.015,
                 child: Text(
-                  '${active.$1.firstname.isNotEmpty ? active.$1.firstname : active.$1.displayName} a écrit ${active.$2} pages ce mois-ci. Merci pour ces souvenirs !',
+                  '${active.$1.firstname.isNotEmpty ? active.$1.firstname : active.$1.displayName} a écrit ${active.$2} pages ce mois-ci.',
                   textAlign: TextAlign.center,
                   style: BookText.hand(size: 20, color: BookColors.terracotta),
                 ),
@@ -530,7 +530,7 @@ class _AuthorsStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 118,
+      height: 128,
       child: ListView(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
@@ -542,7 +542,7 @@ class _AuthorsStrip extends StatelessWidget {
               selected: member.id == selected,
               dimmed: selected != null && member.id != selected,
               onTap: () => onSelect(member.id),
-              child: PersonAvatar(person: member, size: 54),
+              child: PersonAvatar(person: member, size: 68),
             ),
           _Portrait(
             label: 'Inviter',
@@ -551,14 +551,14 @@ class _AuthorsStrip extends StatelessWidget {
             dimmed: false,
             onTap: onInvite,
             child: Container(
-              width: 54,
-              height: 54,
+              width: 68,
+              height: 68,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: BookColors.paperLight,
                 border: Border.all(color: BookColors.rose.withValues(alpha: 0.7), width: 1.6),
               ),
-              child: const Icon(Icons.person_add_alt_1_rounded, color: BookColors.rose, size: 24),
+              child: const Icon(Icons.person_add_alt_1_rounded, color: BookColors.rose, size: 28),
             ),
           ),
         ],
@@ -593,28 +593,18 @@ class _Portrait extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         opacity: dimmed ? 0.45 : 1,
         child: SizedBox(
-          width: 78,
+          width: 86,
           child: Column(
             children: [
-              // Petit polaroïd légèrement incliné.
-              Transform.rotate(
-                angle: (label.hashCode % 7 - 3) * 0.018,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  alignment: Alignment.topCenter,
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        border: Border.all(color: selected ? BookColors.rose : BookColors.line, width: selected ? 2 : 1),
-                        boxShadow: [BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.15), blurRadius: 4, offset: const Offset(1, 2))],
-                      ),
-                      child: child,
-                    ),
-                  ],
+              // Le rond seul, entouré de rose quand il est choisi.
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: selected ? BookColors.rose : Colors.transparent, width: 2.5),
                 ),
+                child: child,
               ),
               const SizedBox(height: 4),
               Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BookText.body(size: 14.5).copyWith(fontWeight: FontWeight.w600)),

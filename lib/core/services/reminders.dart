@@ -107,8 +107,6 @@ abstract final class Reminders {
       final at = tz.TZDateTime(tz.local, day.year, day.month, day.day, settings.reminderHour, settings.reminderMinute);
       if (!at.isAfter(now)) continue;
       if (i == 0 && todayWritten) continue;
-      // Rappel doux : rien tant que la dernière page date de moins de 3 jours.
-      if (settings.gentleReminder && lastWritten != null && at.isBefore(lastWritten.add(const Duration(days: 3)))) continue;
       await _plugin.zonedSchedule(
         id: _dailyBase + i,
         scheduledDate: at,

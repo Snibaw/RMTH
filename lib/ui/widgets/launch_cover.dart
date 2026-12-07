@@ -7,8 +7,11 @@ import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../state/providers.dart';
 
-/// Couverture du livre au lancement. Elle pivote sur sa reliure (à gauche) en s'ouvrant :
-/// on touche n'importe où, ou on la tire du doigt de droite à gauche.
+/// Ouverture du livre au lancement, en trois temps :
+/// 1. le ruban noué autour du livre se défait (le nœud tourne, les deux brins glissent hors de l'écran) ;
+/// 2. la couverture pivote sur sa reliure et un nuage de poussière dorée s'échappe du livre ;
+/// 3. trois pages s'effeuillent d'affilée avant de découvrir l'accueil.
+/// On touche n'importe où, ou on tire la couverture du doigt de droite à gauche.
 class LaunchCover extends ConsumerStatefulWidget {
   const LaunchCover({super.key, required this.onOpened});
 
@@ -19,12 +22,26 @@ class LaunchCover extends ConsumerStatefulWidget {
 }
 
 class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(vsync: this)
+  static const _total = Duration(milliseconds: 2600);
+
+  // Les trois temps de l'animation, sur une échelle de 0 à 1.
+  static const _ribbonEnd = 0.17;
+  static const _coverStart = 0.15;
+  static const _coverEnd = 0.56;
+  static const _pages = 3;
+  static const _pageStart = 0.5;
+  static const _pageStep = 0.12;
+  static const _pageLength = 0.22;
+
+  late final AnimationController _controller = AnimationController(vsync: this, duration: _total)
+    ..addListener(_sounds)
     ..addStatusListener((status) {
       if (status == AnimationStatus.completed) widget.onOpened();
     });
 
-  bool _played = false;
+  bool _started = false;
+  bool _coverSounded = false;
+  int _pagesSounded = 0;
 
   @override
   void dispose() {
@@ -32,43 +49,56 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
     super.dispose();
   }
 
-  void _feedback() {
-    if (_played) return;
-    _played = true;
-    BookFeedback.play(BookSound.page);
-    BookFeedback.light();
+  static double _interval(double t, double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0);
+
+  /// Un bruit pour la couverture, puis un par page qui tourne.
+  void _sounds() {
+    final t = _controller.value;
+    if (!_started && t > 0) {
+      _started = true;
+      BookFeedback.light();
+    }
+    if (!_coverSounded && t >= _coverStart) {
+      _coverSounded = true;
+      BookFeedback.play(BookSound.bookOpen);
+    }
+    while (_pagesSounded < _pages && t >= _pageStart + _pagesSounded * _pageStep) {
+      _pagesSounded++;
+      BookFeedback.pageTurn();
+    }
   }
 
   void _open({double velocity = 0}) {
-    _feedback();
     if (BookMotion.none) {
+      BookFeedback.play(BookSound.bookOpen);
       widget.onOpened();
       return;
     }
     final remaining = 1 - _controller.value;
-    final base = BookMotion.scaled(const Duration(milliseconds: 1250)).inMilliseconds;
     final fast = velocity.abs() > 600;
     _controller.animateTo(
       1,
-      duration: Duration(milliseconds: math.max(1, (base * remaining * (fast ? 0.6 : 1)).round())),
-      curve: _controller.value == 0 ? Curves.easeInOutSine : Curves.easeOutCubic,
+      duration: Duration(milliseconds: math.max(1, (_total.inMilliseconds * remaining * (fast ? 0.7 : 1)).round())),
+      curve: Curves.linear,
     );
   }
 
   void _dragUpdate(DragUpdateDetails details, double width) {
     if (BookMotion.none) return;
-    _feedback();
-    _controller.value = (_controller.value - details.primaryDelta! / (width * 0.8)).clamp(0.0, 1.0);
+    // Le doigt mène le ruban et la couverture ; une fois lâchée, la suite se joue seule.
+    final next = _controller.value - details.primaryDelta! / (width * 1.6);
+    _controller.value = next.clamp(0.0, _coverEnd);
   }
 
   void _dragEnd(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
-    if (BookMotion.none || velocity < -250 || _controller.value > 0.3) {
+    if (BookMotion.none || velocity < -250 || _controller.value > 0.12) {
       _open(velocity: velocity);
     } else {
-      // Pas assez tirée : la couverture retombe doucement.
+      // Pas assez tirée : tout retombe doucement.
       _controller.animateTo(0, duration: const Duration(milliseconds: 420), curve: Curves.easeOutBack);
-      _played = false;
+      _started = false;
+      _coverSounded = false;
     }
   }
 
@@ -76,67 +106,250 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
   Widget build(BuildContext context) {
     final me = ref.watch(sessionProvider).valueOrNull;
     final name = me == null ? '' : (me.firstname.isNotEmpty ? me.displayName : '');
+    final cover = Material(type: MaterialType.transparency, child: _Cover(name: name));
     return Positioned.fill(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final width = constraints.maxWidth;
+          final size = constraints.biggest;
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => _open(),
-            onHorizontalDragUpdate: (d) => _dragUpdate(d, width),
+            onHorizontalDragUpdate: (d) => _dragUpdate(d, size.width),
             onHorizontalDragEnd: _dragEnd,
             child: AnimatedBuilder(
               animation: _controller,
-              builder: (context, child) {
+              builder: (context, _) {
                 final t = _controller.value;
-                final angle = t * math.pi * 0.5;
-                // Ombre portée par la couverture sur la première page, qui s'efface en l'ouvrant.
-                final shade = (1 - t) * 0.35;
+                final ribbon = Curves.easeInCubic.transform(_interval(t, 0, _ribbonEnd));
+                final open = Curves.easeInOutSine.transform(_interval(t, _coverStart, _coverEnd));
+                final dust = _interval(t, _coverStart + 0.05, 0.95);
                 return Stack(
                   fit: StackFit.expand,
                   children: [
-                    IgnorePointer(child: ColoredBox(color: BookColors.leatherDark.withValues(alpha: shade))),
-                    Transform(
-                      alignment: Alignment.centerLeft,
-                      transform: Matrix4.identity()
-                        // Perspective douce, proportionnelle à la largeur : la couverture pivote sur
-                        // sa reliure et s'éloigne vers la gauche sans se déformer.
-                        ..setEntry(3, 2, 0.5 / width)
-                        ..rotateY(angle),
-                      child: Opacity(
-                        opacity: t < 0.82 ? 1 : (1 - (t - 0.82) / 0.18).clamp(0.0, 1.0),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            child!,
-                            // La lumière glisse sur la toile quand la couverture pivote.
-                            IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Colors.white.withValues(alpha: 0.10 * math.sin(angle)),
-                                      Colors.black.withValues(alpha: 0.28 * math.sin(angle)),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                    // Les pages qui s'effeuillent, la plus profonde en dessous.
+                    for (var i = _pages - 1; i >= 0; i--)
+                      _turning(
+                        size,
+                        Curves.easeInOutCubic.transform(
+                          _interval(t, _pageStart + i * _pageStep, _pageStart + i * _pageStep + _pageLength),
                         ),
+                        _LoosePage(seed: i),
+                        maxAngle: math.pi * 0.5,
                       ),
-                    ),
+                    if (open < 1) _turning(size, open, cover, maxAngle: math.pi * 0.5, cover: true),
+                    if (dust > 0 && dust < 1)
+                      IgnorePointer(child: CustomPaint(painter: _DustBurstPainter(dust), size: size)),
+                    if (ribbon < 1) IgnorePointer(child: _Ribbon(progress: ribbon, size: size)),
                   ],
                 );
               },
-              // Hors de l'appli (posée par-dessus), il faut un Material pour un texte sans soulignement.
-              child: Material(type: MaterialType.transparency, child: _Cover(name: name)),
             ),
           );
         },
       ),
     );
   }
+
+  /// Une feuille (ou la couverture) qui pivote sur la reliure, à gauche.
+  Widget _turning(Size size, double p, Widget child, {required double maxAngle, bool cover = false}) {
+    if (p >= 1) return const SizedBox.shrink();
+    final angle = p * maxAngle;
+    final light = math.sin(angle);
+    return Transform(
+      alignment: Alignment.centerLeft,
+      transform: Matrix4.identity()
+        ..setEntry(3, 2, (cover ? 0.5 : 0.8) / size.width)
+        ..rotateY(angle),
+      child: Opacity(
+        opacity: p < 0.85 ? 1 : (1 - (p - 0.85) / 0.15).clamp(0.0, 1.0),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            child,
+            // La lumière glisse sur la feuille quand elle se soulève.
+            IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.white.withValues(alpha: 0.10 * light),
+                      Colors.black.withValues(alpha: (cover ? 0.28 : 0.16) * light),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Une page de garde : papier crème, filet doré et quelques lignes de texte estompées.
+class _LoosePage extends StatelessWidget {
+  const _LoosePage({required this.seed});
+
+  final int seed;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Color.lerp(BookColors.paper, BookColors.paperLight, seed / 3)!,
+        border: const Border(left: BorderSide(color: BookColors.paperEdge, width: 2)),
+      ),
+      child: CustomPaint(painter: _PageLinesPainter(seed)),
+    );
+  }
+}
+
+class _PageLinesPainter extends CustomPainter {
+  const _PageLinesPainter(this.seed);
+
+  final int seed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final random = math.Random(seed * 17 + 3);
+    final ink = Paint()..color = BookColors.inkSoft.withValues(alpha: 0.13);
+    const left = 34.0;
+    final width = size.width - left - 30;
+    var y = size.height * 0.16;
+    canvas.drawRRect(
+      RRect.fromLTRBR(left, y, left + width * 0.5, y + 14, const Radius.circular(7)),
+      Paint()..color = BookColors.ink.withValues(alpha: 0.18),
+    );
+    y += 46;
+    while (y < size.height * 0.86) {
+      for (var i = 0; i < 5 && y < size.height * 0.86; i++) {
+        final w = i == 4 ? width * (0.3 + random.nextDouble() * 0.3) : width - random.nextDouble() * 20;
+        canvas.drawRRect(RRect.fromLTRBR(left, y, left + w, y + 7, const Radius.circular(3.5)), ink);
+        y += 22;
+      }
+      y += 16;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PageLinesPainter oldDelegate) => oldDelegate.seed != seed;
+}
+
+/// Le ruban rose noué autour du livre : le nœud tourne et rétrécit, les brins filent en haut et en bas.
+class _Ribbon extends StatelessWidget {
+  const _Ribbon({required this.progress, required this.size});
+
+  final double progress;
+  final Size size;
+
+  static const _color = Color(0xFFD9A3A8);
+  static const _shade = Color(0xFFB97F86);
+
+  @override
+  Widget build(BuildContext context) {
+    final x = size.width * 0.8;
+    final slide = progress * size.height * 0.75;
+    const band = 26.0;
+    Widget strand({required bool top}) => Positioned(
+          left: x - band / 2,
+          width: band,
+          top: top ? -slide : size.height / 2 + slide,
+          height: size.height / 2,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [_shade, _color, _color, _shade], stops: [0, 0.3, 0.7, 1]),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 6, offset: const Offset(2, 0))],
+            ),
+          ),
+        );
+    return Stack(
+      children: [
+        strand(top: true),
+        strand(top: false),
+        Positioned(
+          left: x - 60,
+          top: size.height / 2 - 40,
+          width: 120,
+          height: 80,
+          child: Opacity(
+            opacity: (1 - progress * 1.4).clamp(0.0, 1.0),
+            child: Transform.rotate(
+              angle: progress * math.pi * 0.9,
+              child: Transform.scale(scale: 1 - progress * 0.6, child: const CustomPaint(painter: _BowPainter(_color, _shade))),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BowPainter extends CustomPainter {
+  const _BowPainter(this.color, this.shade);
+
+  final Color color;
+  final Color shade;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final fill = Paint()..color = color;
+    final line = Paint()
+      ..color = shade
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    canvas.drawShadow(Path()..addOval(Rect.fromCenter(center: c, width: 100, height: 50)), Colors.black, 4, false);
+    for (final dir in [-1.0, 1.0]) {
+      final loop = Path()
+        ..moveTo(c.dx, c.dy)
+        ..cubicTo(c.dx + dir * 30, c.dy - 40, c.dx + dir * 60, c.dy - 18, c.dx + dir * 50, c.dy + 4)
+        ..cubicTo(c.dx + dir * 44, c.dy + 18, c.dx + dir * 20, c.dy + 10, c.dx, c.dy)
+        ..close();
+      canvas.drawPath(loop, fill);
+      canvas.drawPath(loop, line);
+      final tail = Path()
+        ..moveTo(c.dx, c.dy)
+        ..lineTo(c.dx + dir * 26, c.dy + 38)
+        ..lineTo(c.dx + dir * 14, c.dy + 34)
+        ..lineTo(c.dx + dir * 4, c.dy + 40)
+        ..close();
+      canvas.drawPath(tail, fill);
+      canvas.drawPath(tail, line);
+    }
+    canvas.drawCircle(c, 9, Paint()..color = shade);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Poussière dorée qui s'échappe du livre quand la couverture s'ouvre.
+class _DustBurstPainter extends CustomPainter {
+  _DustBurstPainter(this.t);
+
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final random = math.Random(11);
+    final paint = Paint();
+    final ease = Curves.easeOutCubic.transform(t);
+    for (var i = 0; i < 46; i++) {
+      final origin = Offset(size.width * (0.05 + random.nextDouble() * 0.35), size.height * (0.15 + random.nextDouble() * 0.7));
+      final angle = -math.pi / 2 + (random.nextDouble() - 0.35) * math.pi * 0.9;
+      final speed = size.width * (0.25 + random.nextDouble() * 0.55);
+      final drift = Offset(math.cos(angle), math.sin(angle)) * speed * ease;
+      final wobble = math.sin(t * math.pi * 4 + i) * 6;
+      final pos = origin + drift + Offset(wobble, -size.height * 0.08 * t);
+      final fade = t < 0.15 ? t / 0.15 : (1 - t) / 0.85;
+      final twinkle = 0.6 + 0.4 * math.sin(t * 30 + i * 1.7);
+      paint.color = (i.isEven ? const Color(0xFFFFE6A8) : const Color(0xFFF6D6D9)).withValues(alpha: (0.85 * fade * twinkle).clamp(0.0, 1.0));
+      canvas.drawCircle(pos, 1.2 + random.nextDouble() * 2.6, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DustBurstPainter oldDelegate) => oldDelegate.t != t;
 }
 
 /// La couverture : une toile bleu ardoise, une reliure plus sombre à gauche, et une étiquette crème.
