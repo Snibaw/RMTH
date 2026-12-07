@@ -10,9 +10,10 @@ import '../../state/providers.dart';
 
 /// Ouverture du livre au lancement, en trois temps :
 /// 1. le ruban noué autour du livre se défait (le nœud tourne, les deux brins glissent hors de l'écran) ;
-/// 2. la couverture pivote sur sa reliure et un nuage de poussière dorée s'échappe du livre ;
+/// 2. la première page (page de titre) se soulève et se courbe comme du papier, et un nuage
+///    de poussière dorée s'échappe du livre ;
 /// 3. trois pages s'effeuillent d'affilée avant de découvrir l'accueil.
-/// On touche n'importe où, ou on tire la couverture du doigt de droite à gauche.
+/// On touche n'importe où, ou on tire la page du doigt de droite à gauche.
 class LaunchCover extends ConsumerStatefulWidget {
   const LaunchCover({super.key, required this.onOpened});
 
@@ -86,7 +87,7 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
 
   void _dragUpdate(DragUpdateDetails details, double width) {
     if (BookMotion.none) return;
-    // Le doigt mène le ruban et la couverture ; une fois lâchée, la suite se joue seule.
+    // Le doigt mène le ruban et la première page ; une fois lâchée, la suite se joue seule.
     final next = _controller.value - details.primaryDelta! / (width * 1.6);
     _controller.value = next.clamp(0.0, _coverEnd);
   }
@@ -128,7 +129,7 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
                   fit: StackFit.expand,
                   children: [
                     // Les pages qui s'effeuillent, la plus profonde en dessous.
-                    // Les feuilles se courbent comme du papier ; seule la couverture reste rigide.
+                    // Toutes les feuilles, première page comprise, se courbent comme du papier.
                     for (var i = _pages - 1; i >= 0; i--)
                       _curling(
                         size,
@@ -137,7 +138,7 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
                         ),
                         _LoosePage(seed: i),
                       ),
-                    if (open < 1) _turning(size, open, cover, maxAngle: math.pi * 0.5, cover: true),
+                    _curling(size, open, cover),
                     if (dust > 0 && dust < 1)
                       IgnorePointer(child: CustomPaint(painter: _DustBurstPainter(dust), size: size)),
                     if (ribbon < 1) IgnorePointer(child: _Ribbon(progress: ribbon, size: size)),
@@ -162,41 +163,6 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
         ClipPath(clipper: _UnturnedClipper(curl), child: child),
         IgnorePointer(child: CustomPaint(painter: CurlPainter(curl), size: size)),
       ],
-    );
-  }
-
-  /// La couverture, rigide, qui pivote sur la reliure, à gauche.
-  Widget _turning(Size size, double p, Widget child, {required double maxAngle, bool cover = false}) {
-    if (p >= 1) return const SizedBox.shrink();
-    final angle = p * maxAngle;
-    final light = math.sin(angle);
-    return Transform(
-      alignment: Alignment.centerLeft,
-      transform: Matrix4.identity()
-        ..setEntry(3, 2, (cover ? 0.5 : 0.8) / size.width)
-        ..rotateY(angle),
-      child: Opacity(
-        opacity: p < 0.85 ? 1 : (1 - (p - 0.85) / 0.15).clamp(0.0, 1.0),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            child,
-            // La lumière glisse sur la feuille quand elle se soulève.
-            IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.white.withValues(alpha: 0.10 * light),
-                      Colors.black.withValues(alpha: (cover ? 0.28 : 0.16) * light),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -383,7 +349,8 @@ class _DustBurstPainter extends CustomPainter {
   bool shouldRepaint(_DustBurstPainter oldDelegate) => oldDelegate.t != t;
 }
 
-/// La couverture : une toile bleu ardoise, une reliure plus sombre à gauche, et une étiquette crème.
+/// La première page du livre : une page de titre en papier crème, avec un filet doré
+/// et une étiquette au centre. Elle se tourne comme les autres feuilles, sans raideur.
 class _Cover extends StatelessWidget {
   const _Cover({required this.name});
 
@@ -391,60 +358,52 @@ class _Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const cloth = Color(0xFF5E7586);
-    const clothDeep = Color(0xFF4A5F6F);
-    const gilt = Color(0xFFF3DDB3);
-    const label = Color(0xFFFFF8EA);
     return DecoratedBox(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF7189A0), cloth, clothDeep],
-          stops: [0, 0.55, 1],
+          colors: [BookColors.paperLight, BookColors.paper, BookColors.paperShade],
+          stops: [0, 0.6, 1],
         ),
+        border: Border(left: BorderSide(color: BookColors.paperEdge, width: 2)),
       ),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const CustomPaint(painter: _ClothPainter()),
-          // Reliure : bande plus sombre avec deux nervures et une couture.
-          Positioned(
+          // Ombre douce de la reliure, à gauche.
+          const Positioned(
             left: 0,
             top: 0,
             bottom: 0,
-            width: 34,
+            width: 30,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [clothDeep.withValues(alpha: 1), const Color(0xFF53697A), clothDeep.withValues(alpha: 0.0)],
-                  stops: const [0, 0.7, 1],
-                ),
+                gradient: LinearGradient(colors: [Color(0x1F6E5241), Color(0x006E5241)]),
               ),
-              child: const CustomPaint(painter: _StitchPainter()),
             ),
           ),
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(58, 30, 30, 30),
+              padding: const EdgeInsets.fromLTRB(46, 30, 30, 30),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  border: Border.all(color: gilt.withValues(alpha: 0.75), width: 1.2),
+                  border: Border.all(color: BookColors.gold.withValues(alpha: 0.7), width: 1.2),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
                   children: [
                     const Spacer(flex: 3),
-                    // Étiquette crème collée au centre, comme sur un album de famille.
+                    // Étiquette au centre, comme sur un album de famille.
                     Container(
                       margin: const EdgeInsets.symmetric(horizontal: 26),
                       padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
                       decoration: BoxDecoration(
-                        color: label,
+                        color: const Color(0xFFFFFBF2),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: BookColors.goldLight, width: 1),
                         boxShadow: [
-                          BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.22), blurRadius: 14, offset: const Offset(0, 6)),
+                          BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.14), blurRadius: 12, offset: const Offset(0, 5)),
                         ],
                       ),
                       child: Column(
@@ -476,9 +435,9 @@ class _Cover extends StatelessWidget {
                         ],
                       ),
                     ),
-                    // L'invitation se pose au début du tiers bas de la couverture.
+                    // L'invitation se pose au début du tiers bas de la page.
                     const Spacer(flex: 2),
-                    const _BobbingHint(color: label),
+                    const _BobbingHint(color: BookColors.inkSoft),
                     const Spacer(flex: 3),
                   ],
                 ),
@@ -489,54 +448,6 @@ class _Cover extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Grain très léger de la toile.
-class _ClothPainter extends CustomPainter {
-  const _ClothPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.05)
-      ..strokeWidth = 1;
-    for (double y = 0; y < size.height; y += 4) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
-    }
-    paint.color = Colors.black.withValues(alpha: 0.025);
-    for (double x = 0; x < size.width; x += 5) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// Couture et nervures de la reliure.
-class _StitchPainter extends CustomPainter {
-  const _StitchPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stitch = Paint()
-      ..color = const Color(0xFFF3DDB3).withValues(alpha: 0.7)
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round;
-    final x = size.width - 8;
-    for (double y = 12; y < size.height - 12; y += 14) {
-      canvas.drawLine(Offset(x, y), Offset(x, y + 7), stitch);
-    }
-    final rib = Paint()
-      ..color = Colors.black.withValues(alpha: 0.10)
-      ..strokeWidth = 3;
-    for (final f in [0.18, 0.82]) {
-      canvas.drawLine(Offset(0, size.height * f), Offset(size.width - 12, size.height * f), rib);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// « Appuie n'importe où pour commencer », qui flotte doucement de haut en bas.
