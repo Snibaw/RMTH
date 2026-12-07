@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
 /// [page] : une page qui tourne ; [bookOpen] : le livre qu'on ouvre ; [stamp] : le tampon posé sur
@@ -125,7 +126,12 @@ abstract final class BookFeedback {
     }
   }
 
+  /// Pour les tests : appelé à chaque son demandé, même quand les sons sont coupés.
+  @visibleForTesting
+  static void Function(BookSound sound)? debugOnPlay;
+
   static Future<void> play(BookSound sound) async {
+    debugOnPlay?.call(sound);
     if (!sounds) return;
     final file = _file(sound);
     try {
