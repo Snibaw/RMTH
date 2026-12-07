@@ -8,6 +8,7 @@ import '../../data/library.dart';
 import '../../data/models/models.dart';
 import '../../state/local_store.dart';
 import 'avatars.dart';
+import 'media.dart' show AnswerMediaIcons;
 import 'ornaments.dart';
 import 'paper.dart';
 
@@ -82,6 +83,8 @@ class MemoryCard extends ConsumerWidget {
                     style: BookText.body(size: 14.5).copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
+                AnswerMediaIcons(answerId: answer.id),
+                const SizedBox(width: 10),
                 Text(relativeFrenchDate(answer.lastUpdated), style: BookText.caption(size: 13)),
               ],
             ),

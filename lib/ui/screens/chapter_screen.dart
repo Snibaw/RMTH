@@ -15,6 +15,7 @@ import 'home_screen.dart' show RibbonProgress;
 import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/page_swipe.dart';
+import '../widgets/media.dart' show AnswerMediaIcons;
 import '../widgets/paper.dart';
 
 class ChapterScreen extends ConsumerWidget {
@@ -240,6 +241,7 @@ class _QuestionEntry extends StatelessWidget {
             Row(
               children: [
                 AvatarStack(people: library.authorsOf(question.id), size: 26),
+                if (preview != null) ...[const SizedBox(width: 10), AnswerMediaIcons(answerId: preview.id)],
                 const Spacer(),
                 Text('p. $page', style: BookText.caption(size: 13.5, color: BookColors.inkFaint)),
               ],
