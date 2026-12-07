@@ -92,7 +92,8 @@ jobs:
       # Numéro de version unique : celui de pubspec.yaml (affiché dans Réglages et dans la Release).
       - if: env.HAS_KEY == 'true'
         name: Version
-        run: echo "APP_VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')" >> "$GITHUB_ENV"
+        run: |
+          echo "APP_VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')" >> "$GITHUB_ENV"
 
       - if: env.HAS_KEY == 'true'
         name: Build APK
