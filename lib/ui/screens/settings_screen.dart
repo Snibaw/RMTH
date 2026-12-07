@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/app_info.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/services/reminders.dart';
 import '../../core/theme/book_theme.dart';
@@ -22,7 +23,7 @@ import '../widgets/book_page.dart';
 import '../widgets/book_rows.dart';
 import '../widgets/ornaments.dart';
 
-const appVersion = '0.3.0';
+export '../../core/app_info.dart' show appVersion;
 
 /// Réglages : le compte, le confort de lecture, les rappels et les données.
 class SettingsScreen extends ConsumerWidget {
@@ -34,6 +35,7 @@ class SettingsScreen extends ConsumerWidget {
     final notifier = ref.read(settingsProvider.notifier);
     final library = ref.watch(libraryProvider).valueOrNull;
     final me = ref.watch(sessionProvider).valueOrNull;
+    final isAdmin = ref.watch(isAppAdminProvider).valueOrNull ?? false;
 
     void set(AppSettings Function(AppSettings s) change) {
       BookFeedback.tap();
@@ -169,6 +171,16 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: (v) => set((s) => s.copyWith(haptics: v)),
           ),
 
+          if (isAdmin) ...[
+            const _Section('Administration'),
+            _Tile(
+              icon: Icons.flag_outlined,
+              title: 'Signalements',
+              subtitle: 'Petits mots signalés, plantages et place utilisée',
+              onTap: () => context.push('/signalements'),
+            ),
+          ],
+
           const _Section('Données'),
           _Tile(
             icon: Icons.refresh_rounded,
@@ -207,6 +219,12 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Une idée, un souci ?',
             subtitle: 'Écrire à l\'équipe',
             onTap: () => sendFeedback(context, ref),
+          ),
+          _Tile(
+            icon: Icons.info_outline_rounded,
+            title: 'À propos',
+            subtitle: 'Confidentialité, conditions d\'utilisation, contact',
+            onTap: () => context.push('/a-propos'),
           ),
           _Tile(
             icon: Icons.delete_sweep_outlined,

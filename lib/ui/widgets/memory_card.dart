@@ -60,7 +60,7 @@ class MemoryCard extends ConsumerWidget {
             Text(question.fullTitle, style: BookText.question(size: 19.5)),
             const SizedBox(height: 8),
             HighlightedText(
-              excerptAround(answer.text, highlight),
+              excerptAround(answer.preview, highlight),
               query: highlight,
               maxLines: 3,
               style: BookText.prose(size: 15.5, color: BookColors.inkSoft),

@@ -11,8 +11,8 @@ abstract final class BookColors {
 
   // Encre brune adoucie plutôt que noire.
   static const ink = Color(0xFF4A3D35);
-  static const inkSoft = Color(0xFF7D6C60);
-  static const inkFaint = Color(0xFFAD9C8B);
+  static const inkSoft = Color(0xFF67574C); // contraste ≥ 4,5:1 sur le papier
+  static const inkFaint = Color(0xFF928170); // contraste ≥ 3:1 (indications, détails)
 
   static const gold = Color(0xFFC3936A);
   static const goldLight = Color(0xFFE6CDA8);

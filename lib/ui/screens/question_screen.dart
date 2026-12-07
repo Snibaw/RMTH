@@ -12,6 +12,7 @@ import '../../core/utils/formatters.dart';
 import '../../data/library.dart';
 import '../../data/models/models.dart';
 import '../../state/local_store.dart';
+import '../../state/outbox.dart';
 import '../../state/providers.dart';
 import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
@@ -70,6 +71,12 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
     });
     // Les pages de la famille ouvertes ici ne sont plus « nouvelles ».
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Une capsule qui s'ouvre sous nos yeux : le sceau de cire craque.
+      final store = ref.read(localStoreProvider);
+      final opened = widget.library
+          .othersAnswersFor(widget.question.id)
+          .any((a) => a.sealedUntil != null && !a.isSealed && isNewAnswer(a, store));
+      if (opened) BookFeedback.play(BookSound.wax);
       ref.read(localStoreProvider).markSeen([
         for (final a in widget.library.othersAnswersFor(widget.question.id)) (a.id, a.lastUpdated),
       ]);
@@ -121,16 +128,13 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
     final next = index >= 0 && index < library.questions.length - 1 ? library.questions[index + 1] : null;
     final compared = _compareWith == null ? null : others.where((a) => a.userId == _compareWith).firstOrNull;
 
-    final content = BookPage(
-      backLabel: category?.title ?? 'Retour',
-      tint: category?.pageColor,
-      onRefresh: () => refreshBook(ref),
-      bottom: PageTurnerBar(
-        color: color,
-        onPrevious: previous == null ? null : () => _goTo(previous, back: true),
-        onNext: next == null ? null : () => _goTo(next, back: false),
-      ),
-      children: [
+    final waiting = ref.watch(outboxProvider).pendingFor(question.id);
+    final turner = PageTurnerBar(
+      color: color,
+      onPrevious: previous == null ? null : () => _goTo(previous, back: true),
+      onNext: next == null ? null : () => _goTo(next, back: false),
+    );
+    final children = <Widget>[
         ChapterLabel(chapter, suffix: 'PAGE $page', color: color),
         const SizedBox(height: 10),
         Text(question.fullTitle, style: BookText.display(size: 30)),
@@ -188,6 +192,7 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
           ),
         ],
         const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 22)),
+        if (waiting != null) _WaitingPage(page: waiting, color: color),
         if (compared != null && mine != null)
           _SideBySide(mine: mine, other: compared, library: library, color: color, onClose: () => setState(() => _compareWith = null))
         else if (mine != null)
@@ -199,8 +204,11 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
             speaking: _speaking == mine.id,
             onSpeak: () => _speak(mine),
           )
-        else
+        else if (waiting == null)
           _BlankPage(questionId: question.id, color: color, library: library),
+    ];
+    // Sur une tablette en paysage : double page, la question et ma page à gauche, la famille à droite.
+    final family = <Widget>[
         if (library.othersAnswersFor(question.id).isNotEmpty) ...[
           const OrnamentDivider(label: 'La famille raconte', padding: EdgeInsets.only(top: 34, bottom: 14)),
           if (library.families.length > 1)
@@ -233,8 +241,59 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
             child: EmptyNote('Personne d\'autre n\'a encore écrit cette page.'),
           ),
         PageFooter(page),
-      ],
-    );
+    ];
+
+    final spread = MediaQuery.sizeOf(context).width >= 900;
+    final Widget content;
+    if (spread) {
+      content = Column(
+        children: [
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: BookPage(
+                    backLabel: category?.title ?? 'Retour',
+                    tint: category?.pageColor,
+                    onRefresh: () => refreshBook(ref),
+                    children: children,
+                  ),
+                ),
+                // La reliure entre les deux pages.
+                Container(
+                  width: 18,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [
+                      Colors.transparent,
+                      BookColors.leatherDark.withValues(alpha: 0.16),
+                      Colors.transparent,
+                    ]),
+                  ),
+                ),
+                Expanded(
+                  child: BookPage(
+                    tint: category?.pageColor,
+                    onRefresh: () => refreshBook(ref),
+                    padding: const EdgeInsets.fromLTRB(22, 70, 26, 28),
+                    children: family.isEmpty ? const [SizedBox.shrink()] : family,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ColoredBox(color: category?.pageColor ?? BookColors.paper, child: turner),
+        ],
+      );
+    } else {
+      content = BookPage(
+        backLabel: category?.title ?? 'Retour',
+        tint: category?.pageColor,
+        onRefresh: () => refreshBook(ref),
+        bottom: turner,
+        children: [...children, ...family],
+      );
+    }
 
     // Glisser vers la gauche : page suivante ; vers la droite : page précédente.
     return HorizontalPageSwipe(
@@ -313,10 +372,9 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
       destructive: true,
     );
     if (!confirmed) return;
-    if (BookMotion.full) {
-      BookFeedback.play(BookSound.envelope);
-      await _tear.forward();
-    }
+    // Un bruit de papier qu'on déchire donne du poids au geste.
+    BookFeedback.play(BookSound.tear);
+    if (BookMotion.full) await _tear.forward();
     final ok = await runBookAction(
       () => ref.read(bookActionsProvider).deleteAnswer(widget.answer.id),
       successFallback: 'Page arrachée.',
@@ -381,7 +439,10 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
                 ),
               ),
             const SizedBox(height: 12),
-            IlluminatedDropCap(text: answer.text, style: BookText.prose(size: widget.mine ? 17.5 : 16.5), color: widget.color),
+            if (answer.isVoiceOnly)
+              _ToldAloudLabel(color: widget.color)
+            else
+              IlluminatedDropCap(text: answer.text, style: BookText.prose(size: widget.mine ? 17.5 : 16.5), color: widget.color),
             AnswerMeta(answer: answer, library: library),
             AnswerMedia(answerId: answer.id),
             const SizedBox(height: 10),
@@ -424,6 +485,7 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 2,
           children: [
+            if (!answer.isVoiceOnly)
             IconButton(
               tooltip: widget.speaking ? 'Arrêter la lecture' : 'Écouter la page',
               onPressed: widget.onSpeak,
@@ -482,6 +544,80 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Mention des pages racontées plutôt qu'écrites.
+class _ToldAloudLabel extends StatelessWidget {
+  const _ToldAloudLabel({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = BookColors.deepen(color, 0.45);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Icon(Icons.record_voice_over_outlined, size: 22, color: ink),
+          const SizedBox(width: 8),
+          Text(Answer.toldAloudLabel, style: BookText.hand(size: 24, color: ink)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Page enregistrée sans réseau : elle attend sur le téléphone avant de partir dans le livre.
+class _WaitingPage extends ConsumerWidget {
+  const _WaitingPage({required this.page, required this.color});
+
+  final PageToSend page;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(
+        color: BookColors.paperLight,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: BookColors.gold.withValues(alpha: 0.7), width: 1.4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.schedule_send_outlined, size: 20, color: BookColors.leather),
+              const SizedBox(width: 8),
+              Expanded(child: Text('En attente d\'envoi', style: BookText.label(size: 12, color: BookColors.leather))),
+              TextButton(
+                onPressed: () async {
+                  final sent = await ref.read(outboxProvider).flush();
+                  showBookToast(sent > 0 ? 'Ta page est partie dans le livre.' : 'Toujours pas de réseau : on réessaiera tout seuls.');
+                },
+                child: const Text('Réessayer'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            page.toldAloud ? Answer.toldAloudLabel : page.text,
+            maxLines: 6,
+            overflow: TextOverflow.ellipsis,
+            style: BookText.prose(size: 16, color: BookColors.inkSoft),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Ta page est gardée sur ce téléphone et partira toute seule dès que la connexion reviendra.',
+            style: BookText.caption(size: 13.5),
+          ),
+        ],
       ),
     );
   }

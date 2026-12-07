@@ -227,7 +227,7 @@ class _QuestionEntry extends StatelessWidget {
             const SizedBox(height: 8),
             if (preview != null)
               Text(
-                preview.text,
+                preview.preview,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: BookText.prose(size: 15.5, color: BookColors.inkSoft),

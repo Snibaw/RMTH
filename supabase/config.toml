@@ -4,3 +4,7 @@ project_id = "rmth"
 # Les liens Accepter / Refuser de l'e-mail sont ouverts sans session : la fonction vérifie elle-même le jeton.
 [functions.media-quota]
 verify_jwt = false
+
+# Lien d'invitation ouvert depuis un SMS ou WhatsApp, sans session.
+[functions.invitation]
+verify_jwt = false

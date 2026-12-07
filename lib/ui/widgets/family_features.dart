@@ -10,6 +10,7 @@ import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/library.dart';
 import '../../data/models/models.dart';
+import '../../data/rmth_api.dart' show RmthApi;
 import '../../state/providers.dart';
 import 'avatars.dart';
 import 'book_dialogs.dart';
@@ -32,8 +33,11 @@ Future<void> showFamilyCode(BuildContext context, WidgetRef ref, Family family) 
     return;
   }
   if (!context.mounted) return;
-  final message = 'Rejoins « ${family.name} » dans Raconte Moi Ton Histoire ! '
-      'Dans l\'app, onglet Familles › Rejoindre avec un code, saisis : $code';
+  // Un vrai lien (https) : SMS et WhatsApp le rendent cliquable ; il ouvre l'app sur « Rejoindre »,
+  // ou la page de téléchargement si elle n'est pas encore installée.
+  final link = RmthApi.invitationLink(code);
+  final message = 'Rejoins « ${family.name} » dans Raconte Moi Ton Histoire ! Touche ce lien : $link\n\n'
+      'Ou, dans l\'app, onglet Familles › Rejoindre avec un code : $code';
   await showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -117,7 +121,7 @@ Future<void> joinFamilyWithCode(BuildContext context, WidgetRef ref, {String? co
   if (ok && familyId != null && context.mounted) context.go('/familles/famille/$familyId');
 }
 
-/// Écran ouvert par un lien rmth://app/rejoindre/CODE.
+/// Écran ouvert par le lien d'invitation (https, qui redirige vers rmth://app/rejoindre/CODE).
 class JoinFamilyScreen extends ConsumerStatefulWidget {
   const JoinFamilyScreen({super.key, required this.code});
 

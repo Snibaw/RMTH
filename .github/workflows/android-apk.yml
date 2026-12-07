@@ -11,6 +11,7 @@ on:
       - "assets/**"
       - "pubspec.yaml"
       - "pubspec.lock"
+      - "test/**"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
@@ -57,8 +58,41 @@ jobs:
           mkdir -p ~/.android
           echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
 
+      # Clé définitive (facultative) : si les secrets UPLOAD_KEYSTORE_* existent, l'APK est signé
+      # avec elle au lieu de la clé de debug. Voir docs/cle-de-signature.md avant de l'activer.
+      - if: env.HAS_KEY == 'true'
+        name: Clé définitive (si présente)
+        env:
+          UPLOAD_KEYSTORE_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -n "$UPLOAD_KEYSTORE_B64" ]; then
+            echo "$UPLOAD_KEYSTORE_B64" | base64 -d > android/upload.jks
+            {
+              echo "storeFile=upload.jks"
+              echo "storePassword=$UPLOAD_KEYSTORE_PASSWORD"
+              echo "keyAlias=$UPLOAD_KEY_ALIAS"
+              echo "keyPassword=${UPLOAD_KEY_PASSWORD:-$UPLOAD_KEYSTORE_PASSWORD}"
+            } > android/key.properties
+            echo "Clé définitive utilisée."
+          else
+            echo "Pas de clé définitive : clé de debug."
+          fi
+
       - if: env.HAS_KEY == 'true'
         run: flutter pub get
+
+      # Les tests passent avant de construire : un APK n'est publié que si tout est vert.
+      - if: env.HAS_KEY == 'true'
+        name: Tests
+        run: flutter test
+
+      # Numéro de version unique : celui de pubspec.yaml (affiché dans Réglages et dans la Release).
+      - if: env.HAS_KEY == 'true'
+        name: Version
+        run: echo "APP_VERSION=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')" >> "$GITHUB_ENV"
 
       - if: env.HAS_KEY == 'true'
         name: Build APK
@@ -73,7 +107,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Build ${{ github.run_number }}
-          body: "APK construit depuis ${{ github.sha }}."
+          name: Version ${{ env.APP_VERSION }} (build ${{ github.run_number }})
+          body: "Raconte Moi Ton Histoire ${{ env.APP_VERSION }}, build ${{ github.run_number }}, construit depuis ${{ github.sha }}."
           files: Raconte-moi-ton-histoire.apk
           make_latest: true

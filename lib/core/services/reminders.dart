@@ -38,17 +38,21 @@ abstract final class Reminders {
 
   static const _dailyDetails = NotificationDetails(
     android: AndroidNotificationDetails(
-      'souvenir_du_jour',
+      'souvenir_du_jour_clochette',
       'Rappel quotidien',
       channelDescription: 'Le petit rappel pour écrire le souvenir du jour.',
+      // La clochette du livre plutôt que le son du téléphone (nouveau canal : le son d'un canal
+      // Android ne peut plus changer une fois créé).
+      sound: RawResourceAndroidNotificationSound('chime'),
     ),
   );
 
   static const _familyDetails = NotificationDetails(
     android: AndroidNotificationDetails(
-      'pages_des_proches',
+      'pages_des_proches_clochette',
       'Pages de mes proches',
       channelDescription: 'Quand quelqu\'un de ta famille écrit une nouvelle page.',
+      sound: RawResourceAndroidNotificationSound('chime'),
     ),
   );
 
@@ -79,6 +83,13 @@ abstract final class Reminders {
       },
     );
     _ready = true;
+    // Anciens canaux (son du téléphone), remplacés par ceux à la clochette.
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    for (final old in const ['souvenir_du_jour', 'pages_des_proches']) {
+      try {
+        await android?.deleteNotificationChannel(channelId: old);
+      } catch (_) {}
+    }
   }
 
   static Future<bool> requestPermission() async {

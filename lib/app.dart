@@ -13,7 +13,8 @@ import 'ui/widgets/ambiance.dart';
 import 'ui/widgets/book_dialogs.dart';
 import 'ui/widgets/launch_cover.dart';
 import 'data/models/models.dart';
-import 'ui/screens/settings_screen.dart' show appVersion;
+import 'core/app_info.dart';
+import 'state/outbox.dart';
 
 class RmthApp extends ConsumerStatefulWidget {
   const RmthApp({super.key});
@@ -40,6 +41,8 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
     final settings = ref.read(settingsProvider);
     Reminders.watchFamily(settings.wantsBackgroundChecks);
     ref.read(apiProvider).touchMe();
+    // Pages écrites sans réseau lors d'une séance précédente : elles partent dès que possible.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _flushOutbox());
     if (store.onboardingDone && settings.reminderEnabled) {
       WidgetsBinding.instance.addPostFrameCallback((_) => Reminders.requestPermission());
     }
@@ -61,6 +64,7 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
         final pausedAt = _pausedAt;
         _pausedAt = null;
         // Plusieurs appareils : au retour, on recharge pour voir ce qui a été écrit ailleurs.
+        _flushOutbox();
         if (pausedAt != null && DateTime.now().difference(pausedAt) >= _refreshAfter) {
           refreshBook(ref);
           ref.read(apiProvider).touchMe();
@@ -68,6 +72,11 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
       default:
         break;
     }
+  }
+
+  Future<void> _flushOutbox() async {
+    final sent = await ref.read(outboxProvider).flush();
+    if (sent > 0) showBookToast(sent == 1 ? 'Ta page en attente est partie dans le livre.' : '$sent pages en attente sont parties dans le livre.');
   }
 
   DateTime? _lastWritten() {

@@ -8,8 +8,13 @@ import '../../state/providers.dart';
 import 'ornaments.dart';
 import 'paper.dart';
 
+/// Demande de remonter en haut de la page principale d'un onglet (on touche l'onglet où l'on est déjà).
+/// La valeur porte la racine de l'onglet (« /accueil »…) et un compteur pour répéter la demande.
+final scrollToTopRequest = ValueNotifier<(String, int)>(('', 0));
+
 /// Squelette commun des pages : papier, marges, retour, tirer pour rafraîchir.
-class BookPage extends StatelessWidget {
+/// Sur une tablette, le texte garde une largeur de page de livre au lieu de s'étirer.
+class BookPage extends StatefulWidget {
   const BookPage({
     super.key,
     required this.children,
@@ -18,6 +23,7 @@ class BookPage extends StatelessWidget {
     this.backLabel,
     this.bottom,
     this.padding = const EdgeInsets.fromLTRB(26, 18, 22, 28),
+    this.maxWidth = 720,
   });
 
   final List<Widget> children;
@@ -31,31 +37,77 @@ class BookPage extends StatelessWidget {
   final Widget? bottom;
   final EdgeInsetsGeometry padding;
 
+  /// Largeur maximale du texte (tablette, paysage).
+  final double maxWidth;
+
+  @override
+  State<BookPage> createState() => _BookPageState();
+}
+
+class _BookPageState extends State<BookPage> {
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    scrollToTopRequest.addListener(_onScrollToTop);
+  }
+
+  @override
+  void dispose() {
+    scrollToTopRequest.removeListener(_onScrollToTop);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScrollToTop() {
+    if (!mounted || !_scroll.hasClients || _scroll.offset <= 0) return;
+    String root;
+    try {
+      final segments = GoRouterState.of(context).uri.pathSegments;
+      // Seule la page principale de l'onglet touché remonte.
+      if (segments.length != 1) return;
+      root = '/${segments.first}';
+    } catch (_) {
+      return;
+    }
+    if (root != scrollToTopRequest.value.$1) return;
+    _scroll.animateTo(0, duration: BookMotion.scaled(const Duration(milliseconds: 450)), curve: Curves.easeOutCubic);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final side = width > widget.maxWidth + 80 ? (width - widget.maxWidth) / 2 : 0.0;
+    final padding = widget.padding.add(EdgeInsets.symmetric(horizontal: side));
     Widget scroll = CustomScrollView(
+      controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
       slivers: [
-        if (backLabel != null) SliverToBoxAdapter(child: BackHeader(label: backLabel!)),
+        if (widget.backLabel != null)
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: side),
+            sliver: SliverToBoxAdapter(child: BackHeader(label: widget.backLabel!)),
+          ),
         SliverPadding(
           padding: padding,
-          sliver: SliverList.list(children: children),
+          sliver: SliverList.list(children: widget.children),
         ),
       ],
     );
-    if (onRefresh != null) {
+    if (widget.onRefresh != null) {
       scroll = RefreshIndicator(
-        onRefresh: onRefresh!,
+        onRefresh: widget.onRefresh!,
         color: BookColors.terracotta,
         backgroundColor: BookColors.paperLight,
         child: scroll,
       );
     }
     Widget page = SafeArea(bottom: false, child: scroll);
-    if (bottom != null) page = Column(children: [Expanded(child: page), bottom!]);
+    if (widget.bottom != null) page = Column(children: [Expanded(child: page), widget.bottom!]);
     // Pas de retour par balayage : on revient en arrière avec le bouton en haut à gauche.
-    if (backLabel != null) page = PopScope(canPop: false, child: page);
-    return PaperBackground(tint: tint, child: page);
+    if (widget.backLabel != null) page = PopScope(canPop: false, child: page);
+    return PaperBackground(tint: widget.tint, child: page);
   }
 }
 

@@ -73,6 +73,7 @@ class _ScanScreenState extends State<ScanScreen> {
               child: Row(
                 children: [
                   IconButton(
+                    tooltip: 'Fermer',
                     onPressed: () => context.pop(),
                     icon: const Icon(Icons.close_rounded, color: Colors.white),
                   ),

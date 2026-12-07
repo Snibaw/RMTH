@@ -4,8 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../core/api/api_exception.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
@@ -18,6 +18,7 @@ import '../widgets/book_rows.dart';
 import '../widgets/media.dart';
 import '../widgets/page_details.dart';
 import '../../state/local_store.dart';
+import '../../state/outbox.dart';
 import '../../state/providers.dart';
 import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
@@ -59,7 +60,6 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
 
   final _controller = TextEditingController();
   final _undo = UndoHistoryController();
-  final _speech = SpeechToText();
   late final LocalStore _store = ref.read(localStoreProvider);
 
   String _initialText = '';
@@ -70,9 +70,14 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   bool _showPrompts = false;
   bool _showFamily = false;
   bool _restoredDraft = false;
-  bool _listening = false;
-  String _dictationBase = '';
   int _lastMilestone = 0;
+
+  /// Page racontée à voix haute plutôt qu'écrite : une page est l'un ou l'autre, jamais les deux.
+  bool _voice = false;
+
+  /// Enregistrement fait pendant cette écriture (remplace l'ancien à l'enregistrement de la page).
+  PendingMedia? _newVoice;
+  bool _fromOutbox = false;
   Timer? _draftTimer;
   PageDetails _details = const PageDetails();
   bool _showDetails = false;
@@ -96,7 +101,6 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   void dispose() {
     _draftTimer?.cancel();
     if (_dirty && !_allowPop) _store.saveDraft(widget.questionId, _controller.text);
-    _speech.stop();
     _controller.dispose();
     _undo.dispose();
     _seal.dispose();
@@ -104,8 +108,11 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     super.dispose();
   }
 
+  String _previousText = '';
+
   void _onChanged() {
     _formatLightly();
+    _penAtSentenceStart();
     final dirty = _controller.text.trim() != _initialText.trim();
     if (dirty != _dirty) setState(() => _dirty = dirty);
     // Brouillon automatique, quelques secondes après la dernière frappe.
@@ -121,6 +128,20 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     });
     _celebrateMilestones();
     setState(() {});
+  }
+
+  /// Le stylo gratte doucement quand on commence une phrase (pas à chaque lettre).
+  void _penAtSentenceStart() {
+    final text = _controller.text;
+    final previous = _previousText;
+    _previousText = text;
+    if (text.length != previous.length + 1) return;
+    final cursor = _controller.selection.baseOffset;
+    if (cursor < 1 || cursor > text.length || text[cursor - 1].trim().isEmpty) return;
+    final before = text.substring(0, cursor - 1).trimRight();
+    if (before.isEmpty || RegExp(r'[.!?…:]$').hasMatch(before) || before.endsWith('—') || text[cursor - 2 < 0 ? 0 : cursor - 2] == '\n') {
+      BookFeedback.penStroke();
+    }
   }
 
   /// Tirets de dialogue et tirets doubles remplacés par des tirets cadratins.
@@ -166,6 +187,27 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     final existing = library.myAnswerFor(widget.questionId);
     _initialText = existing?.text ?? '';
     _details = PageDetails.of(existing);
+    _voice = existing?.toldAloud ?? false;
+    // Page enregistrée sans réseau, pas encore partie : on la reprend telle quelle.
+    final waiting = ref.read(outboxProvider).pendingFor(widget.questionId, forUser: widget.forUserId);
+    if (waiting != null) {
+      _fromOutbox = true;
+      _details = waiting.details;
+      _voice = waiting.toldAloud;
+      for (final m in waiting.media) {
+        if (m.kind == MediaKind.audio) {
+          _newVoice = m;
+        } else {
+          _pendingMedia.add(m);
+        }
+      }
+      if (!_voice) {
+        _controller.value = TextEditingValue(text: waiting.text, selection: TextSelection.collapsed(offset: waiting.text.length));
+        _previousText = waiting.text;
+      }
+      _dirty = true;
+      return;
+    }
     var draft = _forOther ? null : _store.draft(widget.questionId);
     // Brouillon plus récent écrit sur un autre appareil ?
     final server = _forOther ? null : ref.read(serverDraftsProvider).valueOrNull?[widget.questionId];
@@ -176,6 +218,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     _restoredDraft = text != _initialText;
     _lastMilestone = [300, 100, 50].firstWhere((m) => wordCount(text) >= m, orElse: () => 0);
     _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    _previousText = text;
     _dirty = _restoredDraft;
   }
 
@@ -192,7 +235,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   }
 
   Future<void> _close() async {
-    if (!_dirty && _pendingMedia.isEmpty) {
+    if (!_dirty && _pendingMedia.isEmpty && _newVoice == null) {
       _clearDrafts();
       _leave();
       return;
@@ -222,50 +265,6 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     _leave();
   }
 
-  Future<void> _toggleDictation() async {
-    if (_listening) {
-      await _speech.stop();
-      setState(() => _listening = false);
-      return;
-    }
-    final ready = await _speech.initialize(
-      onStatus: (status) {
-        if ((status == 'done' || status == 'notListening') && mounted) setState(() => _listening = false);
-      },
-      onError: (_) {
-        if (mounted) setState(() => _listening = false);
-      },
-    );
-    if (!ready) {
-      showBookToast('La dictée n\'est pas disponible sur ce téléphone.', error: true);
-      return;
-    }
-    final base = _controller.text;
-    _dictationBase = base.isEmpty || base.endsWith(' ') || base.endsWith('\n') ? base : '$base ';
-    setState(() => _listening = true);
-    BookFeedback.tap();
-    await _speech.listen(
-      onResult: (result) {
-        var words = result.recognizedWords;
-        if (words.isEmpty) return;
-        if (_dictationBase.trim().isEmpty || RegExp(r'[.!?…]\s*$').hasMatch(_dictationBase)) {
-          words = words[0].toUpperCase() + words.substring(1);
-        }
-        final text = '$_dictationBase$words${result.finalResult ? '. ' : ''}';
-        _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
-        if (result.finalResult) _dictationBase = text;
-      },
-      listenOptions: SpeechListenOptions(
-        partialResults: true,
-        cancelOnError: true,
-        listenMode: ListenMode.dictation,
-        localeId: 'fr_FR',
-        pauseFor: const Duration(seconds: 6),
-        listenFor: const Duration(minutes: 3),
-      ),
-    );
-  }
-
   Future<void> _eraseAll() async {
     if (_controller.text.isEmpty) return;
     final ok = await showBookConfirm(
@@ -282,22 +281,34 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   }
 
   Future<void> _save(Library library) async {
-    if (_listening) await _speech.stop();
-    final text = _controller.text.trim();
+    final voice = _voice;
+    final text = voice ? '' : _controller.text.trim();
     final existing = library.myAnswerFor(widget.questionId);
-    final actions = ref.read(bookActionsProvider);
     final detailsChanged = existing != null && !_sameDetails(PageDetails.of(existing), _details);
+    final savedVoice = existing == null
+        ? const <MediaItem>[]
+        : (ref.read(socialProvider).valueOrNull?.mediaOf(existing.id) ?? const <MediaItem>[])
+            .where((m) => m.kind == MediaKind.audio)
+            .toList();
+    final modeChanged = existing != null && existing.toldAloud != voice;
 
-    if (text == _initialText.trim() && !detailsChanged && _pendingMedia.isEmpty) {
+    if (voice && _newVoice == null && savedVoice.isEmpty) {
+      showBookToast('Enregistre d\'abord ta voix : touche « Commencer à raconter ».', error: true);
+      return;
+    }
+
+    final unchanged = !detailsChanged && _pendingMedia.isEmpty && _newVoice == null && !modeChanged && !_fromOutbox;
+    if (unchanged && (voice || text == _initialText.trim())) {
       _clearDrafts();
       _leave();
       return;
     }
 
-    final deleting = text.isEmpty;
+    final deleting = !voice && text.isEmpty;
     if (deleting) {
       if (existing == null) {
         _clearDrafts();
+        _forgetOutbox();
         _leave();
         return;
       }
@@ -312,21 +323,54 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       if (!confirmed) return;
     }
 
-    if (!deleting && _pendingMedia.isNotEmpty && !await _checkMediaSpace()) return;
+    final outgoing = [..._pendingMedia, if (voice && _newVoice != null) _newVoice!];
+    if (!deleting && outgoing.isNotEmpty && !await _checkMediaSpace(outgoing)) return;
 
     // Le brouillon reste gardé tant que le serveur n'a pas confirmé.
-    _store.saveDraft(widget.questionId, _controller.text);
+    if (!voice) _store.saveDraft(widget.questionId, _controller.text);
     setState(() => _saving = true);
-    final success = await runBookAction(() async {
-      if (deleting) return actions.deleteAnswer(existing!.id);
-      final answerId = await actions.saveAnswer(widget.questionId, text, details: _details, forUser: widget.forUserId);
-      await _uploadPending(answerId);
-      if (_details.isSealedInFuture) return 'Capsule scellée jusqu\'au ${formatFrenchDate(_details.sealedUntil)}.';
-      return 'Ta page a été ajoutée au livre.';
-    });
+    final page = PageToSend(
+      questionId: widget.questionId,
+      text: text,
+      details: _details,
+      toldAloud: voice,
+      forUser: widget.forUserId,
+      media: outgoing,
+    );
+    var queued = false;
+    var success = false;
+    try {
+      if (deleting) {
+        await ref.read(bookActionsProvider).deleteAnswer(existing!.id);
+        showBookToast('Page mise à la corbeille : tu peux la récupérer pendant 30 jours.');
+      } else {
+        await ref.read(bookActionsProvider).savePage(page);
+        showBookToast(_details.isSealedInFuture
+            ? 'Capsule scellée jusqu\'au ${formatFrenchDate(_details.sealedUntil)}.'
+            : voice
+                ? 'Ta page racontée a été ajoutée au livre.'
+                : 'Ta page a été ajoutée au livre.');
+      }
+      success = true;
+    } on ApiException catch (e) {
+      if (e.isNetwork && !deleting) {
+        // Pas de réseau : la page attend sur le téléphone et partira toute seule.
+        await ref.read(outboxProvider).add(page);
+        queued = true;
+        success = true;
+        showBookToast('Pas de réseau : ta page est gardée et partira toute seule dès le retour de la connexion.');
+      } else if (!e.isCancelled) {
+        showBookToast(e.userMessage, error: true);
+      }
+    } catch (e) {
+      showBookToast(describeError(e), error: true);
+    }
     if (!mounted) return;
     if (success) {
-      _clearDrafts();
+      if (!queued) {
+        _clearDrafts();
+        _forgetOutbox();
+      }
       if (!deleting && !BookMotion.none) {
         BookFeedback.play(BookSound.stamp);
         _seal.forward(from: 0);
@@ -341,6 +385,34 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     }
   }
 
+  /// Une page en attente d'envoi est remplacée par celle qu'on vient d'enregistrer (ou effacée).
+  void _forgetOutbox() {
+    if (_fromOutbox) ref.read(outboxProvider).remove(widget.questionId, forUser: widget.forUserId);
+  }
+
+  /// Passer de la page écrite à la page racontée (ou l'inverse).
+  Future<void> _setVoice(bool voice) async {
+    if (voice == _voice) return;
+    final hasText = _controller.text.trim().isNotEmpty;
+    final hasVoice = _newVoice != null;
+    if ((voice && hasText) || (!voice && hasVoice)) {
+      final ok = await showBookConfirm(
+        context,
+        title: voice ? 'Raconter plutôt qu\'écrire ?' : 'Écrire plutôt que raconter ?',
+        message: voice
+            ? 'Une page est soit écrite, soit racontée à voix haute. Si tu l\'enregistres racontée, ton texte ne sera pas gardé dans la page (il reste en brouillon).'
+            : 'Une page est soit écrite, soit racontée à voix haute. Si tu l\'enregistres écrite, l\'enregistrement de ta voix sera retiré.',
+        confirmLabel: voice ? 'Raconter' : 'Écrire',
+      );
+      if (!ok) return;
+    }
+    BookFeedback.tap();
+    setState(() {
+      _voice = voice;
+      _dirty = true;
+    });
+  }
+
   static bool _sameDetails(PageDetails a, PageDetails b) =>
       a.visibility == b.visibility &&
       a.familyId == b.familyId &&
@@ -353,8 +425,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
 
   /// Quota photos et voix : si le livre est plein, une demande de place part toute seule et
   /// on propose d'enregistrer la page sans ses photos. Renvoie false pour ne pas enregistrer.
-  Future<bool> _checkMediaSpace() async {
-    final incoming = _pendingMedia.fold<int>(0, (sum, m) => sum + m.bytes.length);
+  Future<bool> _checkMediaSpace(List<PendingMedia> outgoing) async {
+    final incoming = outgoing.fold<int>(0, (sum, m) => sum + m.bytes.length);
     final MediaSpace space;
     try {
       space = await ref.read(apiProvider).checkMediaSpace(incoming, owner: widget.forUserId);
@@ -376,22 +448,10 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       confirmLabel: 'Enregistrer sans',
     );
     if (!keep) return false;
+    if (_voice) return false; // une page racontée ne va pas sans sa voix
     setState(_pendingMedia.clear);
+    outgoing.clear();
     return true;
-  }
-
-  /// Envoie les photos et enregistrements ajoutés pendant l'écriture.
-  Future<void> _uploadPending(int answerId) async {
-    if (_pendingMedia.isEmpty) return;
-    final api = ref.read(apiProvider);
-    final existing = ref.read(socialProvider).valueOrNull?.mediaOf(answerId).length ?? 0;
-    for (var i = 0; i < _pendingMedia.length; i++) {
-      final m = _pendingMedia[i];
-      final path = await api.uploadFile(m.bytes, extension: m.extension, contentType: m.contentType, owner: widget.forUserId);
-      await api.addMedia(answerId, m.kind, path, durationMs: m.durationMs, position: existing + i, owner: widget.forUserId);
-    }
-    _pendingMedia.clear();
-    ref.invalidate(socialProvider);
   }
 
   Future<void> _addPhoto() async {
@@ -408,17 +468,47 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       final file = await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 80);
       if (file == null) return;
       final bytes = await file.readAsBytes();
-      setState(() => _pendingMedia.add(PendingMedia(bytes: bytes, kind: MediaKind.photo, extension: 'jpg', contentType: 'image/jpeg')));
+      final photo = PendingMedia(bytes: bytes, kind: MediaKind.photo, extension: 'jpg', contentType: 'image/jpeg');
+      setState(() => _pendingMedia.add(photo));
+      if (!mounted) return;
+      // « Qui est sur la photo ? » : la légende est proposée tout de suite (on peut passer).
+      await _editPending(photo);
     } catch (e) {
       showBookToast('Impossible d\'ajouter cette photo.', error: true);
     }
   }
 
-  Future<void> _addRecording() async {
-    if (_listening) await _speech.stop();
-    if (!mounted) return;
-    final result = await showDialog<PendingMedia>(context: context, builder: (_) => const VoiceRecorderDialog());
-    if (result != null) setState(() => _pendingMedia.add(result));
+  Future<void> _editPending(PendingMedia photo) async {
+    final result = await editPhotoCaption(context, caption: photo.caption, year: photo.takenYear);
+    if (result == null || !mounted) return;
+    setState(() {
+      photo.caption = result.$1;
+      photo.takenYear = result.$2;
+    });
+  }
+
+  Future<void> _editSaved(MediaItem photo) async {
+    final result = await editPhotoCaption(context, caption: photo.caption, year: photo.takenYear);
+    if (result == null) return;
+    await runBookAction(() async {
+      await ref.read(bookActionsProvider).updateMedia(photo, caption: result.$1, takenYear: result.$2);
+      return 'Légende enregistrée.';
+    });
+  }
+
+  Future<void> _record() async {
+    FocusScope.of(context).unfocus();
+    final result = await showDialog<PendingMedia>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const VoiceRecorderDialog(),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        _newVoice = result;
+        _dirty = true;
+      });
+    }
   }
 
   @override
@@ -550,7 +640,18 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                   ),
                                 ),
                             ],
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 14),
+                            _ModeSwitch(voice: _voice, color: color, onChanged: _saving ? null : _setVoice),
+                            const SizedBox(height: 16),
+                            if (_voice)
+                              _VoicePanel(
+                                color: color,
+                                newVoice: _newVoice,
+                                saved: savedMedia.where((m) => m.kind == MediaKind.audio).firstOrNull,
+                                onRecord: _saving ? null : _record,
+                                onDiscard: _newVoice == null ? null : () => setState(() => _newVoice = null),
+                              )
+                            else
                             AnimatedBuilder(
                               animation: _eraser,
                               builder: (context, child) => CustomPaint(
@@ -573,8 +674,10 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                               onRemovePending: (m) => setState(() => _pendingMedia.remove(m)),
                               onRemoveSaved: (m) => runBookAction(() async {
                                 await ref.read(bookActionsProvider).deleteMedia(m);
-                                return m.kind == MediaKind.photo ? 'Photo retirée.' : 'Enregistrement retiré.';
+                                return 'Photo retirée.';
                               }),
+                              onEditPending: _editPending,
+                              onEditSaved: _editSaved,
                             ),
                             const SizedBox(height: 12),
                             _Foldable(
@@ -594,12 +697,10 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                     ),
                     _BottomBar(
                       words: words,
-                      listening: _listening,
+                      voice: _voice,
                       undo: _undo,
-                      onDictate: _saving ? null : _toggleDictation,
-                      onErase: _saving ? null : _eraseAll,
+                      onErase: _saving || _voice ? null : _eraseAll,
                       onPhoto: _saving ? null : _addPhoto,
-                      onRecord: _saving ? null : _addRecording,
                     ),
                   ],
                 ),
@@ -710,25 +811,22 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// Barre du bas : compteur de mots, annuler / rétablir, gomme et micro de dictée.
+/// Barre du bas : compteur de mots, annuler / rétablir, photo et gomme.
+/// (Pour dicter, le micro du clavier du téléphone fait très bien l'affaire.)
 class _BottomBar extends StatelessWidget {
   const _BottomBar({
     required this.words,
-    required this.listening,
+    required this.voice,
     required this.undo,
-    required this.onDictate,
     required this.onErase,
     required this.onPhoto,
-    required this.onRecord,
   });
 
   final int words;
-  final bool listening;
+  final bool voice;
   final UndoHistoryController undo;
-  final VoidCallback? onDictate;
   final VoidCallback? onErase;
   final VoidCallback? onPhoto;
-  final VoidCallback? onRecord;
 
   @override
   Widget build(BuildContext context) {
@@ -741,58 +839,193 @@ class _BottomBar extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              words == 0 ? 'Page blanche' : pluralize(words, 'mot'),
+              voice ? Answer.toldAloudLabel : (words == 0 ? 'Page blanche' : pluralize(words, 'mot')),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: BookText.caption(size: 13.5),
             ),
           ),
-          ValueListenableBuilder<UndoHistoryValue>(
-            valueListenable: undo,
-            builder: (context, value, _) => Row(
-              children: [
-                IconButton(
-                  tooltip: 'Annuler',
-                  onPressed: value.canUndo ? undo.undo : null,
-                  icon: const Icon(Icons.undo_rounded),
-                  color: BookColors.inkSoft,
-                ),
-                IconButton(
-                  tooltip: 'Rétablir',
-                  onPressed: value.canRedo ? undo.redo : null,
-                  icon: const Icon(Icons.redo_rounded),
-                  color: BookColors.inkSoft,
-                ),
-              ],
+          if (!voice)
+            ValueListenableBuilder<UndoHistoryValue>(
+              valueListenable: undo,
+              builder: (context, value, _) => Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Annuler',
+                    onPressed: value.canUndo ? undo.undo : null,
+                    icon: const Icon(Icons.undo_rounded),
+                    color: BookColors.inkSoft,
+                  ),
+                  IconButton(
+                    tooltip: 'Rétablir',
+                    onPressed: value.canRedo ? undo.redo : null,
+                    icon: const Icon(Icons.redo_rounded),
+                    color: BookColors.inkSoft,
+                  ),
+                ],
+              ),
             ),
-          ),
           IconButton(
             tooltip: 'Ajouter une photo',
             onPressed: onPhoto,
             icon: const Icon(Icons.add_a_photo_outlined),
             color: BookColors.inkSoft,
           ),
-          IconButton(
-            tooltip: 'Enregistrer ma voix',
-            onPressed: onRecord,
-            icon: const Icon(Icons.graphic_eq_rounded),
-            color: BookColors.inkSoft,
-          ),
-          IconButton(
-            tooltip: 'Tout effacer',
-            onPressed: onErase,
-            icon: const Icon(Icons.auto_fix_normal_outlined),
-            color: BookColors.inkSoft,
-          ),
-          const SizedBox(width: 4),
-          Material(
-            color: listening ? BookColors.seal : BookColors.leather,
-            shape: const CircleBorder(),
-            child: IconButton(
-              tooltip: listening ? 'Arrêter la dictée' : 'Dicter',
-              onPressed: onDictate,
-              icon: Icon(listening ? Icons.stop_rounded : Icons.mic_rounded, color: Colors.white),
+          if (!voice)
+            IconButton(
+              tooltip: 'Tout effacer',
+              onPressed: onErase,
+              icon: const Icon(Icons.auto_fix_normal_outlined),
+              color: BookColors.inkSoft,
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// « Écrire » ou « Raconter à voix haute » : deux onglets de papier, l'un ou l'autre.
+class _ModeSwitch extends StatelessWidget {
+  const _ModeSwitch({required this.voice, required this.color, required this.onChanged});
+
+  final bool voice;
+  final Color color;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tab(bool isVoice, IconData icon, String label) {
+      final selected = voice == isVoice;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: selected,
+          label: label,
+          excludeSemantics: true,
+          child: GestureDetector(
+            onTap: onChanged == null ? null : () => onChanged!(isVoice),
+            child: AnimatedContainer(
+              duration: BookMotion.scaled(const Duration(milliseconds: 200)),
+              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+              decoration: BoxDecoration(
+                color: selected ? color.withValues(alpha: 0.22) : BookColors.paperLight.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.horizontal(
+                  left: isVoice ? Radius.zero : const Radius.circular(22),
+                  right: isVoice ? const Radius.circular(22) : Radius.zero,
+                ),
+                border: Border.all(color: selected ? BookColors.deepen(color, 0.15) : BookColors.line, width: selected ? 1.5 : 1),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 20, color: selected ? BookColors.deepen(color, 0.4) : BookColors.inkSoft),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BookText.body(size: 15, color: selected ? BookColors.ink : BookColors.inkSoft)
+                          .copyWith(fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        tab(false, Icons.edit_outlined, 'Écrire'),
+        tab(true, Icons.mic_none_rounded, 'Raconter à voix haute'),
+      ],
+    );
+  }
+}
+
+/// Page racontée : on enregistre sa voix (un seul enregistrement par page), on la réécoute,
+/// on recommence si l'on veut.
+class _VoicePanel extends StatelessWidget {
+  const _VoicePanel({
+    required this.color,
+    required this.newVoice,
+    required this.saved,
+    required this.onRecord,
+    required this.onDiscard,
+  });
+
+  final Color color;
+  final PendingMedia? newVoice;
+  final MediaItem? saved;
+  final VoidCallback? onRecord;
+  final VoidCallback? onDiscard;
+
+  @override
+  Widget build(BuildContext context) {
+    final voice = newVoice;
+    final has = voice != null || saved != null;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+      decoration: BoxDecoration(
+        color: BookColors.paperLight.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: BookColors.line),
+      ),
+      child: Column(
+        children: [
+          if (!has) ...[
+            Icon(Icons.record_voice_over_outlined, size: 46, color: BookColors.deepen(color, 0.2)),
+            const SizedBox(height: 10),
+            Text(
+              'Raconte ce souvenir avec ta voix, comme si tu parlais à tes petits-enfants.',
+              textAlign: TextAlign.center,
+              style: BookText.prose(size: 17, color: BookColors.inkSoft),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Tu peux faire une pause en cours de route. La page portera la mention « ${Answer.toldAloudLabel} ».',
+              textAlign: TextAlign.center,
+              style: BookText.caption(size: 14),
+            ),
+            const SizedBox(height: 16),
+          ] else ...[
+            if (voice != null)
+              VoicePlayer(
+                localPath: voice.localPath,
+                durationMs: voice.durationMs,
+                waveform: voice.waveform,
+                label: 'Nouvel enregistrement',
+              )
+            else
+              VoicePlayer(item: saved, label: Answer.toldAloudLabel),
+            const SizedBox(height: 14),
+          ],
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: onRecord,
+                icon: Icon(has ? Icons.replay_rounded : Icons.mic_rounded),
+                label: Text(has ? 'Recommencer' : 'Commencer à raconter'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: BookColors.terracotta,
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                  textStyle: BookText.body(size: 16).copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              if (onDiscard != null)
+                TextButton.icon(
+                  onPressed: onDiscard,
+                  icon: const Icon(Icons.undo_rounded, size: 18),
+                  label: Text(saved != null ? 'Garder l\'ancien' : 'Effacer'),
+                ),
+            ],
           ),
         ],
       ),
@@ -841,6 +1074,10 @@ class _RuledEditor extends StatelessWidget {
         cursorRadius: const Radius.circular(2),
         cursorHeight: fontSize * 1.25,
         style: BookText.prose(size: fontSize).copyWith(height: lineFactor),
+        // Correcteur du téléphone : les fautes sont soulignées et corrigées d'un toucher.
+        spellCheckConfiguration: const SpellCheckConfiguration(),
+        autocorrect: true,
+        enableSuggestions: true,
         strutStyle: StrutStyle(fontSize: fontSize, height: lineFactor, forceStrutHeight: true),
         decoration: InputDecoration(
           isCollapsed: true,
@@ -849,7 +1086,7 @@ class _RuledEditor extends StatelessWidget {
           focusedBorder: InputBorder.none,
           disabledBorder: InputBorder.none,
           contentPadding: const EdgeInsets.only(left: 18, top: topPadding),
-          hintText: 'Raconte ce souvenir comme tu le raconterais à voix haute… ou touche le micro pour le dicter.',
+          hintText: 'Raconte ce souvenir comme tu le raconterais à voix haute…',
           hintMaxLines: 3,
           hintStyle: BookText.prose(size: fontSize, color: BookColors.inkFaint).copyWith(height: lineFactor),
         ),

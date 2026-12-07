@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/router/navigation.dart';
+import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/library.dart';
@@ -89,7 +90,9 @@ class PageSocial extends ConsumerWidget {
                   count: counts[kind]?.length ?? 0,
                   selected: mine?.kind == kind,
                   onTap: () => runBookAction(() async {
-                    await ref.read(bookActionsProvider).react(answer.id, mine?.kind == kind ? null : kind);
+                    final removing = mine?.kind == kind;
+                    await ref.read(bookActionsProvider).react(answer.id, removing ? null : kind);
+                    if (!removing) BookFeedback.play(BookSound.paper);
                     return null;
                   }),
                 )
@@ -148,6 +151,7 @@ class PageSocial extends ConsumerWidget {
     if (text.isEmpty) return;
     await runBookAction(() async {
       await ref.read(bookActionsProvider).addComment(answer.id, text, isVersion: isVersion);
+      BookFeedback.play(BookSound.paper);
       return isVersion ? 'Ta version est sous la page.' : 'Petit mot collé.';
     });
   }
@@ -245,6 +249,8 @@ class _CommentNote extends ConsumerWidget {
                     if (values == null) return;
                     await runBookAction(() async {
                       await ref.read(apiProvider).report(commentId: comment.id, text: comment.text, reason: values.first);
+                      // Le mot disparaît aussitôt pour la personne qui l'a signalé.
+                      ref.invalidate(socialProvider);
                       return 'Merci, c\'est signalé.';
                     });
                   } else if (choice == 'copy') {

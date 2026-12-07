@@ -285,7 +285,7 @@ class ManagedBookScreen extends ConsumerWidget {
                   BookTile(
                     icon: library.isWrittenByMe(q.id) ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
                     title: q.fullTitle,
-                    subtitle: library.myAnswerFor(q.id)?.text,
+                    subtitle: library.myAnswerFor(q.id)?.preview,
                     onTap: () => context.push('/ecrire/${q.id}?pour=$userId'),
                   ),
               ],

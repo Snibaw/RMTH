@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/router/page_turn.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
+import '../widgets/book_page.dart' show scrollToTopRequest;
 import '../widgets/book_tabs.dart';
 
 class ShellScreen extends ConsumerStatefulWidget {
@@ -85,10 +86,16 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
     final reset = left != null && _deepVisits > left;
     if (index != current) _leftAt[current] = _deepVisits;
     if (index == current) {
-      // Toucher l'onglet actif revient au début de la section, avec une petite secousse.
+      // Toucher l'onglet actif revient à la première page de la section, tout en haut,
+      // avec une petite secousse.
       BookFeedback.tap();
       setState(() => _shakeTick++);
       shell.goBranch(index, initialLocation: true);
+      const roots = ['/accueil', '/archives', '/familles', '/profil'];
+      void scrollUp() => scrollToTopRequest.value = (roots[index], scrollToTopRequest.value.$2 + 1);
+      scrollUp();
+      // Si l'on était dans une sous-page, la page principale n'est revenue qu'après cette frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) => scrollUp());
       return;
     }
     if (_switching) return;

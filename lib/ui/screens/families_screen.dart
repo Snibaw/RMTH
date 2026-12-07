@@ -58,7 +58,8 @@ class _FamiliesScreenState extends ConsumerState<FamiliesScreen> {
       confirmLabel: 'Créer',
     );
     if (values == null) return;
-    await runBookAction(() => ref.read(bookActionsProvider).createFamily(values.first), successFallback: 'Famille créée.');
+    await runBookAction(() => ref.read(bookActionsProvider).createFamily(values.first),
+        successFallback: 'Famille créée.');
   }
 
   /// Évènements depuis la dernière visite (hors pages, déjà signalées par le ruban « nouveau »).
@@ -190,7 +191,8 @@ class _EnvelopeState extends ConsumerState<_Envelope> with SingleTickerProviderS
             spacing: 8,
             children: [
               TextButton(
-                onPressed: () => runBookAction(() => actions.declineInvitation(invitation.id), successFallback: 'Invitation refusée.'),
+                onPressed: () => runBookAction(() => actions.declineInvitation(invitation.id),
+                    successFallback: 'Invitation refusée.'),
                 child: const Text('Refuser'),
               ),
               FilledButton(
@@ -260,7 +262,10 @@ class _EnvelopeState extends ConsumerState<_Envelope> with SingleTickerProviderS
                         scale: 1 + v * 2,
                         child: Opacity(
                           opacity: 1 - v * 5,
-                          child: const WaxSeal(size: 44, color: BookColors.seal, child: Icon(Icons.favorite, size: 18, color: Colors.white)),
+                          child: const WaxSeal(
+                              size: 44,
+                              color: BookColors.seal,
+                              child: Icon(Icons.favorite, size: 18, color: Colors.white)),
                         ),
                       ),
                     ),
@@ -392,21 +397,26 @@ class _Bookshelf extends ConsumerWidget {
                 spacing: 10,
                 runSpacing: 10,
                 children: [
-                  for (final c in spineChoices)
-                    GestureDetector(
-                      onTap: () {
-                        store.setSpineColor(family.id, c.toARGB32());
-                        Navigator.pop(context);
-                      },
-                      child: Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: c,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: spineColorOf(family, store) == c ? BookColors.gold : Colors.white,
-                            width: 3,
+                  for (final (i, c) in spineChoices.indexed)
+                    Semantics(
+                      button: true,
+                      selected: spineColorOf(family, store) == c,
+                      label: 'Couleur ${i + 1}',
+                      child: GestureDetector(
+                        onTap: () {
+                          store.setSpineColor(family.id, c.toARGB32());
+                          Navigator.pop(context);
+                        },
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: c,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: spineColorOf(family, store) == c ? BookColors.gold : Colors.white,
+                              width: 3,
+                            ),
                           ),
                         ),
                       ),
@@ -463,7 +473,9 @@ class _Bookshelf extends ConsumerWidget {
             family: family,
             pages: library.pagesInFamily(family.id),
             color: spineColorOf(family, store),
-            hasNews: library.latestAnswers(familyId: family.id, limit: 50).any((a) => a.userId != library.me.id && isNewAnswer(a, store)),
+            hasNews: library
+                .latestAnswers(familyId: family.id, limit: 50)
+                .any((a) => a.userId != library.me.id && isNewAnswer(a, store)),
             dropIn: fresh.contains(family.id),
             onLongPress: () => _peek(context, family),
           ),
@@ -498,7 +510,8 @@ class _Bookshelf extends ConsumerWidget {
                     if (available - rows[r].fold<double>(0, (s, b) => s + b.$1 + _gap) > 70)
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
-                        child: Text(r.isEven ? '🪴' : '🕯️', style: const TextStyle(fontSize: 34), textScaler: TextScaler.noScaling),
+                        child: Text(r.isEven ? '🪴' : '🕯️',
+                            style: const TextStyle(fontSize: 34), textScaler: TextScaler.noScaling),
                       ),
                     const _Bookend(),
                   ],
@@ -793,7 +806,8 @@ class _WoodPainter extends CustomPainter {
       grain.color = const Color(0xFF3E2414).withValues(alpha: 0.18 + random.nextDouble() * 0.15);
       final path = Path()..moveTo(0, y);
       for (var x = 0.0; x < size.width; x += 40) {
-        path.quadraticBezierTo(x + 20, y + (random.nextDouble() - 0.5) * 3, x + 40, y + (random.nextDouble() - 0.5) * 2);
+        path.quadraticBezierTo(
+            x + 20, y + (random.nextDouble() - 0.5) * 3, x + 40, y + (random.nextDouble() - 0.5) * 2);
       }
       canvas.drawPath(path, grain);
     }

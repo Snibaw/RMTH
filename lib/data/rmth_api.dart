@@ -272,6 +272,55 @@ class RmthApi {
         (json) => AppConfig.fromRows(asJsonList(json)),
       );
 
+  /// Plantage remonté par l'app (jamais le contenu des pages). Ne lève jamais d'erreur.
+  Future<void> sendCrash(String error, String stack, {required String appVersion, required String device}) async {
+    if (!isSignedIn) return;
+    String cut(String v, int n) => v.length > n ? v.substring(0, n) : v;
+    try {
+      await _db.from('crash_reports').insert({
+        'error': cut(error, 2000),
+        'stack': cut(stack, 8000),
+        'app_version': cut(appVersion, 40),
+        'device': cut(device, 200),
+      });
+    } catch (_) {}
+  }
+
+  // ---------------------------------------------------------------------------
+  // Administration (signalements, plantages, place utilisée) : réservé à l'administrateur
+  // ---------------------------------------------------------------------------
+
+  Future<bool> isAppAdmin() async {
+    try {
+      return await _db.rpc('is_app_admin') == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<List<AdminReport>> adminReports() async {
+    final rows = await _guard(() => _db.rpc('admin_reports'));
+    return asJsonList(rows).map(AdminReport.fromJson).toList();
+  }
+
+  Future<void> handleReport(int reportId, {required bool remove}) =>
+      _guard(() => _db.rpc('admin_handle_report', params: {'p_report_id': reportId, 'p_remove': remove}));
+
+  Future<List<CrashReport>> adminCrashes() async {
+    final rows = await _guard(() => _db.rpc('admin_crashes'));
+    return asJsonList(rows).map(CrashReport.fromJson).toList();
+  }
+
+  Future<void> clearCrashes() => _guard(() => _db.rpc('admin_clear_crashes'));
+
+  Future<AdminStats> adminStats() async {
+    final rows = asJsonList(await _guard(() => _db.rpc('admin_storage')));
+    return rows.isEmpty ? const AdminStats() : AdminStats.fromJson(rows.first);
+  }
+
+  /// Lien https à envoyer par SMS ou WhatsApp : il ouvre l'app sur « Rejoindre », ou le téléchargement.
+  static String invitationLink(String code) => '$supabaseUrl/functions/v1/invitation?code=$code';
+
   Future<void> sendFeedback(String message, {required String appVersion, required String device}) =>
       _guard(() => _db.from('feedback').insert({'message': message.trim(), 'app_version': appVersion, 'device': device}));
 
@@ -368,13 +417,21 @@ class RmthApi {
       _guard(() => _db.from('custom_questions').delete().eq('id', customId));
 
   /// Écrit ou remplace la page de [forUser] (moi par défaut) pour [questionId] ; renvoie son id.
-  Future<int> saveAnswer(int questionId, String text, {PageDetails details = const PageDetails(), UserId? forUser}) async {
+  /// [toldAloud] : page racontée à voix haute (son enregistrement remplace le texte).
+  Future<int> saveAnswer(
+    int questionId,
+    String text, {
+    PageDetails details = const PageDetails(),
+    UserId? forUser,
+    bool toldAloud = false,
+  }) async {
     final id = forUser ?? myId;
     final custom = questionId < 0;
     final row = <String, Object?>{
       'user_id': id,
       if (custom) 'custom_question_id': -questionId else 'question_id': questionId,
-      'text': text,
+      'text': toldAloud ? '' : text,
+      'told_aloud': toldAloud,
       'deleted_at': null,
       ...details.toJson(),
     };
@@ -476,6 +533,12 @@ class RmthApi {
         (json) => asJsonList(json).map(MediaItem.fromJson).toList(),
       );
 
+  /// Fichiers d'une page, lus directement sur le serveur (sans copie locale).
+  Future<List<MediaItem>> getMediaOf(int answerId) async {
+    final rows = await _guard(() => _db.from('media').select().eq('answer_id', answerId).order('position'));
+    return asJsonList(rows).map(MediaItem.fromJson).toList();
+  }
+
   /// Vérifie qu'il reste de la place pour [incoming] octets dans le livre [owner].
   /// Si ce n'est pas le cas, une demande de place est envoyée (une seule fois) :
   /// renvoie 'ok', 'pending' (demande en attente) ou 'refused', avec les octets utilisés et la limite.
@@ -503,7 +566,17 @@ class RmthApi {
     return path;
   }
 
-  Future<void> addMedia(int answerId, MediaKind kind, String path, {int? durationMs, int position = 0, UserId? owner}) =>
+  Future<void> addMedia(
+    int answerId,
+    MediaKind kind,
+    String path, {
+    int? durationMs,
+    int position = 0,
+    UserId? owner,
+    String caption = '',
+    int? takenYear,
+    List<int>? waveform,
+  }) =>
       _guard(() => _db.from('media').insert({
             'answer_id': answerId,
             'user_id': owner ?? myId,
@@ -511,7 +584,15 @@ class RmthApi {
             'path': path,
             'duration_ms': durationMs,
             'position': position,
+            if (caption.trim().isNotEmpty) 'caption': caption.trim(),
+            if (takenYear != null) 'taken_year': takenYear,
+            if (waveform != null && waveform.isNotEmpty) 'waveform': waveform,
           }));
+
+  /// Légende et année d'une photo déjà enregistrée.
+  Future<void> updateMedia(String mediaId, {required String caption, int? takenYear}) => _guard(() => _db
+      .from('media')
+      .update({'caption': caption.trim().isEmpty ? null : caption.trim(), 'taken_year': takenYear}).eq('id', mediaId));
 
   Future<void> deleteMedia(MediaItem item) async {
     await _guard(() => _db.from('media').delete().eq('id', item.id));
@@ -659,4 +740,83 @@ class MediaSpace {
   final int limit;
   bool get ok => status == 'ok';
   static String mb(int bytes) => '${(bytes / 1048576).round()} Mo';
+}
+
+/// Un signalement, vu par l'administrateur.
+class AdminReport {
+  const AdminReport({
+    required this.id,
+    required this.status,
+    this.createdAt,
+    this.reason = '',
+    this.text = '',
+    this.commentId,
+    this.author = '',
+    this.reporter = '',
+  });
+
+  factory AdminReport.fromJson(Json json) => AdminReport(
+        id: asInt(json['id']),
+        status: asString(json['status'], 'open'),
+        createdAt: asDate(json['created_at']),
+        reason: asString(json['reason']),
+        text: asString(json['comment_text'], asString(json['reported_text'])),
+        commentId: json['comment_id'] == null ? null : asInt(json['comment_id']),
+        author: asString(json['comment_author']),
+        reporter: asString(json['reporter']),
+      );
+
+  final int id;
+
+  /// open, removed ou ignored.
+  final String status;
+  final DateTime? createdAt;
+  final String reason;
+  final String text;
+  final int? commentId;
+  final String author;
+  final String reporter;
+
+  bool get isOpen => status == 'open';
+}
+
+class CrashReport {
+  const CrashReport({required this.id, required this.error, this.stack = '', this.createdAt, this.appVersion = '', this.device = ''});
+
+  factory CrashReport.fromJson(Json json) => CrashReport(
+        id: asInt(json['id']),
+        error: asString(json['error']),
+        stack: asString(json['stack']),
+        createdAt: asDate(json['created_at']),
+        appVersion: asString(json['app_version']),
+        device: asString(json['device']),
+      );
+
+  final int id;
+  final String error;
+  final String stack;
+  final DateTime? createdAt;
+  final String appVersion;
+  final String device;
+}
+
+/// Place occupée sur le serveur (offre gratuite : 1 Go) et compteurs de l'administrateur.
+class AdminStats {
+  const AdminStats({this.usedBytes = 0, this.files = 0, this.openReports = 0, this.crashesThisWeek = 0});
+
+  factory AdminStats.fromJson(Json json) => AdminStats(
+        usedBytes: asInt(json['used_bytes'], 0),
+        files: asInt(json['files'], 0),
+        openReports: asInt(json['open_reports'], 0),
+        crashesThisWeek: asInt(json['crashes_7d'], 0),
+      );
+
+  static const freeBytes = 1024 * 1048576;
+
+  final int usedBytes;
+  final int files;
+  final int openReports;
+  final int crashesThisWeek;
+
+  double get usedShare => usedBytes / freeBytes;
 }

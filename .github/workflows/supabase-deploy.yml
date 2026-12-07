@@ -4,7 +4,8 @@ name: Supabase - appliquer le schéma
 # et les réglages d'authentification (supabase/scripts/configure_auth.py).
 # Secrets requis : SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD.
 # Secrets facultatifs : GOOGLE_WEB_CLIENT_ID + GOOGLE_WEB_CLIENT_SECRET (connexion Google),
-# RESEND_API_KEY + QUOTA_ADMIN_EMAIL (e-mail de demande de place pour les photos).
+# RESEND_API_KEY + QUOTA_ADMIN_EMAIL (e-mail de demande de place pour les photos),
+# ADMIN_EMAIL (compte Google de l'administrateur : page « Signalements » dans Réglages).
 on:
   push:
     branches: [main]
@@ -29,6 +30,7 @@ jobs:
       GOOGLE_WEB_CLIENT_SECRET: ${{ secrets.GOOGLE_WEB_CLIENT_SECRET }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       QUOTA_ADMIN_EMAIL: ${{ secrets.QUOTA_ADMIN_EMAIL }}
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
@@ -37,8 +39,11 @@ jobs:
       - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
       - run: supabase db push --remote --include-all --yes
       - run: python3 supabase/scripts/configure_auth.py
+      - run: python3 supabase/scripts/set_admin.py
       - name: Secrets des Edge Functions
         if: env.RESEND_API_KEY != '' && env.QUOTA_ADMIN_EMAIL != ''
         run: supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" RESEND_API_KEY="$RESEND_API_KEY" ADMIN_EMAIL="$QUOTA_ADMIN_EMAIL" --yes
       - name: Déployer les Edge Functions
-        run: supabase functions deploy media-quota --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
+        run: |
+          supabase functions deploy media-quota --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
+          supabase functions deploy invitation --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes

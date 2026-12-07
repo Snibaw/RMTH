@@ -1,6 +1,8 @@
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../ui/screens/about_screen.dart';
+import '../../ui/screens/admin_screen.dart';
 import '../../ui/screens/archives_screen.dart';
 import '../../ui/screens/chapter_screen.dart';
 import '../../ui/screens/extra_screens.dart';
@@ -77,6 +79,16 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       path: '/reglages',
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, const SettingsScreen()),
+    ),
+    GoRoute(
+      path: '/signalements',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => pageTurnPage(state, const AdminScreen()),
+    ),
+    GoRoute(
+      path: '/a-propos',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => pageTurnPage(state, const AboutScreen()),
     ),
     GoRoute(
       path: '/corbeille',
