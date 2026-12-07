@@ -128,7 +128,8 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
     setState(() {
       _snapshot = image;
       _forward = index > current;
-      _flips = 1 + (index - current).abs().clamp(1, 3);
+      // Entre deux marque-pages, toujours deux pages qui tournent (demande de Romain).
+      _flips = 2;
       _fromPage = 2 + current * 24;
       _soundedStep = -1;
     });

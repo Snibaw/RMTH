@@ -74,10 +74,11 @@ class _PageTurnSoundState extends State<PageTurnSound> {
   void _onStatus(AnimationStatus status) {
     final previous = _last;
     _last = status;
-    // Retour en arrière : le bouton retour joue l'animation à l'envers (completed → reverse), mais le
-    // geste de retour d'Android la tire d'abord au doigt (statut forward) avant de la finir : on joue
-    // donc le bruit dès que l'animation part à l'envers, d'où qu'elle vienne.
-    final starts = (status == AnimationStatus.forward && previous == AnimationStatus.dismissed) ||
+    // Une page poussée annonce d'abord « completed » puis « forward » (et non dismissed → forward) :
+    // on joue donc le bruit dès que l'animation repart vers l'avant, d'où qu'elle vienne. Même chose
+    // au retour : le bouton retour passe de completed à reverse, le geste de retour d'Android peut
+    // passer par forward avant de finir à l'envers.
+    final starts = (status == AnimationStatus.forward && previous != AnimationStatus.forward) ||
         (status == AnimationStatus.reverse && previous != AnimationStatus.reverse && previous != AnimationStatus.dismissed);
     if (starts) BookFeedback.pageTurn();
   }
