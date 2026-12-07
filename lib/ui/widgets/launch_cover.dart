@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/router/page_turn.dart' show CurlPainter, PageCurl;
 import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../state/providers.dart';
@@ -127,14 +128,14 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
                   fit: StackFit.expand,
                   children: [
                     // Les pages qui s'effeuillent, la plus profonde en dessous.
+                    // Les feuilles se courbent comme du papier ; seule la couverture reste rigide.
                     for (var i = _pages - 1; i >= 0; i--)
-                      _turning(
+                      _curling(
                         size,
-                        Curves.easeInOutCubic.transform(
+                        Curves.easeInOutSine.transform(
                           _interval(t, _pageStart + i * _pageStep, _pageStart + i * _pageStep + _pageLength),
                         ),
                         _LoosePage(seed: i),
-                        maxAngle: math.pi * 0.5,
                       ),
                     if (open < 1) _turning(size, open, cover, maxAngle: math.pi * 0.5, cover: true),
                     if (dust > 0 && dust < 1)
@@ -150,7 +151,21 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
     );
   }
 
-  /// Une feuille (ou la couverture) qui pivote sur la reliure, à gauche.
+  /// Une feuille souple : son coin se soulève, elle se gondole et se replie vers la reliure.
+  Widget _curling(Size size, double p, Widget child) {
+    if (p >= 1) return const SizedBox.shrink();
+    if (p <= 0) return child;
+    final curl = PageCurl(size, p);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ClipPath(clipper: _UnturnedClipper(curl), child: child),
+        IgnorePointer(child: CustomPaint(painter: CurlPainter(curl), size: size)),
+      ],
+    );
+  }
+
+  /// La couverture, rigide, qui pivote sur la reliure, à gauche.
   Widget _turning(Size size, double p, Widget child, {required double maxAngle, bool cover = false}) {
     if (p >= 1) return const SizedBox.shrink();
     final angle = p * maxAngle;
@@ -184,6 +199,19 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
       ),
     );
   }
+}
+
+/// Partie de la feuille pas encore tournée : à gauche du pli.
+class _UnturnedClipper extends CustomClipper<Path> {
+  _UnturnedClipper(this.curl);
+
+  final PageCurl curl;
+
+  @override
+  Path getClip(Size size) => Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & size), curl.revealed);
+
+  @override
+  bool shouldReclip(_UnturnedClipper oldClipper) => oldClipper.curl.p != curl.p || oldClipper.curl.size != curl.size;
 }
 
 /// Une page de garde : papier crème, filet doré et quelques lignes de texte estompées.
@@ -247,14 +275,17 @@ class _Ribbon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final x = size.width * 0.8;
-    final slide = progress * size.height * 0.75;
-    const band = 26.0;
+    // Le ruban passe dans la marge droite de la couverture et le nœud se pose en bas à droite :
+    // ni l'un ni l'autre ne mord plus sur l'étiquette ou sur « Appuie n'importe où ».
+    final x = size.width - 42;
+    final knotY = size.height * 0.86;
+    final slide = progress * size.height * 0.95;
+    const band = 24.0;
     Widget strand({required bool top}) => Positioned(
           left: x - band / 2,
           width: band,
-          top: top ? -slide : size.height / 2 + slide,
-          height: size.height / 2,
+          top: top ? -slide : knotY + slide,
+          height: top ? knotY : size.height - knotY + 2,
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: const LinearGradient(colors: [_shade, _color, _color, _shade], stops: [0, 0.3, 0.7, 1]),
@@ -268,14 +299,14 @@ class _Ribbon extends StatelessWidget {
         strand(top: false),
         Positioned(
           left: x - 60,
-          top: size.height / 2 - 40,
+          top: knotY - 40,
           width: 120,
           height: 80,
           child: Opacity(
             opacity: (1 - progress * 1.4).clamp(0.0, 1.0),
             child: Transform.rotate(
               angle: progress * math.pi * 0.9,
-              child: Transform.scale(scale: 1 - progress * 0.6, child: const CustomPaint(painter: _BowPainter(_color, _shade))),
+              child: Transform.scale(scale: 0.78 * (1 - progress * 0.6), child: const CustomPaint(painter: _BowPainter(_color, _shade))),
             ),
           ),
         ),

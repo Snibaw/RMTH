@@ -1,0 +1,261 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' hide Family;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/api/api_exception.dart';
+import '../data/models/models.dart';
+import 'local_store.dart';
+import 'providers.dart';
+
+/// Photo ou enregistrement ajouté pendant l'écriture, envoyé avec la page.
+class PendingMedia {
+  PendingMedia({
+    required this.bytes,
+    required this.kind,
+    required this.extension,
+    required this.contentType,
+    this.durationMs,
+    this.caption = '',
+    this.takenYear,
+    this.waveform,
+    this.localPath,
+  });
+
+  final Uint8List bytes;
+  final MediaKind kind;
+  final String extension;
+  final String contentType;
+  final int? durationMs;
+  String caption;
+  int? takenYear;
+
+  /// Forme de l'onde mesurée pendant l'enregistrement (0 à 100).
+  final List<int>? waveform;
+
+  /// Fichier sur le téléphone (pour réécouter un enregistrement avant de l'envoyer).
+  final String? localPath;
+
+  Map<String, Object?> toJson(String file) => {
+        'file': file,
+        'kind': kind.name,
+        'ext': extension,
+        'type': contentType,
+        'ms': durationMs,
+        'caption': caption,
+        'year': takenYear,
+        'wave': waveform,
+      };
+
+  static Future<PendingMedia?> fromJson(Map<String, dynamic> json) async {
+    final file = File(json['file'] as String);
+    if (!await file.exists()) return null;
+    return PendingMedia(
+      bytes: await file.readAsBytes(),
+      kind: json['kind'] == 'audio' ? MediaKind.audio : MediaKind.photo,
+      extension: json['ext'] as String? ?? 'bin',
+      contentType: json['type'] as String? ?? 'application/octet-stream',
+      durationMs: json['ms'] as int?,
+      caption: json['caption'] as String? ?? '',
+      takenYear: json['year'] as int?,
+      waveform: (json['wave'] as List?)?.map((v) => v as int).toList(),
+      localPath: file.path,
+    );
+  }
+}
+
+/// Une page prête à partir dans le livre : texte (ou voix), détails, photos.
+class PageToSend {
+  PageToSend({
+    required this.questionId,
+    required this.text,
+    required this.details,
+    required this.toldAloud,
+    required this.media,
+    this.forUser,
+    DateTime? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now();
+
+  final int questionId;
+  final String text;
+  final PageDetails details;
+  final bool toldAloud;
+  final UserId? forUser;
+
+  /// Ce qui reste à envoyer : chaque fichier envoyé est retiré de la liste.
+  final List<PendingMedia> media;
+  final DateTime createdAt;
+
+  String get key => '${forUser ?? ''}:$questionId';
+}
+
+/// Pages enregistrées sans réseau : elles attendent sur le téléphone et partent toutes seules
+/// dès que la connexion revient (au retour dans l'app, toutes les 45 secondes, ou en tirant la page).
+class Outbox extends ChangeNotifier {
+  Outbox(this._prefs, this._ref) {
+    _load();
+  }
+
+  final SharedPreferences _prefs;
+  final Ref _ref;
+  static const _key = 'outbox';
+
+  final List<PageToSend> _pages = [];
+  bool _loaded = false;
+  bool _flushing = false;
+  Timer? _timer;
+
+  List<PageToSend> get pages => List.unmodifiable(_pages);
+
+  bool get isEmpty => _pages.isEmpty;
+
+  /// Page en attente pour cette question (dans mon livre, ou celui d'un proche).
+  PageToSend? pendingFor(int questionId, {UserId? forUser}) {
+    for (final p in _pages) {
+      if (p.questionId == questionId && p.forUser == forUser) return p;
+    }
+    return null;
+  }
+
+  Future<Directory> _dir() async {
+    final base = await getApplicationDocumentsDirectory();
+    final dir = Directory('${base.path}/outbox');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  Future<void> _load() async {
+    final raw = _prefs.getString(_key);
+    if (raw != null) {
+      try {
+        for (final e in jsonDecode(raw) as List) {
+          final m = Map<String, dynamic>.from(e as Map);
+          final media = <PendingMedia>[];
+          for (final f in (m['media'] as List? ?? const [])) {
+            final item = await PendingMedia.fromJson(Map<String, dynamic>.from(f as Map));
+            if (item != null) media.add(item);
+          }
+          _pages.add(PageToSend(
+            questionId: m['q'] as int,
+            text: m['text'] as String? ?? '',
+            details: PageDetails.fromJson(Map<String, dynamic>.from(m['details'] as Map? ?? const {})),
+            toldAloud: m['voice'] == true,
+            forUser: m['for'] as String?,
+            media: media,
+            createdAt: DateTime.tryParse(m['at'] as String? ?? ''),
+          ));
+        }
+      } catch (e) {
+        debugPrint('File d\'attente illisible : $e');
+      }
+    }
+    _loaded = true;
+    _arm();
+    notifyListeners();
+  }
+
+  Future<void> _save() async {
+    final dir = await _dir();
+    final list = <Map<String, Object?>>[];
+    final keep = <String>{};
+    for (final p in _pages) {
+      final media = <Map<String, Object?>>[];
+      for (final m in p.media) {
+        var path = m.localPath;
+        if (path == null || !path.startsWith(dir.path)) {
+          path = '${dir.path}/${DateTime.now().microsecondsSinceEpoch}_${media.length}.${m.extension}';
+          await File(path).writeAsBytes(m.bytes, flush: true);
+        }
+        keep.add(path);
+        media.add(m.toJson(path));
+      }
+      list.add({
+        'q': p.questionId,
+        'text': p.text,
+        'details': p.details.toJson(),
+        'voice': p.toldAloud,
+        'for': p.forUser,
+        'media': media,
+        'at': p.createdAt.toIso8601String(),
+      });
+    }
+    await _prefs.setString(_key, jsonEncode(list));
+    // Les fichiers déjà partis sont effacés du téléphone.
+    await for (final f in dir.list()) {
+      if (f is File && !keep.contains(f.path)) {
+        try {
+          await f.delete();
+        } catch (_) {}
+      }
+    }
+  }
+
+  /// Met la page de côté (elle remplace une page en attente pour la même question).
+  Future<void> add(PageToSend page) async {
+    _pages.removeWhere((p) => p.key == page.key);
+    _pages.add(page);
+    await _save();
+    _arm();
+    notifyListeners();
+  }
+
+  /// Retire la page en attente pour cette question (remplacée par une page enregistrée, ou effacée).
+  Future<void> remove(int questionId, {UserId? forUser}) async {
+    final before = _pages.length;
+    _pages.removeWhere((p) => p.questionId == questionId && p.forUser == forUser);
+    if (_pages.length == before) return;
+    await _save();
+    _arm();
+    notifyListeners();
+  }
+
+  void _arm() {
+    _timer?.cancel();
+    if (_pages.isEmpty) return;
+    _timer = Timer.periodic(const Duration(seconds: 45), (_) => flush());
+  }
+
+  /// Essaie d'envoyer les pages en attente ; renvoie le nombre de pages parties.
+  Future<int> flush() async {
+    if (!_loaded || _flushing || _pages.isEmpty) return 0;
+    if (!_ref.read(apiProvider).isSignedIn) return 0;
+    _flushing = true;
+    var sent = 0;
+    try {
+      for (final page in List.of(_pages)) {
+        try {
+          await _ref.read(bookActionsProvider).savePage(page);
+          _pages.remove(page);
+          sent++;
+          if (page.forUser == null) {
+            _ref.read(localStoreProvider).clearDraft(page.questionId);
+            _ref.read(apiProvider).saveDraft(page.questionId, '').catchError((_) {});
+          }
+        } on ApiException catch (e) {
+          if (e.isNetwork) break; // toujours pas de réseau : on réessaiera plus tard
+          // Refus du serveur (page trop longue, droits…) : on ne la renverra pas en boucle.
+          debugPrint('Page en attente refusée : $e');
+          _pages.remove(page);
+        }
+      }
+    } finally {
+      _flushing = false;
+      await _save();
+      _arm();
+      notifyListeners();
+    }
+    return sent;
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+}
+
+final outboxProvider = ChangeNotifierProvider<Outbox>((ref) => Outbox(ref.watch(sharedPrefsProvider), ref));

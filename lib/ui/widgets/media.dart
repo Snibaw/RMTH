@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
+import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -8,21 +8,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
+import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../data/models/models.dart';
+import '../../state/outbox.dart';
 import '../../state/providers.dart';
 import 'book_dialogs.dart';
 
-/// Photo ou enregistrement ajouté pendant l'écriture, envoyé à l'enregistrement de la page.
-class PendingMedia {
-  PendingMedia({required this.bytes, required this.kind, required this.extension, required this.contentType, this.durationMs});
-
-  final Uint8List bytes;
-  final MediaKind kind;
-  final String extension;
-  final String contentType;
-  final int? durationMs;
-}
+export '../../state/outbox.dart' show PendingMedia;
 
 String formatDuration(int? ms) {
   if (ms == null) return '';
@@ -30,7 +23,30 @@ String formatDuration(int? ms) {
   return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 }
 
-/// Bande de vignettes sous l'éditeur : fichiers déjà enregistrés et ajouts en attente.
+/// Légende et année d'une photo : « qui est sur la photo ? », « vers quelle année ? ».
+Future<(String, int?)?> editPhotoCaption(BuildContext context, {String caption = '', int? year}) async {
+  final values = await showBookTextInput(
+    context,
+    title: 'Légende de la photo',
+    message: 'Qui est sur la photo ? Où, à quelle occasion ?',
+    fields: [
+      BookField(label: 'Légende', initialValue: caption, optional: true, hint: 'Ex. Mamie et Jeanne à Étretat'),
+      BookField(label: 'Année', initialValue: year?.toString() ?? '', optional: true, numeric: true, hint: 'Ex. 1968'),
+    ],
+    confirmLabel: 'Garder',
+  );
+  if (values == null) return null;
+  final parsed = int.tryParse(values[1].trim());
+  final validYear = parsed != null && parsed >= 1850 && parsed <= DateTime.now().year + 1 ? parsed : null;
+  return (values[0].trim(), validYear);
+}
+
+String photoLegend(String caption, int? year) => [
+      if (caption.trim().isNotEmpty) caption.trim(),
+      if (year != null) '$year',
+    ].join(' · ');
+
+/// Bande de photos sous l'éditeur : déjà enregistrées et ajoutées. On touche une photo pour la légender.
 class MediaStrip extends ConsumerWidget {
   const MediaStrip({
     super.key,
@@ -38,36 +54,42 @@ class MediaStrip extends ConsumerWidget {
     required this.pending,
     required this.onRemovePending,
     required this.onRemoveSaved,
+    required this.onEditPending,
+    required this.onEditSaved,
   });
 
   final List<MediaItem> saved;
   final List<PendingMedia> pending;
   final ValueChanged<PendingMedia> onRemovePending;
   final ValueChanged<MediaItem> onRemoveSaved;
+  final ValueChanged<PendingMedia> onEditPending;
+  final ValueChanged<MediaItem> onEditSaved;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (saved.isEmpty && pending.isEmpty) return const SizedBox.shrink();
+    final photos = saved.where((m) => m.kind == MediaKind.photo).toList();
+    final added = pending.where((m) => m.kind == MediaKind.photo).toList();
+    if (photos.isEmpty && added.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: Wrap(
-        spacing: 10,
-        runSpacing: 10,
+        spacing: 12,
+        runSpacing: 12,
         children: [
-          for (final m in saved)
+          for (final m in photos)
             _Thumb(
+              legend: photoLegend(m.caption, m.takenYear),
+              onTap: () => onEditSaved(m),
               onRemove: () => onRemoveSaved(m),
-              child: m.kind == MediaKind.photo
-                  ? StoredImage(path: m.path, fit: BoxFit.cover)
-                  : _AudioBadge(label: formatDuration(m.durationMs)),
+              child: StoredImage(path: m.path, fit: BoxFit.cover),
             ),
-          for (final m in pending)
+          for (final m in added)
             _Thumb(
               pending: true,
+              legend: photoLegend(m.caption, m.takenYear),
+              onTap: () => onEditPending(m),
               onRemove: () => onRemovePending(m),
-              child: m.kind == MediaKind.photo
-                  ? Image.memory(m.bytes, fit: BoxFit.cover)
-                  : _AudioBadge(label: formatDuration(m.durationMs)),
+              child: Image.memory(m.bytes, fit: BoxFit.cover),
             ),
         ],
       ),
@@ -76,67 +98,69 @@ class MediaStrip extends ConsumerWidget {
 }
 
 class _Thumb extends StatelessWidget {
-  const _Thumb({required this.child, required this.onRemove, this.pending = false});
+  const _Thumb({required this.child, required this.onRemove, required this.onTap, required this.legend, this.pending = false});
 
   final Widget child;
   final VoidCallback onRemove;
+  final VoidCallback onTap;
+  final String legend;
   final bool pending;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 86,
-      height: 86,
-      child: Stack(
+      width: 96,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                color: BookColors.paperLight,
-                border: Border.all(color: pending ? BookColors.gold : BookColors.line, width: pending ? 1.6 : 1),
-                boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 3, offset: Offset(1, 2))],
-              ),
-              padding: const EdgeInsets.all(4),
-              child: ClipRect(child: child),
+          SizedBox(
+            height: 96,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Semantics(
+                    button: true,
+                    label: legend.isEmpty ? 'Photo sans légende. Toucher pour la légender' : 'Photo : $legend. Toucher pour modifier',
+                    child: GestureDetector(
+                      onTap: onTap,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: BookColors.paperLight,
+                          border: Border.all(color: pending ? BookColors.gold : BookColors.line, width: pending ? 1.6 : 1),
+                          boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 3, offset: Offset(1, 2))],
+                        ),
+                        padding: const EdgeInsets.all(4),
+                        child: ClipRect(child: child),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: -6,
+                  top: -6,
+                  child: IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Retirer la photo',
+                    onPressed: onRemove,
+                    icon: const CircleAvatar(
+                      radius: 11,
+                      backgroundColor: BookColors.seal,
+                      child: Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          Positioned(
-            right: -6,
-            top: -6,
-            child: IconButton(
-              visualDensity: VisualDensity.compact,
-              tooltip: 'Retirer',
-              onPressed: onRemove,
-              icon: const CircleAvatar(
-                radius: 11,
-                backgroundColor: BookColors.seal,
-                child: Icon(Icons.close_rounded, size: 14, color: Colors.white),
-              ),
-            ),
+          const SizedBox(height: 4),
+          Text(
+            legend.isEmpty ? '+ légende' : legend,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: BookText.caption(size: 12, color: legend.isEmpty ? BookColors.inkSoft : BookColors.ink),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AudioBadge extends StatelessWidget {
-  const _AudioBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: BookColors.leather.withValues(alpha: 0.12),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.graphic_eq_rounded, color: BookColors.leather, size: 30),
-            Text(label, style: BookText.caption(size: 12)),
-          ],
-        ),
       ),
     );
   }
@@ -168,7 +192,7 @@ class StoredImage extends ConsumerWidget {
   }
 }
 
-/// Photos et enregistrements d'une page, à la lecture.
+/// Photos et enregistrement d'une page, à la lecture.
 class PageMedia extends StatelessWidget {
   const PageMedia({super.key, required this.items});
 
@@ -184,29 +208,55 @@ class PageMedia extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final a in audios) Padding(padding: const EdgeInsets.only(bottom: 8), child: VoicePlayer(item: a)),
+          for (final a in audios) Padding(padding: const EdgeInsets.only(bottom: 10), child: VoicePlayer(item: a)),
           if (photos.isNotEmpty)
             SizedBox(
-              height: 170,
+              height: 214,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: photos.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (context, i) => GestureDetector(
-                  onTap: () => _openPhoto(context, photos, i),
-                  child: Transform.rotate(
-                    angle: i.isEven ? -0.02 : 0.025,
-                    child: Container(
-                      width: 150,
-                      padding: const EdgeInsets.fromLTRB(6, 6, 6, 18),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(1, 2))],
+                separatorBuilder: (_, __) => const SizedBox(width: 14),
+                itemBuilder: (context, i) {
+                  final p = photos[i];
+                  final legend = photoLegend(p.caption, p.takenYear);
+                  return Semantics(
+                    button: true,
+                    label: legend.isEmpty ? 'Photo ${i + 1} sur ${photos.length}' : 'Photo : $legend',
+                    child: GestureDetector(
+                      onTap: () => _openPhoto(context, photos, i),
+                      child: Transform.rotate(
+                        angle: i.isEven ? -0.02 : 0.025,
+                        child: Container(
+                          width: 156,
+                          margin: const EdgeInsets.symmetric(vertical: 6),
+                          padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(1, 2))],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: StoredImage(path: p.path)),
+                              SizedBox(
+                                height: 36,
+                                child: Center(
+                                  child: Text(
+                                    legend,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: BookText.hand(size: 17, color: BookColors.ink).copyWith(height: 1.0),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      child: StoredImage(path: photos[i].path),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             ),
         ],
@@ -223,7 +273,21 @@ class PageMedia extends StatelessWidget {
         child: PageView(
           controller: PageController(initialPage: index),
           children: [
-            for (final p in photos) InteractiveViewer(child: Center(child: StoredImage(path: p.path, fit: BoxFit.contain))),
+            for (final p in photos)
+              Column(
+                children: [
+                  Expanded(child: InteractiveViewer(child: Center(child: StoredImage(path: p.path, fit: BoxFit.contain)))),
+                  if (photoLegend(p.caption, p.takenYear).isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 10, 24, 36),
+                      child: Text(
+                        photoLegend(p.caption, p.takenYear),
+                        textAlign: TextAlign.center,
+                        style: BookText.hand(size: 24, color: Colors.white),
+                      ),
+                    ),
+                ],
+              ),
           ],
         ),
       ),
@@ -231,21 +295,48 @@ class PageMedia extends StatelessWidget {
   }
 }
 
-/// Lecteur d'un enregistrement de voix.
-class VoicePlayer extends ConsumerStatefulWidget {
-  const VoicePlayer({super.key, required this.item});
+/// Forme d'onde par défaut (enregistrements plus anciens) : stable pour un même fichier.
+List<int> _fallbackWave(String seed, int bars) {
+  final random = math.Random(seed.hashCode);
+  var v = 40.0;
+  return [
+    for (var i = 0; i < bars; i++)
+      (v = (v + random.nextDouble() * 50 - 25).clamp(15, 95)).round(),
+  ];
+}
 
-  final MediaItem item;
+/// Ramène une forme d'onde à [bars] barres.
+List<int> resampleWave(List<int> wave, int bars) {
+  if (wave.isEmpty) return List.filled(bars, 20);
+  return [
+    for (var i = 0; i < bars; i++) wave[(i * wave.length / bars).floor().clamp(0, wave.length - 1)],
+  ];
+}
+
+/// Lecteur d'un enregistrement de voix, façon message vocal : un bouton lecture, l'onde sonore
+/// qui se colore en avançant, la durée ; on glisse le doigt sur l'onde pour reculer ou avancer.
+/// [item] : enregistrement du livre ; [localPath] : enregistrement pas encore envoyé.
+class VoicePlayer extends ConsumerStatefulWidget {
+  const VoicePlayer({super.key, this.item, this.localPath, this.durationMs, this.waveform, this.label});
+
+  final MediaItem? item;
+  final String? localPath;
+  final int? durationMs;
+  final List<int>? waveform;
+  final String? label;
 
   @override
   ConsumerState<VoicePlayer> createState() => _VoicePlayerState();
 }
 
 class _VoicePlayerState extends ConsumerState<VoicePlayer> {
+  static const _bars = 42;
   final _player = AudioPlayer();
   bool _playing = false;
+  bool _loaded = false;
   Duration _position = Duration.zero;
   Duration? _total;
+  double _speed = 1;
   final _subs = <StreamSubscription<Object?>>[];
 
   @override
@@ -254,10 +345,24 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer> {
     _subs
       ..add(_player.onPositionChanged.listen((p) => mounted ? setState(() => _position = p) : null))
       ..add(_player.onDurationChanged.listen((d) => mounted ? setState(() => _total = d) : null))
-      ..add(_player.onPlayerComplete.listen((_) => mounted ? setState(() {
-            _playing = false;
-            _position = Duration.zero;
-          }) : null));
+      ..add(_player.onPlayerComplete.listen((_) => mounted
+          ? setState(() {
+              _playing = false;
+              _position = Duration.zero;
+            })
+          : null));
+  }
+
+  @override
+  void didUpdateWidget(VoicePlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.localPath != widget.localPath || oldWidget.item?.path != widget.item?.path) {
+      _player.stop();
+      _loaded = false;
+      _playing = false;
+      _position = Duration.zero;
+      _total = null;
+    }
   }
 
   @override
@@ -269,58 +374,178 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer> {
     super.dispose();
   }
 
+  int get _totalMs => _total?.inMilliseconds ?? widget.item?.durationMs ?? widget.durationMs ?? 0;
+
+  Future<bool> _ensureLoaded() async {
+    if (_loaded) return true;
+    try {
+      final Source source;
+      if (widget.localPath != null) {
+        source = DeviceFileSource(widget.localPath!);
+      } else {
+        source = UrlSource(await ref.read(apiProvider).fileUrl(widget.item!.path));
+      }
+      await _player.setSource(source);
+      await _player.setPlaybackRate(_speed);
+      _loaded = true;
+      return true;
+    } catch (e) {
+      showBookToast('Impossible de lire cet enregistrement.', error: true);
+      return false;
+    }
+  }
+
   Future<void> _toggle() async {
     if (_playing) {
       await _player.pause();
       setState(() => _playing = false);
       return;
     }
-    try {
-      final url = await ref.read(apiProvider).fileUrl(widget.item.path);
-      await _player.play(UrlSource(url), position: _position);
-      setState(() => _playing = true);
-    } catch (e) {
-      showBookToast('Impossible de lire cet enregistrement.', error: true);
-    }
+    if (!await _ensureLoaded()) return;
+    await _player.seek(_position);
+    await _player.resume();
+    if (mounted) setState(() => _playing = true);
+  }
+
+  Future<void> _seekTo(double fraction) async {
+    final target = Duration(milliseconds: (_totalMs * fraction.clamp(0.0, 1.0)).round());
+    setState(() => _position = target);
+    if (await _ensureLoaded()) await _player.seek(target);
+  }
+
+  Future<void> _cycleSpeed() async {
+    final next = _speed == 1 ? 1.5 : (_speed == 1.5 ? 0.75 : 1.0);
+    setState(() => _speed = next);
+    if (_loaded) await _player.setPlaybackRate(next);
   }
 
   @override
   Widget build(BuildContext context) {
-    final total = _total?.inMilliseconds ?? widget.item.durationMs ?? 0;
+    final total = _totalMs;
     final progress = total == 0 ? 0.0 : (_position.inMilliseconds / total).clamp(0.0, 1.0);
+    final source = widget.item?.waveform ?? widget.waveform;
+    final wave = source == null || source.isEmpty
+        ? _fallbackWave(widget.item?.path ?? widget.localPath ?? '', _bars)
+        : resampleWave(source, _bars);
+    final shown = _playing || _position > Duration.zero ? _position.inMilliseconds : total;
     return Container(
-      padding: const EdgeInsets.fromLTRB(6, 4, 14, 4),
+      padding: const EdgeInsets.fromLTRB(4, 6, 10, 6),
       decoration: BoxDecoration(
         color: BookColors.paperLight,
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(32),
         border: Border.all(color: BookColors.line),
+        boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 2))],
       ),
       child: Row(
         children: [
           IconButton(
+            tooltip: _playing ? 'Mettre en pause' : 'Écouter',
             onPressed: _toggle,
-            icon: Icon(_playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded, size: 34),
-            color: BookColors.leather,
+            icon: Icon(_playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded, size: 42),
+            color: BookColors.terracotta,
           ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Sa voix', style: BookText.label(size: 11, color: BookColors.inkSoft)),
-                const SizedBox(height: 4),
-                LinearProgressIndicator(value: progress, color: BookColors.terracotta, backgroundColor: BookColors.line),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    void seek(Offset local) => _seekTo(local.dx / constraints.maxWidth);
+                    return Semantics(
+                      slider: true,
+                      label: widget.label ?? 'Enregistrement',
+                      value: '${formatDuration(_position.inMilliseconds)} sur ${formatDuration(total)}',
+                      onIncrease: () => _seekTo(progress + 0.1),
+                      onDecrease: () => _seekTo(progress - 0.1),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapDown: (d) => seek(d.localPosition),
+                        onHorizontalDragUpdate: (d) => seek(d.localPosition),
+                        child: SizedBox(
+                          height: 34,
+                          width: double.infinity,
+                          child: CustomPaint(painter: _WavePainter(wave, progress)),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Text(formatDuration(shown), style: BookText.caption(size: 12.5, color: BookColors.inkSoft)),
+                    const Spacer(),
+                    if (widget.label != null)
+                      Flexible(
+                        child: Text(
+                          widget.label!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: BookText.caption(size: 12.5, color: BookColors.inkSoft).copyWith(fontStyle: FontStyle.italic),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
-          const SizedBox(width: 10),
-          Text(formatDuration(total), style: BookText.caption(size: 12.5)),
+          const SizedBox(width: 6),
+          Semantics(
+            button: true,
+            label: 'Vitesse de lecture : ${_speed}x',
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: _cycleSpeed,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: BookColors.terracotta.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  _speed == 1 ? '1×' : (_speed == 1.5 ? '1,5×' : '0,75×'),
+                  style: BookText.body(size: 13, color: BookColors.deepen(BookColors.terracotta, 0.25)).copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-/// Fenêtre d'enregistrement de la voix (5 minutes au plus).
+class _WavePainter extends CustomPainter {
+  _WavePainter(this.wave, this.progress);
+
+  final List<int> wave;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = wave.length;
+    final step = size.width / n;
+    final barWidth = math.max(2.0, step * 0.55);
+    final played = Paint()..color = BookColors.terracotta;
+    final rest = Paint()..color = BookColors.inkSoft.withValues(alpha: 0.35);
+    for (var i = 0; i < n; i++) {
+      final h = math.max(3.0, size.height * wave[i] / 100);
+      final x = i * step + (step - barWidth) / 2;
+      final rect = RRect.fromLTRBR(x, (size.height - h) / 2, x + barWidth, (size.height + h) / 2, Radius.circular(barWidth / 2));
+      canvas.drawRRect(rect, (i + 0.5) / n <= progress ? played : rest);
+    }
+    // Le curseur : un petit point sur l'onde.
+    final cx = (size.width * progress).clamp(4.0, size.width - 4);
+    canvas.drawCircle(Offset(cx, size.height / 2), 5.5, Paint()..color = BookColors.terracotta);
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter oldDelegate) => oldDelegate.progress != progress || oldDelegate.wave != wave;
+}
+
+/// Fenêtre d'enregistrement de la voix (10 minutes au plus), avec pause : une coupure
+/// n'oblige plus à tout recommencer. Un petit déclic marque le début et la fin.
 class VoiceRecorderDialog extends StatefulWidget {
   const VoiceRecorderDialog({super.key});
 
@@ -329,16 +554,20 @@ class VoiceRecorderDialog extends StatefulWidget {
 }
 
 class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
-  static const _max = Duration(minutes: 5);
+  static const _max = Duration(minutes: 10);
   final _recorder = AudioRecorder();
   final _watch = Stopwatch();
+  final _levels = <int>[];
   Timer? _ticker;
+  StreamSubscription<Amplitude>? _amplitude;
   bool _recording = false;
+  bool _paused = false;
   String? _path;
 
   @override
   void dispose() {
     _ticker?.cancel();
+    _amplitude?.cancel();
     _recorder.dispose();
     super.dispose();
   }
@@ -348,9 +577,17 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
       showBookToast('Autorise le micro pour enregistrer ta voix.', error: true);
       return;
     }
+    BookFeedback.play(BookSound.recOn);
+    // Le déclic ne doit pas s'entendre dans l'enregistrement.
+    await Future.delayed(const Duration(milliseconds: 220));
     final dir = await getTemporaryDirectory();
     _path = '${dir.path}/voix_${DateTime.now().millisecondsSinceEpoch}.m4a';
     await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 48000, sampleRate: 22050, numChannels: 1), path: _path!);
+    _amplitude = _recorder.onAmplitudeChanged(const Duration(milliseconds: 120)).listen((a) {
+      if (_paused) return;
+      // dBFS (-60 silence … 0 fort) ramené entre 0 et 100.
+      _levels.add((((a.current + 55) / 55).clamp(0.05, 1.0) * 100).round());
+    });
     _watch
       ..reset()
       ..start();
@@ -365,10 +602,24 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
     setState(() => _recording = true);
   }
 
+  Future<void> _togglePause() async {
+    if (_paused) {
+      await _recorder.resume();
+      _watch.start();
+    } else {
+      await _recorder.pause();
+      _watch.stop();
+    }
+    BookFeedback.tap();
+    setState(() => _paused = !_paused);
+  }
+
   Future<void> _stop() async {
     _ticker?.cancel();
+    await _amplitude?.cancel();
     _watch.stop();
     final path = await _recorder.stop() ?? _path;
+    BookFeedback.play(BookSound.recOff);
     if (!mounted) return;
     if (path == null) {
       Navigator.pop(context);
@@ -384,6 +635,8 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
         extension: 'm4a',
         contentType: 'audio/mp4',
         durationMs: _watch.elapsedMilliseconds,
+        waveform: resampleWave(_levels, math.min(120, math.max(1, _levels.length))),
+        localPath: path,
       ),
     );
   }
@@ -391,24 +644,42 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
   @override
   Widget build(BuildContext context) {
     final elapsed = _watch.elapsed;
+    final recent = _levels.length > 28 ? _levels.sublist(_levels.length - 28) : _levels;
     return AlertDialog(
       title: Text('Raconter à voix haute', style: BookText.heading(size: 22)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            _recording
-                ? 'Raconte ton souvenir comme si tu parlais à tes petits-enfants.'
-                : 'Ta voix sera gardée avec la page : tes proches pourront l\'écouter.',
+            !_recording
+                ? 'Ta voix sera gardée avec la page : tes proches pourront l\'écouter.'
+                : _paused
+                    ? 'En pause. Reprends quand tu veux.'
+                    : 'Raconte ton souvenir comme si tu parlais à tes petits-enfants.',
             style: BookText.caption(size: 14.5),
           ),
-          const SizedBox(height: 18),
-          Text(formatDuration(elapsed.inMilliseconds), style: BookText.number(size: 36, color: BookColors.leather)),
-          Text('5 minutes au plus', style: BookText.caption(size: 12)),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 40,
+            width: double.infinity,
+            child: CustomPaint(painter: _WavePainter(recent.isEmpty ? List.filled(28, 6) : resampleWave(recent, 28), 1)),
+          ),
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Text(formatDuration(elapsed.inMilliseconds), style: BookText.number(size: 36, color: BookColors.leather)),
+          ),
+          Text('10 minutes au plus', style: BookText.caption(size: 12)),
         ],
       ),
       actions: [
         if (!_recording) TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        if (_recording)
+          OutlinedButton.icon(
+            onPressed: _togglePause,
+            icon: Icon(_paused ? Icons.mic_rounded : Icons.pause_rounded),
+            label: Text(_paused ? 'Reprendre' : 'Pause'),
+          ),
         FilledButton.icon(
           onPressed: _recording ? _stop : _start,
           icon: Icon(_recording ? Icons.stop_rounded : Icons.mic_rounded),

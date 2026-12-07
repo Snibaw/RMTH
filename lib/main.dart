@@ -1,3 +1,6 @@
+import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'core/app_info.dart';
 import 'core/router/app_router.dart';
 import 'core/services/reminders.dart';
 import 'data/rmth_api.dart';
@@ -12,7 +16,12 @@ import 'state/providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  // Téléphone : en portrait. Tablette : dans tous les sens (double page en paysage).
+  final view = PlatformDispatcher.instance.views.first;
+  final shortest = view.physicalSize.shortestSide / view.devicePixelRatio;
+  await SystemChrome.setPreferredOrientations(
+    shortest >= 600 ? DeviceOrientation.values : [DeviceOrientation.portraitUp],
+  );
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -21,12 +30,14 @@ Future<void> main() async {
   );
 
   final prefs = await SharedPreferences.getInstance();
+  await loadAppInfo();
   await RmthApi.init();
   await Reminders.init();
 
   // Seule la connexion Google ouvre un livre : une ancienne session invitée est fermée.
   final api = RmthApi(Supabase.instance.client);
   await api.dropGuestSession();
+  _reportCrashes(api);
   final onboarded = (prefs.getBool('onboardingDone') ?? false) && api.isSignedIn;
   appRouter = createRouter(initialLocation: onboarded ? '/accueil' : '/bienvenue');
   Reminders.onOpen = openFromNotification;
@@ -41,6 +52,29 @@ Future<void> main() async {
       child: const RmthApp(),
     ),
   );
+}
+
+/// Rapports de plantage : l'erreur et sa pile partent au serveur (jamais le contenu des pages),
+/// pour qu'un proche qui « n'arrive pas à écrire » laisse une trace. Cinq au plus par séance.
+void _reportCrashes(RmthApi api) {
+  final sent = <String>{};
+  void send(Object error, StackTrace? stack) {
+    if (kDebugMode || sent.length >= 5) return;
+    final key = error.toString();
+    if (!sent.add(key)) return;
+    api.sendCrash(key, stack?.toString() ?? '', appVersion: appVersion, device: deviceLabel);
+  }
+
+  final previous = FlutterError.onError;
+  FlutterError.onError = (details) {
+    previous?.call(details);
+    send(details.exception, details.stack);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('Erreur non rattrapée : $error');
+    send(error, stack);
+    return true;
+  };
 }
 
 /// Lien direct d'une notification : l'accueil, ou la page d'écriture posée par-dessus.

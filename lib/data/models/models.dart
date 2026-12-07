@@ -126,6 +126,7 @@ class Answer {
     this.memoryYear,
     this.memoryPlace = '',
     this.mentions = const [],
+    this.toldAloud = false,
   });
 
   factory Answer.fromJson(Json json) => Answer(
@@ -143,11 +144,15 @@ class Answer {
         memoryYear: json['memory_year'] == null ? null : asInt(json['memory_year']),
         memoryPlace: asString(json['memory_place']),
         mentions: [for (final m in (json['mentions'] as List? ?? const [])) m.toString()],
+        toldAloud: json['told_aloud'] == true,
       );
 
   /// Colonnes lues par l'app.
   static const columns = 'id, user_id, question_id, custom_question_id, text, created_at, updated_at, deleted_at, '
-      'visibility, family_id, sealed_until, recipient_id, memory_year, memory_place, mentions';
+      'visibility, family_id, sealed_until, recipient_id, memory_year, memory_place, mentions, told_aloud';
+
+  /// Mention des pages enregistrées plutôt qu'écrites.
+  static const toldAloudLabel = 'Racontée à voix haute';
 
   final int id;
   final int questionId;
@@ -171,6 +176,15 @@ class Answer {
   final int? memoryYear;
   final String memoryPlace;
   final List<UserId> mentions;
+
+  /// Page racontée à voix haute : un enregistrement à la place du texte.
+  final bool toldAloud;
+
+  /// Page enregistrée, sans texte.
+  bool get isVoiceOnly => toldAloud && text.trim().isEmpty;
+
+  /// Texte à montrer dans les aperçus (listes, extraits).
+  String get preview => isVoiceOnly ? '« $toldAloudLabel »' : text;
 
   bool get isDeleted => deletedAt != null;
   bool get isSealed => sealedUntil != null && sealedUntil!.isAfter(DateTime.now());
@@ -201,6 +215,16 @@ class PageDetails {
     this.memoryPlace = '',
     this.mentions = const [],
   });
+
+  factory PageDetails.fromJson(Map<String, dynamic> json) => PageDetails(
+        visibility: PageVisibility.fromName(json['visibility']?.toString()),
+        familyId: json['family_id'] == null ? null : asInt(json['family_id']),
+        sealedUntil: asDate(json['sealed_until']),
+        recipientId: json['recipient_id']?.toString(),
+        memoryYear: json['memory_year'] == null ? null : asInt(json['memory_year']),
+        memoryPlace: asString(json['memory_place']),
+        mentions: [for (final m in (json['mentions'] as List? ?? const [])) m.toString()],
+      );
 
   factory PageDetails.of(Answer? a) => a == null
       ? const PageDetails()
@@ -499,6 +523,9 @@ class MediaItem {
     required this.path,
     this.durationMs,
     this.position = 0,
+    this.caption = '',
+    this.takenYear,
+    this.waveform,
   });
 
   factory MediaItem.fromJson(Json json) => MediaItem(
@@ -509,6 +536,9 @@ class MediaItem {
         path: asString(json['path']),
         durationMs: json['duration_ms'] == null ? null : asInt(json['duration_ms']),
         position: asInt(json['position'], 0),
+        caption: asString(json['caption']),
+        takenYear: json['taken_year'] == null ? null : asInt(json['taken_year']),
+        waveform: json['waveform'] is List ? [for (final v in json['waveform'] as List) asInt(v, 0)] : null,
       );
 
   final String id;
@@ -518,6 +548,13 @@ class MediaItem {
   final String path;
   final int? durationMs;
   final int position;
+
+  /// Légende et année d'une photo.
+  final String caption;
+  final int? takenYear;
+
+  /// Forme de l'onde d'un enregistrement (0 à 100), pour le lecteur.
+  final List<int>? waveform;
 }
 
 /// Pack thématique de questions.

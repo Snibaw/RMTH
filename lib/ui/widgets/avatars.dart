@@ -14,7 +14,11 @@ class PersonAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final avatar = Container(
+    final avatar = Semantics(
+      label: onTap == null ? person.displayName : null,
+      image: person.avatarPath != null,
+      excludeSemantics: true,
+      child: Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
@@ -34,7 +38,11 @@ class PersonAvatar extends StatelessWidget {
               style: BookText.heading(size: size * 0.46, color: BookColors.paperLight),
               textScaler: TextScaler.noScaling,
             )
-          : SizedBox.expand(child: StoredImage(key: ValueKey(person.avatarPath), path: person.avatarPath!)),
+          // La photo est découpée en rond à l'intérieur de l'anneau : ses coins ne débordent plus dessus.
+          : SizedBox.expand(
+              child: ClipOval(child: StoredImage(key: ValueKey(person.avatarPath), path: person.avatarPath!)),
+            ),
+      ),
     );
     if (onTap == null) return avatar;
     return Semantics(

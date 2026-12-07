@@ -6,6 +6,7 @@ import '../core/api/api_exception.dart';
 import '../data/library.dart';
 import '../data/models/models.dart';
 import '../data/rmth_api.dart';
+import 'outbox.dart';
 
 /// Surchargé dans main.dart une fois SharedPreferences chargé.
 final sharedPrefsProvider = Provider<SharedPreferences>((ref) => throw UnimplementedError());
@@ -212,6 +213,12 @@ final invitationsProvider = FutureProvider<List<Invitation>>((ref) async {
   return ref.watch(apiProvider).getIncomingInvitations();
 });
 
+/// Le lecteur est-il l'administrateur de l'app (page « Signalements ») ?
+final isAppAdminProvider = FutureProvider<bool>((ref) async {
+  await ref.watch(_userIdProvider.future);
+  return ref.watch(apiProvider).isAppAdmin();
+});
+
 final libraryProvider = FutureProvider<Library>((ref) async {
   final results = await Future.wait<Object>([
     ref.watch(catalogProvider.future),
@@ -241,6 +248,8 @@ final managedLibraryProvider = FutureProvider.family<Library, UserId>((ref, user
 
 /// Rafraîchit les données qui bougent (tirer pour rafraîchir).
 Future<void> refreshBook(WidgetRef ref) async {
+  // Tirer la page, c'est aussi renvoyer les pages écrites sans réseau.
+  await ref.read(outboxProvider).flush();
   ref.invalidate(answersProvider);
   ref.invalidate(familiesProvider);
   ref.invalidate(invitationsProvider);
@@ -294,8 +303,55 @@ class BookActions {
   }
 
   /// Enregistre la page et renvoie son id (pour y attacher photos et enregistrements).
-  Future<int> saveAnswer(int questionId, String text, {PageDetails details = const PageDetails(), UserId? forUser}) async {
-    final id = await _api.saveAnswer(questionId, text, details: details, forUser: forUser);
+  Future<int> saveAnswer(
+    int questionId,
+    String text, {
+    PageDetails details = const PageDetails(),
+    UserId? forUser,
+    bool toldAloud = false,
+  }) async {
+    final id = await _api.saveAnswer(questionId, text, details: details, forUser: forUser, toldAloud: toldAloud);
+    await _reload([answersProvider, serverDraftsProvider]);
+    return id;
+  }
+
+  /// Envoie une page complète : son texte (ou sa voix), puis ses photos et son enregistrement.
+  /// Une page est soit écrite, soit racontée : l'ancien enregistrement est retiré quand on
+  /// réécrit la page, ou remplacé quand on en enregistre un nouveau.
+  /// Les fichiers envoyés sont retirés de [PageToSend.media] au fur et à mesure (reprise sans doublon).
+  Future<int> savePage(PageToSend page) async {
+    final id = await _api.saveAnswer(
+      page.questionId,
+      page.text,
+      details: page.details,
+      forUser: page.forUser,
+      toldAloud: page.toldAloud,
+    );
+    final current = await _api.getMediaOf(id);
+    final newVoice = page.media.any((m) => m.kind == MediaKind.audio);
+    if (!page.toldAloud || newVoice) {
+      for (final old in current.where((m) => m.kind == MediaKind.audio)) {
+        await _api.deleteMedia(old);
+      }
+    }
+    var position = current.where((m) => m.kind == MediaKind.photo).length;
+    while (page.media.isNotEmpty) {
+      final m = page.media.first;
+      final path = await _api.uploadFile(m.bytes, extension: m.extension, contentType: m.contentType, owner: page.forUser);
+      await _api.addMedia(
+        id,
+        m.kind,
+        path,
+        durationMs: m.durationMs,
+        position: m.kind == MediaKind.photo ? position++ : 0,
+        owner: page.forUser,
+        caption: m.caption,
+        takenYear: m.takenYear,
+        waveform: m.waveform,
+      );
+      page.media.removeAt(0);
+    }
+    _ref.invalidate(socialProvider);
     await _reload([answersProvider, serverDraftsProvider]);
     return id;
   }
@@ -343,6 +399,11 @@ class BookActions {
 
   Future<void> deleteMedia(MediaItem item) async {
     await _api.deleteMedia(item);
+    _ref.invalidate(socialProvider);
+  }
+
+  Future<void> updateMedia(MediaItem item, {required String caption, int? takenYear}) async {
+    await _api.updateMedia(item.id, caption: caption, takenYear: takenYear);
     _ref.invalidate(socialProvider);
   }
 
