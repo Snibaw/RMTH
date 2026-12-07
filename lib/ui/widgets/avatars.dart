@@ -55,11 +55,14 @@ class PersonAvatar extends StatelessWidget {
 
 /// Avatars superposés, avec « +N » au-delà de [max].
 class AvatarStack extends StatelessWidget {
-  const AvatarStack({super.key, required this.people, this.max = 5, this.size = 30});
+  const AvatarStack({super.key, required this.people, this.max = 5, this.size = 30, this.badges = const {}});
 
   final List<Person> people;
   final int max;
   final double size;
+
+  /// Petits badges par personne : micro en haut à gauche, appareil photo en haut à droite.
+  final Map<String, ({bool photo, bool voice})> badges;
 
   @override
   Widget build(BuildContext context) {
@@ -67,18 +70,53 @@ class AvatarStack extends StatelessWidget {
     final visible = people.take(max).toList();
     final extra = people.length - visible.length;
     final count = visible.length + (extra > 0 ? 1 : 0);
-    final step = size * 0.68;
+    final hasBadges = visible.any((p) => badges[p.id] != null);
+    // Avec des badges, les portraits s'écartent un peu pour que chaque badge reste lisible.
+    final step = size * (hasBadges ? 1.12 : 0.68);
+    final badge = size * 0.5;
+    final lift = hasBadges ? badge * 0.45 : 0.0;
+    final left = hasBadges ? badge * 0.35 : 0.0;
+
+    Widget badgeIcon(IconData icon, String label) => Semantics(
+          label: label,
+          child: Container(
+            width: badge,
+            height: badge,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: BookColors.paperLight,
+              border: Border.all(color: BookColors.inkSoft, width: 1),
+              boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 2, offset: Offset(0, 1))],
+            ),
+            child: Icon(icon, size: badge * 0.66, color: BookColors.ink),
+          ),
+        );
 
     return SizedBox(
-      width: size + step * (count - 1),
-      height: size,
+      width: left + size + step * (count - 1) + (hasBadges ? badge * 0.35 : 0),
+      height: size + lift,
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          for (var i = 0; i < visible.length; i++)
-            Positioned(left: i * step, child: PersonAvatar(person: visible[i], size: size)),
+          for (var i = 0; i < visible.length; i++) ...[
+            Positioned(left: left + i * step, top: lift, child: PersonAvatar(person: visible[i], size: size)),
+            if (badges[visible[i].id]?.voice ?? false)
+              Positioned(
+                left: left + i * step - badge * 0.35,
+                top: 0,
+                child: badgeIcon(Icons.mic_rounded, '${visible[i].displayName} a mis un vocal'),
+              ),
+            if (badges[visible[i].id]?.photo ?? false)
+              Positioned(
+                left: left + i * step + size - badge * 0.65,
+                top: 0,
+                child: badgeIcon(Icons.photo_camera_rounded, '${visible[i].displayName} a mis des photos'),
+              ),
+          ],
           if (extra > 0)
             Positioned(
-              left: visible.length * step,
+              left: left + visible.length * step,
+              top: lift,
               child: Container(
                 width: size,
                 height: size,

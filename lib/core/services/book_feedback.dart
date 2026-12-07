@@ -19,10 +19,6 @@ abstract final class BookFeedback {
   static final _random = math.Random();
   static int _lastPage = -1;
 
-  /// Plusieurs lecteurs par son : quand plusieurs pages tournent d'affilée, les bruits se chevauchent.
-  static final _pools = <BookSound, List<AudioPlayer>>{};
-  static final _next = <BookSound, int>{};
-
   static String _file(BookSound sound) {
     switch (sound) {
       case BookSound.page:
@@ -72,22 +68,48 @@ abstract final class BookFeedback {
     play(BookSound.pen);
   }
 
+  /// Un lecteur par fichier, chargé à l'avance : en mode « faible latence », Android charge le
+  /// fichier au premier play et ce premier play reste muet. On précharge donc tout au démarrage,
+  /// pour que la toute première page tournée fasse déjà son bruit.
+  static final _players = <String, Future<AudioPlayer>>{};
+
+  static Future<AudioPlayer> _player(String file) => _players[file] ??= () async {
+        final player = AudioPlayer();
+        await player.setPlayerMode(PlayerMode.lowLatency);
+        await player.setAudioContext(_context);
+        await player.setReleaseMode(ReleaseMode.stop);
+        await player.setSource(AssetSource(file));
+        return player;
+      }();
+
+  static Iterable<String> get _allFiles => {
+        ..._pageFiles,
+        for (final sound in BookSound.values)
+          if (sound != BookSound.page) _file(sound),
+      };
+
+  /// Charge tous les petits bruits (appelé au démarrage quand les sons sont activés).
+  static Future<void> preload() async {
+    for (final file in _allFiles) {
+      try {
+        await _player(file);
+      } catch (_) {
+        _players.remove(file);
+      }
+    }
+  }
+
   static Future<void> play(BookSound sound) async {
     if (!sounds) return;
+    final file = _file(sound);
     try {
-      final pool = _pools[sound] ??= [
-        for (var i = 0; i < (sound == BookSound.page ? 4 : 1); i++)
-          AudioPlayer()
-            ..setPlayerMode(PlayerMode.lowLatency)
-            ..setAudioContext(_context),
-      ];
-      final index = (_next[sound] ?? 0) % pool.length;
-      _next[sound] = index + 1;
-      final player = pool[index];
+      final player = await _player(file);
       await player.stop();
-      await player.play(AssetSource(_file(sound)), volume: _volume(sound));
+      await player.setVolume(_volume(sound));
+      await player.resume();
     } catch (_) {
       // Un son raté ne doit jamais gêner la lecture.
+      _players.remove(file);
     }
   }
 

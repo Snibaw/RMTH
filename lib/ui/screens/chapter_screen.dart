@@ -10,12 +10,11 @@ import '../../core/services/book_feedback.dart';
 import '../../state/local_store.dart';
 import '../../state/providers.dart';
 import '../widgets/celebration.dart';
-import '../widgets/avatars.dart';
 import 'home_screen.dart' show RibbonProgress;
 import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/page_swipe.dart';
-import '../widgets/media.dart' show AnswerMediaIcons;
+import '../widgets/media.dart' show MediaAvatarStack;
 import '../widgets/paper.dart';
 
 class ChapterScreen extends ConsumerWidget {
@@ -240,8 +239,7 @@ class _QuestionEntry extends StatelessWidget {
             const SizedBox(height: 12),
             Row(
               children: [
-                AvatarStack(people: library.authorsOf(question.id), size: 26),
-                if (preview != null) ...[const SizedBox(width: 10), AnswerMediaIcons(answerId: preview.id)],
+                MediaAvatarStack(people: library.authorsOf(question.id), answers: answers, size: 26),
                 const Spacer(),
                 Text('p. $page', style: BookText.caption(size: 13.5, color: BookColors.inkFaint)),
               ],

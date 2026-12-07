@@ -13,6 +13,7 @@ import '../../core/theme/book_theme.dart';
 import '../../data/models/models.dart';
 import '../../state/outbox.dart';
 import '../../state/providers.dart';
+import 'avatars.dart';
 import 'book_dialogs.dart';
 
 export '../../state/outbox.dart' show PendingMedia;
@@ -691,42 +692,27 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
   }
 }
 
-/// Petits repères sur l'aperçu d'une page : un appareil photo (avec le nombre de photos)
-/// et un micro (avec la durée) quand la page en contient. Rien ne s'affiche sinon.
-class AnswerMediaIcons extends ConsumerWidget {
-  const AnswerMediaIcons({super.key, required this.answerId, this.color = BookColors.inkSoft});
+/// Portraits des auteurs d'une page avec leurs badges : micro (en haut à gauche) si la personne
+/// a mis un vocal, appareil photo (en haut à droite) si elle a mis des photos.
+class MediaAvatarStack extends ConsumerWidget {
+  const MediaAvatarStack({super.key, required this.people, required this.answers, this.size = 26});
 
-  final int answerId;
-  final Color color;
+  final List<Person> people;
+  final List<Answer> answers;
+  final double size;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final media = ref.watch(socialProvider).valueOrNull?.mediaOf(answerId) ?? const <MediaItem>[];
-    final photos = media.where((m) => m.kind == MediaKind.photo).length;
-    final voice = media.where((m) => m.kind == MediaKind.audio).firstOrNull;
-    if (photos == 0 && voice == null) return const SizedBox.shrink();
-    final style = BookText.caption(size: 13, color: color);
-    final labels = [
-      if (photos > 0) photos == 1 ? '1 photo' : '$photos photos',
-      if (voice != null) 'un vocal de ${formatDuration(voice.durationMs)}',
-    ];
-    return Semantics(
-      label: 'Contient ${labels.join(' et ')}',
-      excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (photos > 0) ...[
-            Icon(Icons.photo_camera_outlined, size: 16, color: color),
-            if (photos > 1) ...[const SizedBox(width: 3), Text('$photos', style: style)],
-          ],
-          if (photos > 0 && voice != null) const SizedBox(width: 10),
-          if (voice != null) ...[
-            Icon(Icons.mic_none_rounded, size: 16, color: color),
-            if ((voice.durationMs ?? 0) > 0) ...[const SizedBox(width: 2), Text(formatDuration(voice.durationMs), style: style)],
-          ],
-        ],
-      ),
-    );
+    final social = ref.watch(socialProvider).valueOrNull;
+    final badges = <String, ({bool photo, bool voice})>{};
+    if (social != null) {
+      for (final answer in answers) {
+        final media = social.mediaOf(answer.id);
+        final photo = media.any((m) => m.kind == MediaKind.photo);
+        final voice = media.any((m) => m.kind == MediaKind.audio);
+        if (photo || voice) badges[answer.userId] = (photo: photo, voice: voice);
+      }
+    }
+    return AvatarStack(people: people, size: size, badges: badges);
   }
 }

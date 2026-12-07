@@ -24,7 +24,7 @@ class LaunchCover extends ConsumerStatefulWidget {
 
 class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProviderStateMixin {
   // Lente et douce : le ruban se défait, puis la première page se tourne seule.
-  static const _total = Duration(milliseconds: 3600);
+  static const _total = Duration(milliseconds: 2600);
 
   // Les deux temps de l'animation, sur une échelle de 0 à 1.
   static const _ribbonEnd = 0.22;
