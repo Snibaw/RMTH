@@ -89,7 +89,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   late final AnimationController _seal = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
   /// Coup de gomme qui balaie la page quand on efface tout.
-  late final AnimationController _eraser = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+  late final AnimationController _eraser = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
   @override
   void initState() {
@@ -108,11 +108,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     super.dispose();
   }
 
-  String _previousText = '';
-
   void _onChanged() {
     _formatLightly();
-    _penAtSentenceStart();
     final dirty = _controller.text.trim() != _initialText.trim();
     if (dirty != _dirty) setState(() => _dirty = dirty);
     // Brouillon automatique, quelques secondes après la dernière frappe.
@@ -128,20 +125,6 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     });
     _celebrateMilestones();
     setState(() {});
-  }
-
-  /// Le stylo gratte doucement quand on commence une phrase (pas à chaque lettre).
-  void _penAtSentenceStart() {
-    final text = _controller.text;
-    final previous = _previousText;
-    _previousText = text;
-    if (text.length != previous.length + 1) return;
-    final cursor = _controller.selection.baseOffset;
-    if (cursor < 1 || cursor > text.length || text[cursor - 1].trim().isEmpty) return;
-    final before = text.substring(0, cursor - 1).trimRight();
-    if (before.isEmpty || RegExp(r'[.!?…:]$').hasMatch(before) || before.endsWith('—') || text[cursor - 2 < 0 ? 0 : cursor - 2] == '\n') {
-      BookFeedback.penStroke();
-    }
   }
 
   /// Tirets de dialogue et tirets doubles remplacés par des tirets cadratins.
@@ -203,7 +186,6 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       }
       if (!_voice) {
         _controller.value = TextEditingValue(text: waiting.text, selection: TextSelection.collapsed(offset: waiting.text.length));
-        _previousText = waiting.text;
       }
       _dirty = true;
       return;
@@ -218,7 +200,6 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     _restoredDraft = text != _initialText;
     _lastMilestone = [300, 100, 50].firstWhere((m) => wordCount(text) >= m, orElse: () => 0);
     _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
-    _previousText = text;
     _dirty = _restoredDraft;
   }
 
@@ -275,6 +256,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       destructive: true,
     );
     if (!ok) return;
+    // La gomme frotte pendant que le texte s'efface.
+    BookFeedback.erase(_eraser.duration! + const Duration(milliseconds: 80));
     if (BookMotion.full) await _eraser.forward(from: 0);
     _controller.clear();
     _eraser.value = 0;
