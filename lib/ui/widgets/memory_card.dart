@@ -7,8 +7,7 @@ import '../../core/utils/formatters.dart';
 import '../../data/library.dart';
 import '../../data/models/models.dart';
 import '../../state/local_store.dart';
-import 'avatars.dart';
-import 'media.dart' show AnswerMediaIcons;
+import 'media.dart' show MediaAvatarStack;
 import 'ornaments.dart';
 import 'paper.dart';
 
@@ -73,7 +72,7 @@ class MemoryCard extends ConsumerWidget {
             const SizedBox(height: 12),
             Row(
               children: [
-                PersonAvatar(person: author, size: 26),
+                MediaAvatarStack(people: [author], answers: [answer], size: 26),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -83,8 +82,6 @@ class MemoryCard extends ConsumerWidget {
                     style: BookText.body(size: 14.5).copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
-                AnswerMediaIcons(answerId: answer.id),
-                const SizedBox(width: 10),
                 Text(relativeFrenchDate(answer.lastUpdated), style: BookText.caption(size: 13)),
               ],
             ),

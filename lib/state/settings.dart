@@ -126,6 +126,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
     BookText.legible = s.readingFont == ReadingFont.legible;
     BookMotion.level = 0; // animations toujours complètes (plus de réglage)
     BookFeedback.sounds = s.sounds;
+    if (s.sounds) BookFeedback.preload();
     BookFeedback.haptics = s.haptics;
   }
 }
