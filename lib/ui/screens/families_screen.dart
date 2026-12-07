@@ -88,15 +88,27 @@ class _FamiliesScreenState extends ConsumerState<FamiliesScreen> {
             Text('Ta bibliothèque', style: BookText.display(size: 33)),
             const SizedBox(height: 6),
             Text('Chaque famille est un volume, écrit à plusieurs mains.', style: BookText.caption(size: 15)),
-            const SizedBox(height: 12),
+            // L'étagère d'abord, le reste en dessous.
+            const OrnamentDivider(label: 'Sur l\'étagère', padding: EdgeInsets.only(top: 22, bottom: 22)),
+            if (library.families.isEmpty)
+              const IllustratedEmpty(
+                icon: Icons.local_fire_department_outlined,
+                text: 'Ton étagère est vide, il n\'y a qu\'une bougie. Crée le premier volume de ta famille, '
+                    'ou demande à un proche de t\'inviter.',
+              ),
+            _Bookshelf(library: library, store: store, fresh: fresh, onCreate: _createFamily),
+            if (invitations.isNotEmpty) ...[
+              const OrnamentDivider(label: 'Courrier', padding: EdgeInsets.only(top: 26, bottom: 16)),
+              for (final invitation in invitations) _Envelope(key: ValueKey(invitation.id), invitation: invitation),
+            ],
+            const SizedBox(height: 18),
             Wrap(
               spacing: 8,
               runSpacing: 6,
               children: [
-                FilledButton.tonalIcon(
+                FilledButton.tonal(
                   onPressed: () => context.push('/familles/activite'),
-                  icon: const Icon(Icons.notifications_none_rounded, size: 19),
-                  label: Text(_newCount(ref) == 0 ? 'Quoi de neuf ?' : 'Quoi de neuf ? (${_newCount(ref)})'),
+                  child: Text(_newCount(ref) == 0 ? 'Quoi de neuf ?' : 'Quoi de neuf ? (${_newCount(ref)})'),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => joinFamilyWithCode(context, ref),
@@ -106,18 +118,6 @@ class _FamiliesScreenState extends ConsumerState<FamiliesScreen> {
               ],
             ),
             BirthdaysCard(library: library),
-            if (invitations.isNotEmpty) ...[
-              const OrnamentDivider(label: 'Courrier', padding: EdgeInsets.only(top: 26, bottom: 16)),
-              for (final invitation in invitations) _Envelope(key: ValueKey(invitation.id), invitation: invitation),
-            ],
-            const OrnamentDivider(label: 'Sur l\'étagère', padding: EdgeInsets.only(top: 26, bottom: 22)),
-            if (library.families.isEmpty)
-              const IllustratedEmpty(
-                icon: Icons.local_fire_department_outlined,
-                text: 'Ton étagère est vide, il n\'y a qu\'une bougie. Crée le premier volume de ta famille, '
-                    'ou demande à un proche de t\'inviter.',
-              ),
-            _Bookshelf(library: library, store: store, fresh: fresh, onCreate: _createFamily),
             const SizedBox(height: 8),
             _ReaderNumberNote(me: library.me),
           ],

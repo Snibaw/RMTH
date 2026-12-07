@@ -162,15 +162,12 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
         final scaler = TextScaler.linear(media.textScaler.scale(1) * settings.textScale);
         return MediaQuery(
           data: media.copyWith(textScaler: scaler),
-          child: PaperAmbiance(
-            theme: settings.paperTheme,
-            child: Stack(
-              children: [
-                child ?? const SizedBox.shrink(),
-                if (offline) const Positioned(top: 0, left: 0, right: 0, child: Material(type: MaterialType.transparency, child: OfflineRibbon())),
-                if (_showCover) LaunchCover(onOpened: () => setState(() => _showCover = false)),
-              ],
-            ),
+          child: Stack(
+            children: [
+              child ?? const SizedBox.shrink(),
+              if (offline) const Positioned(top: 0, left: 0, right: 0, child: Material(type: MaterialType.transparency, child: OfflineRibbon())),
+              if (_showCover) LaunchCover(onOpened: () => setState(() => _showCover = false)),
+            ],
           ),
         );
       },

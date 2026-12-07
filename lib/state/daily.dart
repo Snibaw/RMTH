@@ -19,7 +19,7 @@ const _pinKey = 'daily_question';
 String _today(DateTime now) => '${now.year}-${now.month}-${now.day}';
 
 List<Question> _candidates(Library library, LocalStore store, DateTime now) {
-  final list = library.questions.where((q) => !library.isWrittenByMe(q.id)).toList();
+  final list = library.questions.where((q) => !library.isDoneByMe(q.id)).toList();
   final skipped = store.skippedQuestions(now);
   final kept = list.where((q) => !skipped.contains(q.id)).toList();
   return kept.isNotEmpty ? kept : list;
@@ -50,7 +50,7 @@ final dailyPickProvider = Provider<AsyncValue<DailyPick?>>((ref) {
     if (question == null) return null;
     return DailyPick(
       question: question,
-      written: library.isWrittenByMe(question.id),
+      written: library.isDoneByMe(question.id),
       drawsLeft: LocalStore.maxDrawsPerDay - store.drawsToday(now),
     );
   });

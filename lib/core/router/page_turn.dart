@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../services/book_feedback.dart';
 import '../theme/book_theme.dart';
 
 /// Transition « page tournée ».
@@ -23,11 +24,63 @@ CustomTransitionPage<void> pageTurnPage(GoRouterState state, Widget child, {bool
     child: child,
     transitionDuration: none ? Duration.zero : Duration(milliseconds: full ? 720 : 220),
     reverseTransitionDuration: none ? Duration.zero : Duration(milliseconds: full ? 620 : 200),
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      if (!full) return FadeTransition(opacity: animation, child: child);
-      return PageTurnTransition(animation: animation, backward: back, child: child);
-    },
+    transitionsBuilder: (context, animation, secondaryAnimation, child) => PageTurnSound(
+      animation: animation,
+      child: full
+          ? PageTurnTransition(animation: animation, backward: back, child: child)
+          : FadeTransition(opacity: animation, child: child),
+    ),
   );
+}
+
+/// Joue le bruit d'une page chaque fois que la transition démarre (ouverture comme retour).
+class PageTurnSound extends StatefulWidget {
+  const PageTurnSound({super.key, required this.animation, required this.child});
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  State<PageTurnSound> createState() => _PageTurnSoundState();
+}
+
+class _PageTurnSoundState extends State<PageTurnSound> {
+  AnimationStatus? _last;
+
+  @override
+  void initState() {
+    super.initState();
+    _last = widget.animation.status;
+    widget.animation.addStatusListener(_onStatus);
+    // Une page poussée commence déjà à tourner quand ce widget est créé.
+    if (_last == AnimationStatus.forward) BookFeedback.pageTurn();
+  }
+
+  @override
+  void didUpdateWidget(PageTurnSound oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation != widget.animation) {
+      oldWidget.animation.removeStatusListener(_onStatus);
+      widget.animation.addStatusListener(_onStatus);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.animation.removeStatusListener(_onStatus);
+    super.dispose();
+  }
+
+  void _onStatus(AnimationStatus status) {
+    final previous = _last;
+    _last = status;
+    final starts = (status == AnimationStatus.forward && previous == AnimationStatus.dismissed) ||
+        (status == AnimationStatus.reverse && previous == AnimationStatus.completed);
+    if (starts) BookFeedback.pageTurn();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class PageTurnTransition extends StatelessWidget {

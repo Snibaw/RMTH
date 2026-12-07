@@ -1,144 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../core/router/navigation.dart';
 import '../../core/theme/book_theme.dart';
 import '../../data/library.dart';
 import '../../data/models/models.dart';
 import '../../state/providers.dart';
-import 'book_dialogs.dart';
 import 'family_features.dart';
-import 'media.dart';
 import 'memory_card.dart';
 import 'ornaments.dart';
-
-/// Couverture du livre (C8) : une photo et un titre, choisis par l'auteur.
-class BookCover extends ConsumerWidget {
-  const BookCover({super.key, required this.person, required this.editable});
-
-  final Person person;
-  final bool editable;
-
-  Future<void> _edit(BuildContext context, WidgetRef ref) async {
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: BookColors.paperLight,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choisir une photo de couverture'),
-              onTap: () => Navigator.pop(context, 'photo'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.title_rounded),
-              title: const Text('Titre du livre'),
-              onTap: () => Navigator.pop(context, 'title'),
-            ),
-            if (person.coverPath != null)
-              ListTile(
-                leading: const Icon(Icons.hide_image_outlined),
-                title: const Text('Retirer la photo'),
-                onTap: () => Navigator.pop(context, 'remove'),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (choice == null || !context.mounted) return;
-    final forUser = person.isManaged ? person.id : null;
-    switch (choice) {
-      case 'photo':
-        final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1400, imageQuality: 80);
-        if (file == null) return;
-        final bytes = await file.readAsBytes();
-        await runBookAction(() async {
-          final path = await ref.read(apiProvider).uploadFile(bytes, extension: 'jpg', contentType: 'image/jpeg', owner: forUser);
-          await ref.read(bookActionsProvider).updateProfile({'cover_path': path}, forUser: forUser);
-          return 'Nouvelle couverture !';
-        });
-      case 'title':
-        final values = await showBookTextInput(
-          context,
-          title: 'Titre du livre',
-          fields: [BookField(label: 'Titre', initialValue: person.coverTitle, hint: 'Une vie au bord de la Loire', optional: true)],
-          confirmLabel: 'Enregistrer',
-        );
-        if (values == null) return;
-        await runBookAction(() async {
-          await ref.read(bookActionsProvider).updateProfile({'cover_title': values.first.trim()}, forUser: forUser);
-          return 'Titre enregistré.';
-        });
-      case 'remove':
-        await runBookAction(() async {
-          await ref.read(bookActionsProvider).updateProfile({'cover_path': null}, forUser: forUser);
-          return 'Photo retirée.';
-        });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (person.coverPath == null && person.coverTitle.isEmpty) {
-      if (!editable) return const SizedBox.shrink();
-      return Align(
-        alignment: Alignment.center,
-        child: TextButton.icon(
-          onPressed: () => _edit(context, ref),
-          icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-          label: const Text('Habiller la couverture de mon livre'),
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: GestureDetector(
-        onTap: editable ? () => _edit(context, ref) : null,
-        child: AspectRatio(
-          aspectRatio: 3 / 2,
-          child: Container(
-            decoration: BoxDecoration(
-              color: BookColors.leather,
-              borderRadius: BorderRadius.circular(4),
-              boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(2, 4))],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (person.coverPath != null) StoredImage(path: person.coverPath!),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, Colors.black.withValues(alpha: 0.55)],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 18,
-                  right: 18,
-                  bottom: 14,
-                  child: Text(
-                    person.coverTitle.isEmpty ? 'Le livre de ${person.displayName}' : person.coverTitle,
-                    style: BookText.display(size: 24, color: Colors.white),
-                  ),
-                ),
-                if (editable)
-                  const Positioned(top: 8, right: 8, child: Icon(Icons.edit_outlined, color: Colors.white70, size: 20)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// Boutons sous le profil d'un proche : lui poser une question, notre lien de parenté.
 class ProfileActions extends ConsumerWidget {

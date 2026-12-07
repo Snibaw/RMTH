@@ -8,33 +8,23 @@ import 'providers.dart';
 
 enum ReadingFont { classic, legible }
 
-enum AnimationLevel { full, reduced, none }
-
-/// Ambiance de la page : papier clair, sépia, « à la bougie », ou selon l'heure de la journée.
-enum PaperTheme { light, sepia, candle, auto }
-
 /// Réglages du lecteur, gardés sur le téléphone.
 class AppSettings {
   const AppSettings({
     this.textScale = 1.0,
     this.readingFont = ReadingFont.classic,
-    this.paperTheme = PaperTheme.light,
-    this.animations = AnimationLevel.full,
     this.sounds = true,
     this.haptics = true,
     this.reminderEnabled = true,
     this.reminderHour = 18,
     this.reminderMinute = 0,
     this.familyNotify = false,
-    this.gentleReminder = false,
     this.weeklySummary = true,
   });
 
   /// Multiplicateur de la taille du texte, de 0,9 à 1,5, en plus du réglage du téléphone.
   final double textScale;
   final ReadingFont readingFont;
-  final PaperTheme paperTheme;
-  final AnimationLevel animations;
   final bool sounds;
   final bool haptics;
 
@@ -45,9 +35,6 @@ class AppSettings {
 
   /// Prévenir quand un proche écrit une nouvelle page.
   final bool familyNotify;
-
-  /// Rappel seulement après 3 jours sans écrire.
-  final bool gentleReminder;
 
   /// Résumé de la semaine des familles, le lundi.
   final bool weeklySummary;
@@ -60,44 +47,35 @@ class AppSettings {
   AppSettings copyWith({
     double? textScale,
     ReadingFont? readingFont,
-    PaperTheme? paperTheme,
-    AnimationLevel? animations,
     bool? sounds,
     bool? haptics,
     bool? reminderEnabled,
     int? reminderHour,
     int? reminderMinute,
     bool? familyNotify,
-    bool? gentleReminder,
     bool? weeklySummary,
   }) =>
       AppSettings(
         textScale: textScale ?? this.textScale,
         readingFont: readingFont ?? this.readingFont,
-        paperTheme: paperTheme ?? this.paperTheme,
-        animations: animations ?? this.animations,
         sounds: sounds ?? this.sounds,
         haptics: haptics ?? this.haptics,
         reminderEnabled: reminderEnabled ?? this.reminderEnabled,
         reminderHour: reminderHour ?? this.reminderHour,
         reminderMinute: reminderMinute ?? this.reminderMinute,
         familyNotify: familyNotify ?? this.familyNotify,
-        gentleReminder: gentleReminder ?? this.gentleReminder,
         weeklySummary: weeklySummary ?? this.weeklySummary,
       );
 
   Map<String, Object> toJson() => {
         'textScale': textScale,
         'readingFont': readingFont.name,
-        'paperTheme': paperTheme.name,
-        'animations': animations.name,
         'sounds': sounds,
         'haptics': haptics,
         'reminderEnabled': reminderEnabled,
         'reminderHour': reminderHour,
         'reminderMinute': reminderMinute,
         'familyNotify': familyNotify,
-        'gentleReminder': gentleReminder,
         'weeklySummary': weeklySummary,
       };
 
@@ -108,8 +86,6 @@ class AppSettings {
     return AppSettings(
       textScale: (json['textScale'] as num?)?.toDouble().clamp(0.9, 1.5) ?? d.textScale,
       readingFont: pick(ReadingFont.values, json['readingFont'], d.readingFont),
-      paperTheme: pick(PaperTheme.values, json['paperTheme'], d.paperTheme),
-      animations: pick(AnimationLevel.values, json['animations'], d.animations),
       sounds: json['sounds'] as bool? ?? d.sounds,
       haptics: json['haptics'] as bool? ?? d.haptics,
       // L'ancienne « relance du soir » devient le rappel quotidien.
@@ -117,7 +93,6 @@ class AppSettings {
       reminderHour: (json['reminderHour'] as num?)?.toInt() ?? d.reminderHour,
       reminderMinute: (json['reminderMinute'] as num?)?.toInt() ?? d.reminderMinute,
       familyNotify: json['familyNotify'] as bool? ?? d.familyNotify,
-      gentleReminder: json['gentleReminder'] as bool? ?? d.gentleReminder,
       weeklySummary: json['weeklySummary'] as bool? ?? d.weeklySummary,
     );
   }
@@ -149,7 +124,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
   /// Les styles de texte et les transitions lisent ces valeurs statiques.
   static void _apply(AppSettings s) {
     BookText.legible = s.readingFont == ReadingFont.legible;
-    BookMotion.level = s.animations.index;
+    BookMotion.level = 0; // animations toujours complètes (plus de réglage)
     BookFeedback.sounds = s.sounds;
     BookFeedback.haptics = s.haptics;
   }

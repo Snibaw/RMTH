@@ -12,15 +12,14 @@ class Library {
     required this.families,
     required this.me,
     List<Question> customQuestions = const [],
-    this.packs = const [],
-    this.enabledPacks = const {},
+    this.skipped = const {},
   })  : _allCategories = categories,
         _allQuestions = questions,
         _allAnswers = answers,
         _customQuestions = customQuestions,
         categories = List.unmodifiable([
-          for (final c in categories)
-            if (c.packId == null || enabledPacks.contains(c.packId)) c,
+          // Toutes les questions pour tout le monde : plus de packs ni de profil de questions.
+          ...categories,
           if (customQuestions.any((q) => q.targetId == me.id))
             const Category(id: Category.customId, title: 'Questions sur mesure', color: Color(0xFFB0643C)),
         ]) {
@@ -32,13 +31,11 @@ class Library {
     for (final category in this.categories) {
       _questionsByCategory[category.id] = [];
     }
-    final hidden = {for (final t in me.traits) if (t.startsWith('sans_')) t.substring(5)};
     for (final question in [...questions, ...customQuestions]) {
       // Une question sans chapitre connu est ignorée.
       if (!question.isCustom && !_categoriesById.containsKey(question.categoryId)) continue;
       _questionsById[question.id] = question;
       if (question.isCustom && question.targetId != me.id) continue;
-      if (!question.isCustom && question.tags.any(hidden.contains)) continue;
       _questionsByCategory[question.categoryId]?.add(question);
     }
     // L'ordre des pages suit l'ordre des chapitres, puis celui des questions.
@@ -70,8 +67,10 @@ class Library {
   final List<Question> _allQuestions;
   final List<Answer> _allAnswers;
   final List<Question> _customQuestions;
-  final List<Pack> packs;
-  final Set<int> enabledPacks;
+
+  /// Questions marquées « je ne suis pas concerné » par le lecteur courant :
+  /// comptées comme faites dans sa progression, mais sans page écrite.
+  final Set<int> skipped;
 
   /// Mes pages mises à la corbeille (les plus récentes d'abord).
   late final List<Answer> trash;
@@ -84,8 +83,6 @@ class Library {
         families: families,
         me: person,
         customQuestions: _customQuestions,
-        packs: packs,
-        enabledPacks: enabledPacks,
       );
 
   /// Questions sur mesure posées à [userId] par d'autres et encore sans réponse.
@@ -180,18 +177,26 @@ class Library {
 
   bool isWrittenByMe(int questionId) => myAnswerFor(questionId) != null;
 
+  /// « Je ne suis pas concerné » (et pas de page écrite).
+  bool isSkippedByMe(int questionId) => skipped.contains(questionId) && !isWrittenByMe(questionId);
+
+  /// Question faite : page écrite, ou marquée « pas concerné ».
+  bool isDoneByMe(int questionId) => isWrittenByMe(questionId) || skipped.contains(questionId);
+
+  int get myDoneCount => questions.where((q) => isDoneByMe(q.id)).length;
+
   int get myPagesCount => answers.where((a) => a.userId == me.id).length;
 
   int pagesWrittenBy(UserId userId) => answers.where((a) => a.userId == userId).length;
 
-  int myPagesIn(int categoryId) => questionsOf(categoryId).where((q) => isWrittenByMe(q.id)).length;
+  int myPagesIn(int categoryId) => questionsOf(categoryId).where((q) => isDoneByMe(q.id)).length;
 
   double myProgressIn(int categoryId) {
     final total = questionsOf(categoryId).length;
     return total == 0 ? 0 : myPagesIn(categoryId) / total;
   }
 
-  double get myProgress => totalPages == 0 ? 0 : myPagesCount / totalPages;
+  double get myProgress => totalPages == 0 ? 0 : myDoneCount / totalPages;
 
   List<Person> authorsOf(int questionId) {
     final seen = <UserId>{};
@@ -203,7 +208,7 @@ class Library {
 
   /// Une question non écrite par le lecteur, stable pour toute la journée.
   Question? dailyQuestion(DateTime now) {
-    final unwritten = questions.where((q) => !isWrittenByMe(q.id)).toList();
+    final unwritten = questions.where((q) => !isDoneByMe(q.id)).toList();
     if (unwritten.isEmpty) return null;
     final day = DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
     return unwritten[day % unwritten.length];
@@ -340,7 +345,7 @@ class Library {
 
   bool isChapterComplete(int categoryId) {
     final qs = questionsOf(categoryId);
-    return qs.isNotEmpty && qs.every((q) => isWrittenByMe(q.id));
+    return qs.isNotEmpty && qs.every((q) => isDoneByMe(q.id));
   }
 
   // Familles

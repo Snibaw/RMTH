@@ -96,47 +96,6 @@ class TrashScreen extends ConsumerWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Packs thématiques (E2)
-// ---------------------------------------------------------------------------
-
-class PacksScreen extends ConsumerWidget {
-  const PacksScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final config = ref.watch(configProvider).valueOrNull ?? const AppConfig();
-    return Scaffold(
-      body: AsyncBook<Library>(
-        value: ref.watch(libraryProvider),
-        backLabel: 'Packs de questions',
-        builder: (library) => BookPage(
-          backLabel: 'Packs de questions',
-          children: [
-            Text('Ajoute des chapitres à ton livre selon ce que tu as envie de raconter. '
-                'Tu peux les retirer à tout moment, tes pages restent gardées.', style: BookText.caption(size: 15)),
-            const SizedBox(height: 12),
-            if (library.packs.isEmpty) const EmptyNote('Aucun pack pour l\'instant.'),
-            for (final pack in library.packs)
-              BookSwitch(
-                title: pack.premium && config.feature('paid') ? '${pack.title} ✦' : pack.title,
-                subtitle: pack.description,
-                value: library.enabledPacks.contains(pack.id),
-                onChanged: (on) => runBookAction(
-                  () async {
-                    await ref.read(bookActionsProvider).setPack(pack.id, on);
-                    return null;
-                  },
-                  successFallback: on ? 'Chapitre « ${pack.title} » ajouté au sommaire.' : 'Chapitre retiré du sommaire.',
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Liens de lecture (F1)
 // ---------------------------------------------------------------------------
 

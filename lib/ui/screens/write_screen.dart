@@ -679,10 +679,20 @@ class _TopBar extends StatelessWidget {
             onPressed: onClose,
             icon: const Icon(Icons.close_rounded, color: BookColors.inkSoft),
           ),
-          const SizedBox(width: 48),
+          // Toujours sur une seule ligne : le texte rétrécit plutôt que de passer à la ligne.
           Expanded(
-            child: Text(label, textAlign: TextAlign.center, style: BookText.label(size: 11, color: BookColors.deepen(color, 0.3))),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                textAlign: TextAlign.center,
+                style: BookText.label(size: 11, color: BookColors.deepen(color, 0.3)),
+              ),
+            ),
           ),
+          const SizedBox(width: 8),
           FilledButton(
             onPressed: onSave,
             style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),

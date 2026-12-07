@@ -89,7 +89,7 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
     final all = library.questionsOf(category.id);
     final questions = switch (_filter) {
       _Filter.all => all,
-      _Filter.blank => all.where((q) => !library.isWrittenByMe(q.id)).toList(),
+      _Filter.blank => all.where((q) => !library.isDoneByMe(q.id)).toList(),
       _Filter.written => all.where((q) => library.isWrittenByMe(q.id)).toList(),
     };
     final done = library.myPagesIn(category.id);
@@ -126,7 +126,7 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
         Text(
           done == 0
               ? 'Aucune page écrite sur ${all.length} pour l\'instant.'
-              : '$done ${done == 1 ? 'page écrite' : 'pages écrites'} sur ${all.length}',
+              : '$done ${done == 1 ? 'page faite' : 'pages faites'} sur ${all.length}',
           textAlign: TextAlign.center,
           style: BookText.caption(size: 15.5),
         ),
@@ -184,7 +184,6 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
   }
 
   void _goTo(Category target, {required bool back}) {
-    BookFeedback.play(BookSound.page);
     final segments = GoRouterState.of(context).uri.pathSegments;
     final root = segments.isEmpty ? '/accueil' : '/${segments.first}';
     context.pushReplacement('$root/chapitre/${target.id}', extra: {'back': back});
@@ -219,6 +218,10 @@ class _QuestionEntry extends StatelessWidget {
               children: [
                 Expanded(child: Text(question.fullTitle, style: BookText.question(size: 20.5))),
                 if (mine != null) ...[const SizedBox(width: 10), WaxSeal(size: 24, color: color)],
+                if (mine == null && library.isSkippedByMe(question.id)) ...[
+                  const SizedBox(width: 10),
+                  const Icon(Icons.do_not_disturb_on_outlined, size: 22, color: BookColors.inkFaint),
+                ],
               ],
             ),
             const SizedBox(height: 8),
@@ -229,6 +232,8 @@ class _QuestionEntry extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: BookText.prose(size: 15.5, color: BookColors.inkSoft),
               )
+            else if (library.isSkippedByMe(question.id))
+              Text('Pas concerné', style: BookText.caption(size: 15, color: BookColors.inkFaint))
             else
               Text('Page encore blanche…', style: BookText.caption(size: 15, color: BookColors.inkFaint)),
             const SizedBox(height: 12),

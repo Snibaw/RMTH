@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/api/api_exception.dart';
 import '../../core/router/navigation.dart';
 import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
@@ -266,58 +265,6 @@ class _CommentNote extends ConsumerWidget {
   }
 }
 
-/// Anciennes versions d'une page : relire, et revenir à l'une d'elles.
-Future<void> showVersions(BuildContext context, WidgetRef ref, Answer answer) async {
-  final List<AnswerVersion> versions;
-  try {
-    versions = await ref.read(apiProvider).getVersions(answer.id);
-  } catch (e) {
-    showBookToast(describeError(e), error: true);
-    return;
-  }
-  if (!context.mounted) return;
-  if (versions.isEmpty) {
-    showBookToast('Pas encore d\'ancienne version : elles apparaissent quand tu réécris la page.');
-    return;
-  }
-  final chosen = await showModalBottomSheet<AnswerVersion>(
-    context: context,
-    backgroundColor: BookColors.paperLight,
-    isScrollControlled: true,
-    builder: (context) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.7,
-      builder: (context, controller) => ListView(
-        controller: controller,
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 24),
-        children: [
-          Text('Versions précédentes', style: BookText.heading(size: 21)),
-          const SizedBox(height: 4),
-          Text('Les 10 dernières versions sont gardées.', style: BookText.caption(size: 13.5)),
-          for (final v in versions) ...[
-            const Divider(height: 28),
-            Text(formatFrenchDate(v.createdAt), style: BookText.label(size: 11, color: BookColors.leather)),
-            const SizedBox(height: 6),
-            Text(v.text, style: BookText.prose(size: 15), maxLines: 8, overflow: TextOverflow.ellipsis),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: () => Navigator.pop(context, v),
-                icon: const Icon(Icons.restore_rounded, size: 18),
-                label: const Text('Revenir à cette version'),
-              ),
-            ),
-          ],
-        ],
-      ),
-    ),
-  );
-  if (chosen == null) return;
-  await runBookAction(() async {
-    await ref.read(bookActionsProvider).restoreVersion(answer.id, chosen.text);
-    return 'Page revenue à la version du ${formatFrenchDate(chosen.createdAt)}.';
-  });
-}
 
 /// Affiche les fichiers d'une page à partir du cache social.
 class AnswerMedia extends ConsumerWidget {

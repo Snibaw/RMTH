@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/services/book_feedback.dart';
 import '../../core/services/reminders.dart';
@@ -88,24 +89,10 @@ class SettingsScreen extends ConsumerWidget {
             onTap: me == null ? null : () => pickBirthday(context, ref),
           ),
           _Tile(
-            icon: Icons.shield_outlined,
-            title: 'Gardien de mon livre',
-            subtitle: me?.guardianId == null
-                ? 'Un proche qui pourra garder ton livre, même privé, si tu ne l\'ouvres plus pendant un an'
-                : 'Gardé par ${library?.person(me!.guardianId!).displayName ?? '…'}',
-            onTap: me == null ? null : () => pickGuardian(context, ref),
-          ),
-          _Tile(
-            icon: Icons.tune_rounded,
-            title: 'Mon profil de questions',
-            subtitle: 'Masquer les questions qui ne te concernent pas',
-            onTap: me == null ? null : () => editTraits(context, ref),
-          ),
-          _Tile(
-            icon: Icons.library_add_outlined,
-            title: 'Packs de questions',
-            subtitle: 'Vie professionnelle, recettes, voyages, fêtes…',
-            onTap: () => context.push('/packs'),
+            icon: Icons.account_circle_outlined,
+            title: 'Ma photo de profil',
+            subtitle: me?.avatarPath == null ? 'Pour que tes proches te reconnaissent' : 'Changer ou retirer ma photo',
+            onTap: me == null ? null : () => editAvatar(context, ref),
           ),
 
           const _Section('Lecture'),
@@ -119,27 +106,6 @@ class SettingsScreen extends ConsumerWidget {
             value: settings.readingFont,
             options: const {ReadingFont.classic: 'Classique', ReadingFont.legible: 'Très lisible'},
             onChanged: (v) => set((s) => s.copyWith(readingFont: v)),
-          ),
-          _Choice<PaperTheme>(
-            title: 'Ambiance du papier',
-            value: settings.paperTheme,
-            options: const {
-              PaperTheme.light: 'Clair',
-              PaperTheme.sepia: 'Sépia',
-              PaperTheme.candle: 'À la bougie',
-              PaperTheme.auto: 'Selon l\'heure',
-            },
-            onChanged: (v) => set((s) => s.copyWith(paperTheme: v)),
-          ),
-          _Choice<AnimationLevel>(
-            title: 'Animations',
-            value: settings.animations,
-            options: const {
-              AnimationLevel.full: 'Complètes',
-              AnimationLevel.reduced: 'Réduites',
-              AnimationLevel.none: 'Aucune',
-            },
-            onChanged: (v) => set((s) => s.copyWith(animations: v)),
           ),
 
           const _Section('Notifications'),
@@ -166,13 +132,6 @@ class SettingsScreen extends ConsumerWidget {
                 await setReminders((s) => s.copyWith(reminderHour: picked.hour, reminderMinute: picked.minute));
               },
             ),
-          if (settings.reminderEnabled)
-            _Switch(
-              title: 'Rappel doux',
-              subtitle: 'Seulement si tu n\'as rien écrit depuis 3 jours',
-              value: settings.gentleReminder,
-              onChanged: (v) => setReminders((s) => s.copyWith(gentleReminder: v)),
-            ),
           _Switch(
             title: 'Résumé du lundi',
             subtitle: 'Ce qui s\'est passé dans tes familles pendant la semaine',
@@ -197,7 +156,7 @@ class SettingsScreen extends ConsumerWidget {
           const _Section('Sons et vibrations'),
           _Switch(
             title: 'Sons',
-            subtitle: 'Page qui tourne, cachet, enveloppe',
+            subtitle: 'Page qui tourne, livre qu\'on ouvre, tampon, enveloppe',
             value: settings.sounds,
             onChanged: (v) {
               set((s) => s.copyWith(sounds: v));
@@ -396,33 +355,47 @@ Future<void> sendFeedback(BuildContext context, WidgetRef ref) async {
   });
 }
 
-/// Choisir son gardien parmi les membres de ses familles.
-Future<void> pickGuardian(BuildContext context, WidgetRef ref) async {
-  final library = ref.read(libraryProvider).valueOrNull;
+/// Photo de profil : prise ou choisie, réduite, puis rangée dans le dossier du livre.
+Future<void> editAvatar(BuildContext context, WidgetRef ref) async {
   final me = ref.read(sessionProvider).valueOrNull;
-  if (library == null || me == null) return;
-  final people = library.knownPeople.where((p) => p.id != me.id && !p.isManaged).toList();
-  if (people.isEmpty) {
-    showBookToast('Rejoins d\'abord une famille pour choisir un gardien.');
-    return;
-  }
+  if (me == null) return;
   final choice = await showBookChoice<String>(
     context,
-    title: 'Gardien de mon livre',
-    selected: me.guardianId ?? '',
+    title: 'Ma photo de profil',
     options: [
-      ('', 'Personne', null),
-      for (final p in people) (p.id, p.displayName, null),
+      ('camera', 'Prendre une photo', null),
+      ('gallery', 'Choisir dans la galerie', null),
+      if (me.avatarPath != null) ('remove', 'Retirer ma photo', null),
     ],
   );
   if (choice == null) return;
-  await runBookAction(
-    () async {
-      await ref.read(bookActionsProvider).setGuardian(choice.isEmpty ? null : choice);
-      return null;
-    },
-    successFallback: choice.isEmpty ? 'Plus de gardien.' : 'Gardien choisi.',
-  );
+  if (choice == 'remove') {
+    await runBookAction(() async {
+      await ref.read(bookActionsProvider).updateProfile({'avatar_path': null});
+      return 'Photo retirée.';
+    });
+    return;
+  }
+  final XFile? file;
+  try {
+    file = await ImagePicker().pickImage(
+      source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+      maxWidth: 512,
+      maxHeight: 512,
+      imageQuality: 82,
+      preferredCameraDevice: CameraDevice.front,
+    );
+  } catch (_) {
+    showBookToast('Impossible d\'ouvrir les photos.', error: true);
+    return;
+  }
+  if (file == null) return;
+  final bytes = await file.readAsBytes();
+  await runBookAction(() async {
+    final path = await ref.read(apiProvider).uploadFile(bytes, extension: 'jpg', contentType: 'image/jpeg');
+    await ref.read(bookActionsProvider).updateProfile({'avatar_path': path});
+    return 'Nouvelle photo de profil !';
+  });
 }
 
 /// Date d'anniversaire (rappelée aux proches).
@@ -441,50 +414,6 @@ Future<void> pickBirthday(BuildContext context, WidgetRef ref) async {
   await runBookAction(() async {
     await ref.read(bookActionsProvider).updateProfile({'birthday': day});
     return 'Date enregistrée : tes proches seront prévenus le jour venu.';
-  });
-}
-
-/// Petit profil qui masque les questions qui ne nous concernent pas.
-Future<void> editTraits(BuildContext context, WidgetRef ref) async {
-  final me = ref.read(sessionProvider).valueOrNull;
-  if (me == null) return;
-  final traits = {...me.traits};
-  const options = [
-    ('sans_enfants', 'Je n\'ai pas d\'enfants'),
-    ('sans_couple', 'Je n\'ai pas vécu en couple'),
-    ('sans_travail', 'Je n\'ai pas travaillé'),
-    ('sans_armee', 'Je n\'ai pas fait de service militaire'),
-  ];
-  final result = await showDialog<Set<String>>(
-    context: context,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: Text('Mon profil de questions', style: BookText.heading(size: 22)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('Les questions qui ne te concernent pas seront masquées de ton livre.',
-                style: BookText.caption(size: 14.5)),
-            for (final (key, label) in options)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: traits.contains(key),
-                title: Text(label, style: BookText.body(size: 15.5)),
-                onChanged: (v) => setState(() => v == true ? traits.add(key) : traits.remove(key)),
-              ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(context, traits), child: const Text('Enregistrer')),
-        ],
-      ),
-    ),
-  );
-  if (result == null) return;
-  await runBookAction(() async {
-    await ref.read(bookActionsProvider).updateProfile({'traits': result.toList()});
-    return 'Ton livre a été ajusté.';
   });
 }
 

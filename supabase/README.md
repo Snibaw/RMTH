@@ -31,6 +31,13 @@ statistiques (schéma `stats`, à lire dans l'éditeur SQL de Supabase).
 Authentification : connexion anonyme au premier lancement (un profil est créé automatiquement),
 puis connexion Google facultative pour sauvegarder et retrouver son livre sur un autre téléphone.
 
+Depuis la migration `20261207100000_retours_du_7_decembre.sql` : photo de profil (`profiles.avatar_path`),
+« je ne suis pas concerné » (`skipped_questions` : la question compte comme faite pour le lecteur, mais
+aucune page n'est créée, donc elle reste non répondue dans `stats` ; vue `stats.questions_pas_concerne`).
+Quand le créateur quitte une famille (ou supprime son compte), elle passe à un administrateur, sinon au
+membre avec compte le plus ancien ; s'il ne reste que des livres de proches, la famille est effacée avec eux.
+Les packs et le profil de questions (`traits`) ne sont plus utilisés par l'app : tout le monde a toutes les questions.
+
 Rien n'est lisible sans compte : pas de lien de lecture public ni d'assistant IA (retirés le 2026-12-06).
 
 **Sauvegarde** : l'offre gratuite n'en fait aucune, d'où l'Action « Supabase - sauvegarde nocturne »

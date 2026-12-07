@@ -34,7 +34,21 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
   late final AnimationController _controller = AnimationController(vsync: this)
     ..addStatusListener((status) {
       if (status == AnimationStatus.completed) _endFlip();
-    });
+    })
+    ..addListener(_soundForStep);
+
+  /// Dernière page de la séquence dont on a joué le bruit : un bruit par page tournée.
+  int _soundedStep = -1;
+
+  void _soundForStep() {
+    if (_snapshot == null || _flips == 0) return;
+    final s = Curves.easeInOutSine.transform(_controller.value) * _flips;
+    final step = math.min(s.floor(), _flips - 1);
+    if (step > _soundedStep) {
+      _soundedStep = step;
+      BookFeedback.pageTurn();
+    }
+  }
 
   ui.Image? _snapshot;
   int _flips = 0;
@@ -79,11 +93,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
     }
     if (_switching) return;
     _switching = true;
-    BookFeedback.play(BookSound.page);
 
     _endFlip();
     if (!BookMotion.full) {
       _switching = false;
+      BookFeedback.pageTurn();
       shell.goBranch(index, initialLocation: reset);
       return;
     }
@@ -99,13 +113,17 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
       return;
     }
     shell.goBranch(index, initialLocation: reset);
-    if (image == null) return;
+    if (image == null) {
+      BookFeedback.pageTurn();
+      return;
+    }
 
     setState(() {
       _snapshot = image;
       _forward = index > current;
       _flips = 1 + (index - current).abs().clamp(1, 3);
       _fromPage = 2 + current * 24;
+      _soundedStep = -1;
     });
     _controller
       ..duration = _flipDuration * _flips

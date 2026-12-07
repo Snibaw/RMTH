@@ -47,6 +47,9 @@ class MemoryCard extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     'CHAPITRE ${toRoman(chapter)}  ·  PAGE ${library.pageNumber(question.id)}',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
                     style: BookText.label(size: 10.5, color: BookColors.deepen(color, 0.3)),
                   ),
                 ),

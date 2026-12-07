@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/models.dart';
+import 'media.dart' show StoredImage;
 
 class PersonAvatar extends StatelessWidget {
   const PersonAvatar({super.key, required this.person, this.size = 34, this.onTap});
@@ -26,11 +27,14 @@ class PersonAvatar extends StatelessWidget {
         boxShadow: [BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.18), blurRadius: 4, offset: const Offset(0, 1))],
       ),
       alignment: Alignment.center,
-      child: Text(
-        initialOf(person.displayName),
-        style: BookText.heading(size: size * 0.46, color: BookColors.paperLight),
-        textScaler: TextScaler.noScaling,
-      ),
+      clipBehavior: Clip.antiAlias,
+      child: person.avatarPath == null
+          ? Text(
+              initialOf(person.displayName),
+              style: BookText.heading(size: size * 0.46, color: BookColors.paperLight),
+              textScaler: TextScaler.noScaling,
+            )
+          : SizedBox.expand(child: StoredImage(key: ValueKey(person.avatarPath), path: person.avatarPath!)),
     );
     if (onTap == null) return avatar;
     return Semantics(

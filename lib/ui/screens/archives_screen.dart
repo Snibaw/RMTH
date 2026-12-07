@@ -13,7 +13,7 @@ import '../widgets/book_page.dart';
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
 
-enum _Whose { all, mine }
+enum _Whose { all, mine, relatives }
 
 /// Archives : le fichier de la bibliothèque. On cherche et on filtre les souvenirs.
 class ArchivesScreen extends ConsumerStatefulWidget {
@@ -53,6 +53,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
   List<Answer> _filtered(Library library) {
     Iterable<Answer> list = library.search(_query, limit: 100000);
     if (_whose == _Whose.mine) list = list.where((a) => a.userId == library.me.id);
+    if (_whose == _Whose.relatives) list = list.where((a) => a.userId != library.me.id);
     if (_author != null) list = list.where((a) => a.userId == _author);
     if (_family != null) {
       final ids = library.memberIdsOf(_family!);
@@ -146,6 +147,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
         children: [
           _Chip('Tout', _whose == _Whose.all, () => setState(() => _whose = _Whose.all)),
           _Chip('Mes pages', _whose == _Whose.mine, () => setState(() => _whose = _Whose.mine)),
+          _Chip('Mes proches', _whose == _Whose.relatives, () => setState(() => _whose = _Whose.relatives)),
           if (authors.length > 1)
             _MenuChip<UserId>(
               label: _author == null ? 'Auteur' : library.person(_author!).displayName,
