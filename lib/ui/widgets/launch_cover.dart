@@ -8,11 +8,10 @@ import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../state/providers.dart';
 
-/// Ouverture du livre au lancement, en trois temps :
+/// Ouverture du livre au lancement, en deux temps :
 /// 1. le ruban noué autour du livre se défait (le nœud tourne, les deux brins glissent hors de l'écran) ;
 /// 2. la première page (page de titre) se soulève et se courbe comme du papier, et un nuage
-///    de poussière dorée s'échappe du livre ;
-/// 3. trois pages s'effeuillent d'affilée avant de découvrir l'accueil.
+///    de poussière dorée s'échappe du livre, puis l'accueil apparaît dessous.
 /// On touche n'importe où, ou on tire la page du doigt de droite à gauche.
 class LaunchCover extends ConsumerStatefulWidget {
   const LaunchCover({super.key, required this.onOpened});
@@ -24,16 +23,15 @@ class LaunchCover extends ConsumerStatefulWidget {
 }
 
 class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProviderStateMixin {
-  static const _total = Duration(milliseconds: 2600);
+  // Lente et douce : le ruban se défait, puis la première page se tourne seule.
+  static const _total = Duration(milliseconds: 3600);
 
-  // Les trois temps de l'animation, sur une échelle de 0 à 1.
-  static const _ribbonEnd = 0.17;
-  static const _coverStart = 0.15;
-  static const _coverEnd = 0.56;
-  static const _pages = 3;
-  static const _pageStart = 0.5;
-  static const _pageStep = 0.12;
-  static const _pageLength = 0.22;
+  // Les deux temps de l'animation, sur une échelle de 0 à 1.
+  static const _ribbonEnd = 0.22;
+  static const _coverStart = 0.18;
+  static const _coverEnd = 1.0;
+
+  static const _nameKey = 'cover_name';
 
   late final AnimationController _controller = AnimationController(vsync: this, duration: _total)
     ..addListener(_sounds)
@@ -43,7 +41,6 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
 
   bool _started = false;
   bool _coverSounded = false;
-  int _pagesSounded = 0;
 
   @override
   void dispose() {
@@ -53,7 +50,7 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
 
   static double _interval(double t, double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0);
 
-  /// Un bruit pour la couverture, puis un par page qui tourne.
+  /// Un bruit quand la première page se soulève.
   void _sounds() {
     final t = _controller.value;
     if (!_started && t > 0) {
@@ -62,10 +59,6 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
     }
     if (!_coverSounded && t >= _coverStart) {
       _coverSounded = true;
-      BookFeedback.play(BookSound.bookOpen);
-    }
-    while (_pagesSounded < _pages && t >= _pageStart + _pagesSounded * _pageStep) {
-      _pagesSounded++;
       BookFeedback.pageTurn();
     }
   }
@@ -88,8 +81,8 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
   void _dragUpdate(DragUpdateDetails details, double width) {
     if (BookMotion.none) return;
     // Le doigt mène le ruban et la première page ; une fois lâchée, la suite se joue seule.
-    final next = _controller.value - details.primaryDelta! / (width * 1.6);
-    _controller.value = next.clamp(0.0, _coverEnd);
+    final next = _controller.value - details.primaryDelta! / (width * 1.3);
+    _controller.value = next.clamp(0.0, 0.7);
   }
 
   void _dragEnd(DragEndDetails details) {
@@ -106,8 +99,14 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
+    // Le nom est gardé sur le téléphone : la page de titre l'affiche tout de suite,
+    // sans attendre le serveur (et sans le voir changer sous les yeux).
+    final prefs = ref.watch(sharedPrefsProvider);
     final me = ref.watch(sessionProvider).valueOrNull;
-    final name = me == null ? '' : (me.firstname.isNotEmpty ? me.displayName : '');
+    final live = me == null || me.firstname.isEmpty ? '' : me.displayName;
+    final saved = prefs.getString(_nameKey) ?? '';
+    if (live.isNotEmpty && live != saved) prefs.setString(_nameKey, live);
+    final name = saved.isNotEmpty ? saved : live;
     final cover = Material(type: MaterialType.transparency, child: _Cover(name: name));
     return Positioned.fill(
       child: LayoutBuilder(
@@ -124,20 +123,11 @@ class _LaunchCoverState extends ConsumerState<LaunchCover> with SingleTickerProv
                 final t = _controller.value;
                 final ribbon = Curves.easeInCubic.transform(_interval(t, 0, _ribbonEnd));
                 final open = Curves.easeInOutSine.transform(_interval(t, _coverStart, _coverEnd));
-                final dust = _interval(t, _coverStart + 0.05, 0.95);
+                final dust = _interval(t, _coverStart + 0.05, 0.9);
                 return Stack(
                   fit: StackFit.expand,
                   children: [
-                    // Les pages qui s'effeuillent, la plus profonde en dessous.
-                    // Toutes les feuilles, première page comprise, se courbent comme du papier.
-                    for (var i = _pages - 1; i >= 0; i--)
-                      _curling(
-                        size,
-                        Curves.easeInOutSine.transform(
-                          _interval(t, _pageStart + i * _pageStep, _pageStart + i * _pageStep + _pageLength),
-                        ),
-                        _LoosePage(seed: i),
-                      ),
+                    // La première page se courbe comme du papier et découvre l'accueil.
                     _curling(size, open, cover),
                     if (dust > 0 && dust < 1)
                       IgnorePointer(child: CustomPaint(painter: _DustBurstPainter(dust), size: size)),
@@ -178,55 +168,6 @@ class _UnturnedClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(_UnturnedClipper oldClipper) => oldClipper.curl.p != curl.p || oldClipper.curl.size != curl.size;
-}
-
-/// Une page de garde : papier crème, filet doré et quelques lignes de texte estompées.
-class _LoosePage extends StatelessWidget {
-  const _LoosePage({required this.seed});
-
-  final int seed;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Color.lerp(BookColors.paper, BookColors.paperLight, seed / 3)!,
-        border: const Border(left: BorderSide(color: BookColors.paperEdge, width: 2)),
-      ),
-      child: CustomPaint(painter: _PageLinesPainter(seed)),
-    );
-  }
-}
-
-class _PageLinesPainter extends CustomPainter {
-  const _PageLinesPainter(this.seed);
-
-  final int seed;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final random = math.Random(seed * 17 + 3);
-    final ink = Paint()..color = BookColors.inkSoft.withValues(alpha: 0.13);
-    const left = 34.0;
-    final width = size.width - left - 30;
-    var y = size.height * 0.16;
-    canvas.drawRRect(
-      RRect.fromLTRBR(left, y, left + width * 0.5, y + 14, const Radius.circular(7)),
-      Paint()..color = BookColors.ink.withValues(alpha: 0.18),
-    );
-    y += 46;
-    while (y < size.height * 0.86) {
-      for (var i = 0; i < 5 && y < size.height * 0.86; i++) {
-        final w = i == 4 ? width * (0.3 + random.nextDouble() * 0.3) : width - random.nextDouble() * 20;
-        canvas.drawRRect(RRect.fromLTRBR(left, y, left + w, y + 7, const Radius.circular(3.5)), ink);
-        y += 22;
-      }
-      y += 16;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PageLinesPainter oldDelegate) => oldDelegate.seed != seed;
 }
 
 /// Le ruban rose noué autour du livre : le nœud tourne et rétrécit, les brins filent en haut et en bas.

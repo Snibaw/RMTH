@@ -544,7 +544,7 @@ class _WavePainter extends CustomPainter {
   bool shouldRepaint(_WavePainter oldDelegate) => oldDelegate.progress != progress || oldDelegate.wave != wave;
 }
 
-/// Fenêtre d'enregistrement de la voix (10 minutes au plus), avec pause : une coupure
+/// Fenêtre d'enregistrement de la voix (5 minutes au plus), avec pause : une coupure
 /// n'oblige plus à tout recommencer. Un petit déclic marque le début et la fin.
 class VoiceRecorderDialog extends StatefulWidget {
   const VoiceRecorderDialog({super.key});
@@ -554,7 +554,7 @@ class VoiceRecorderDialog extends StatefulWidget {
 }
 
 class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
-  static const _max = Duration(minutes: 10);
+  static const _max = Duration(minutes: 5);
   final _recorder = AudioRecorder();
   final _watch = Stopwatch();
   final _levels = <int>[];
@@ -669,7 +669,7 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
             liveRegion: true,
             child: Text(formatDuration(elapsed.inMilliseconds), style: BookText.number(size: 36, color: BookColors.leather)),
           ),
-          Text('10 minutes au plus', style: BookText.caption(size: 12)),
+          Text('5 minutes au plus', style: BookText.caption(size: 12)),
         ],
       ),
       actions: [
@@ -687,6 +687,46 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
           style: FilledButton.styleFrom(backgroundColor: _recording ? BookColors.seal : null),
         ),
       ],
+    );
+  }
+}
+
+/// Petits repères sur l'aperçu d'une page : un appareil photo (avec le nombre de photos)
+/// et un micro (avec la durée) quand la page en contient. Rien ne s'affiche sinon.
+class AnswerMediaIcons extends ConsumerWidget {
+  const AnswerMediaIcons({super.key, required this.answerId, this.color = BookColors.inkSoft});
+
+  final int answerId;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final media = ref.watch(socialProvider).valueOrNull?.mediaOf(answerId) ?? const <MediaItem>[];
+    final photos = media.where((m) => m.kind == MediaKind.photo).length;
+    final voice = media.where((m) => m.kind == MediaKind.audio).firstOrNull;
+    if (photos == 0 && voice == null) return const SizedBox.shrink();
+    final style = BookText.caption(size: 13, color: color);
+    final labels = [
+      if (photos > 0) photos == 1 ? '1 photo' : '$photos photos',
+      if (voice != null) 'un vocal de ${formatDuration(voice.durationMs)}',
+    ];
+    return Semantics(
+      label: 'Contient ${labels.join(' et ')}',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (photos > 0) ...[
+            Icon(Icons.photo_camera_outlined, size: 16, color: color),
+            if (photos > 1) ...[const SizedBox(width: 3), Text('$photos', style: style)],
+          ],
+          if (photos > 0 && voice != null) const SizedBox(width: 10),
+          if (voice != null) ...[
+            Icon(Icons.mic_none_rounded, size: 16, color: color),
+            if ((voice.durationMs ?? 0) > 0) ...[const SizedBox(width: 2), Text(formatDuration(voice.durationMs), style: style)],
+          ],
+        ],
+      ),
     );
   }
 }

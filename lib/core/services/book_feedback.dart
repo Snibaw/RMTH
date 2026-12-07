@@ -45,16 +45,17 @@ abstract final class BookFeedback {
 
   static double _volume(BookSound sound) => switch (sound) {
         BookSound.pen => 0.22,
-        BookSound.page => 0.6,
+        BookSound.page => 0.45,
         BookSound.paper => 0.55,
         _ => 0.7,
       };
 
-  /// Les petits bruits du livre se taisent quand le téléphone est en silencieux ou en vibreur
-  /// (flux de la sonnerie), sans couper la musique ou la radio qu'on écoute.
+  /// Les petits bruits du livre passent par le flux « jeu » (comme le son d'un jeu ou d'une vidéo) :
+  /// ils suivent le volume multimédia et sortent dans le casque ou les écouteurs, au lieu du flux
+  /// des notifications qu'Android joue aussi sur le haut-parleur. Ils ne coupent pas la musique.
   static final _context = AudioContext(
     android: const AudioContextAndroid(
-      usageType: AndroidUsageType.notificationRingtone,
+      usageType: AndroidUsageType.game,
       contentType: AndroidContentType.sonification,
       audioFocus: AndroidAudioFocus.none,
     ),
