@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 
 /// Papy, le guide de l'app : un grand-père dessiné, qui respire, cligne des yeux
@@ -36,6 +37,21 @@ class _PapyState extends State<Papy> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  int _lastSyllable = -1;
+
+  /// Une petite syllabe chaque fois que la bouche s'ouvre (un cycle de cos(17 t)), sauf quand
+  /// elle s'ouvre à peine : ça laisse de petits silences, comme une vraie phrase.
+  void _speak(double t) {
+    if (!widget.talking || BookMotion.none) {
+      _lastSyllable = -1;
+      return;
+    }
+    final cycle = (t * 17 / (2 * math.pi)).floor();
+    if (cycle == _lastSyllable) return;
+    _lastSyllable = cycle;
+    if (math.sin(t * 5.3).abs() > 0.35) BookFeedback.papySyllable();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = _elapsed.inMicroseconds / 1e6;
@@ -43,6 +59,7 @@ class _PapyState extends State<Papy> with SingleTickerProviderStateMixin {
     final cycle = t % 3.7;
     final blink = cycle < 0.13 || ((t ~/ 3.7) % 3 == 1 && cycle > 0.26 && cycle < 0.39);
     final mouth = widget.talking && !BookMotion.none ? (0.5 - 0.5 * math.cos(t * 17)) * (0.6 + 0.4 * math.sin(t * 5.3).abs()) : 0.0;
+    _speak(t);
     final breath = BookMotion.full ? math.sin(t * 1.7) : 0.0;
     final tilt = BookMotion.full ? math.sin(t * 0.9) * (widget.talking ? 0.045 : 0.02) : 0.0;
     return SizedBox(

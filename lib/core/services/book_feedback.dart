@@ -1,35 +1,42 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 
-/// [page] : une page qui tourne (papier frôlé, feutré, tiré au hasard parmi quatre) ;
-/// [bookOpen] : la couverture qu'on ouvre ; [stamp] : le tampon posé sur une page écrite ;
-/// [pen] : le stylo qui gratte au début d'une phrase ; [tear] : une page qu'on arrache ;
-/// [wax] : le sceau d'une capsule qui craque ; [paper] : un petit mot ou une réaction posés ;
+/// [page] : une page qui tourne ; [bookOpen] : le livre qu'on ouvre ; [stamp] : le tampon posé sur
+/// une page écrite ; [eraser] : la gomme ; [tear] : une page qu'on arrache ; [wax] : le sceau d'une
+/// capsule qui craque ; [paper] : un petit mot ou une réaction posés ; [papy] : une syllabe du papy ;
 /// [recOn] / [recOff] : début et fin d'un enregistrement de voix.
-enum BookSound { page, bookOpen, stamp, envelope, chime, pen, tear, wax, paper, recOn, recOff }
+/// Sons extérieurs : uniquement Kenney (CC0), voir assets/SONS.md.
+enum BookSound { page, bookOpen, stamp, envelope, chime, eraser, tear, wax, paper, papy, recOn, recOff }
 
 /// Petits bruits (page, cachet, enveloppe…) et vibrations légères, selon les réglages.
 abstract final class BookFeedback {
   static bool sounds = false;
   static bool haptics = true;
 
-  static const _pageFiles = ['sounds/page1.wav', 'sounds/page2.wav', 'sounds/page3.wav', 'sounds/page4.wav'];
+  static const _papyFiles = [
+    'sounds/papy1.wav', 'sounds/papy2.wav', 'sounds/papy3.wav', //
+    'sounds/papy4.wav', 'sounds/papy5.wav', 'sounds/papy6.wav',
+  ];
   static final _random = math.Random();
-  static int _lastPage = -1;
+  static int _lastPapy = -1;
 
   static String _file(BookSound sound) {
     switch (sound) {
+      case BookSound.papy:
+        var i = _random.nextInt(_papyFiles.length);
+        if (i == _lastPapy) i = (i + 1) % _papyFiles.length;
+        _lastPapy = i;
+        return _papyFiles[i];
       case BookSound.page:
-        var i = _random.nextInt(_pageFiles.length);
-        if (i == _lastPage) i = (i + 1) % _pageFiles.length;
-        _lastPage = i;
-        return _pageFiles[i];
       case BookSound.bookOpen:
-        return 'sounds/book_open.ogg';
       case BookSound.stamp:
-        return 'sounds/stamp.ogg';
+      case BookSound.eraser:
+      case BookSound.tear:
+      case BookSound.paper:
+        return 'sounds/${_snake(sound.name)}.ogg';
       case BookSound.recOn:
         return 'sounds/rec_on.wav';
       case BookSound.recOff:
@@ -39,9 +46,12 @@ abstract final class BookFeedback {
     }
   }
 
+  static String _snake(String name) => name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
+
   static double _volume(BookSound sound) => switch (sound) {
-        BookSound.pen => 0.22,
-        BookSound.page => 0.45,
+        BookSound.page => 0.5,
+        BookSound.papy => 0.35,
+        BookSound.eraser => 0.45,
         BookSound.paper => 0.55,
         _ => 0.7,
       };
@@ -58,14 +68,30 @@ abstract final class BookFeedback {
     iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
   );
 
-  static int _lastPen = 0;
+  /// La gomme frotte tant que l'effacement dure : le court frottement est joué en boucle.
+  static Future<void> erase(Duration length) async {
+    if (!sounds) return;
+    try {
+      final player = await _player(_file(BookSound.eraser));
+      await player.setReleaseMode(ReleaseMode.loop);
+      await player.setVolume(_volume(BookSound.eraser));
+      await player.resume();
+      await Future<void>.delayed(length);
+      await player.stop();
+      await player.setReleaseMode(ReleaseMode.stop);
+    } catch (_) {
+      // Un son raté ne doit jamais gêner l'écriture.
+    }
+  }
 
-  /// Le stylo gratte au début d'une phrase, pas à chaque lettre (une fois toutes les 2 secondes au plus).
-  static void penStroke() {
+  static int _lastPapyAt = 0;
+
+  /// Le papy parle : une petite syllabe par mouvement de bouche (pas plus de 6 par seconde).
+  static void papySyllable() {
     final now = DateTime.now().millisecondsSinceEpoch;
-    if (now - _lastPen < 2000) return;
-    _lastPen = now;
-    play(BookSound.pen);
+    if (now - _lastPapyAt < 160) return;
+    _lastPapyAt = now;
+    play(BookSound.papy);
   }
 
   /// Un lecteur par fichier, chargé à l'avance : en mode « faible latence », Android charge le
@@ -83,9 +109,9 @@ abstract final class BookFeedback {
       }();
 
   static Iterable<String> get _allFiles => {
-        ..._pageFiles,
+        ..._papyFiles,
         for (final sound in BookSound.values)
-          if (sound != BookSound.page) _file(sound),
+          if (sound != BookSound.papy) _file(sound),
       };
 
   /// Charge tous les petits bruits (appelé au démarrage quand les sons sont activés).
