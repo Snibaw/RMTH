@@ -57,6 +57,13 @@ android {
         }
     }
 
+    // Bibliothèques natives compressées dans l'APK (fichier à télécharger deux fois plus léger).
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (hasUploadKey) "upload" else "debug")
