@@ -406,8 +406,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       a.mentions.length == b.mentions.length &&
       a.mentions.toSet().containsAll(b.mentions);
 
-  /// Quota photos et voix : si le livre est plein, une demande de place part toute seule et
-  /// on propose d'enregistrer la page sans ses photos. Renvoie false pour ne pas enregistrer.
+  /// Quota photos et voix : si le livre est plein, le serveur suspend le compte et prévient
+  /// l'administrateur, qui pourra donner plus de place. Renvoie false pour ne pas enregistrer.
   Future<bool> _checkMediaSpace(List<PendingMedia> outgoing) async {
     final incoming = outgoing.fold<int>(0, (sum, m) => sum + m.bytes.length);
     final MediaSpace space;
@@ -418,23 +418,15 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       return true; // le serveur refusera l'envoi si la limite est vraiment atteinte
     }
     if (space.ok || !mounted) return true;
-    final refused = space.status == 'refused';
-    final keep = await showBookConfirm(
+    await showBookConfirm(
       context,
       title: 'Plus de place pour les photos',
-      message: refused
-          ? 'Ce livre a atteint sa limite (${MediaSpace.mb(space.used)} sur ${MediaSpace.mb(space.limit)}) '
-              'et la demande de place supplémentaire a été refusée.\n\nEnregistrer la page sans les photos et enregistrements ?'
-          : 'Ce livre a atteint sa limite (${MediaSpace.mb(space.used)} sur ${MediaSpace.mb(space.limit)}). '
-              'Une demande de place supplémentaire a été envoyée : tu pourras ajouter tes photos dès qu\'elle sera acceptée.\n\n'
-              'Enregistrer la page sans les photos et enregistrements ?',
-      confirmLabel: 'Enregistrer sans',
+      message: 'Ton livre a atteint sa limite de photos et de voix (${MediaSpace.mb(space.used)} sur '
+          '${MediaSpace.mb(space.limit)}). Ton compte est suspendu en attendant que l\'administrateur, '
+          'déjà prévenu, te donne de la place. Tu peux lui écrire depuis Réglages › « Une idée, un souci ? ».',
+      confirmLabel: 'Compris',
     );
-    if (!keep) return false;
-    if (_voice) return false; // une page racontée ne va pas sans sa voix
-    setState(_pendingMedia.clear);
-    outgoing.clear();
-    return true;
+    return false;
   }
 
   Future<void> _addPhoto() async {

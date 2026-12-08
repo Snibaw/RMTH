@@ -14,6 +14,8 @@ import '../widgets/ornaments.dart';
 final _reportsProvider = FutureProvider.autoDispose<List<AdminReport>>((ref) => ref.watch(apiProvider).adminReports());
 final _crashesProvider = FutureProvider.autoDispose<List<CrashReport>>((ref) => ref.watch(apiProvider).adminCrashes());
 final _statsProvider = FutureProvider.autoDispose<AdminStats>((ref) => ref.watch(apiProvider).adminStats());
+final _feedbackProvider =
+    FutureProvider.autoDispose<List<FeedbackMessage>>((ref) => ref.watch(apiProvider).adminFeedback());
 final _alertsProvider = FutureProvider.autoDispose<List<SecurityAlert>>((ref) => ref.watch(apiProvider).adminAlerts());
 
 /// Page de l'administrateur (Romain) : petits mots signalés, plantages remontés par l'app,
@@ -31,12 +33,14 @@ class AdminScreen extends ConsumerWidget {
     final crashes = ref.watch(_crashesProvider);
     final stats = ref.watch(_statsProvider).valueOrNull;
     final alerts = ref.watch(_alertsProvider).valueOrNull ?? const <SecurityAlert>[];
+    final feedback = ref.watch(_feedbackProvider);
 
     Future<void> refresh() async {
       ref.invalidate(_reportsProvider);
       ref.invalidate(_crashesProvider);
       ref.invalidate(_statsProvider);
       ref.invalidate(_alertsProvider);
+      ref.invalidate(_feedbackProvider);
     }
 
     final open = reports.valueOrNull?.where((r) => r.isOpen).toList() ?? const <AdminReport>[];
@@ -60,6 +64,18 @@ class AdminScreen extends ConsumerWidget {
                 }),
               ),
           ],
+          const OrnamentDivider(label: 'Idées et soucis', padding: EdgeInsets.only(top: 22, bottom: 10)),
+          if (feedback.hasError) EmptyNote(describeErrorText(feedback.error)),
+          if (feedback.hasValue && feedback.value!.isEmpty) const EmptyNote('Aucun message reçu.'),
+          for (final f in feedback.valueOrNull ?? const <FeedbackMessage>[])
+            _FeedbackTile(
+              message: f,
+              onDelete: () => runBookAction(() async {
+                await ref.read(apiProvider).deleteFeedback(f.id);
+                ref.invalidate(_feedbackProvider);
+                return 'Message effacé.';
+              }),
+            ),
           const OrnamentDivider(label: 'À traiter', padding: EdgeInsets.only(top: 22, bottom: 10)),
           if (reports.isLoading && !reports.hasValue) const PseudoTextLoader(lines: 4),
           if (reports.hasError) EmptyNote(describeErrorText(reports.error)),
@@ -304,7 +320,12 @@ class _AlertTile extends StatelessWidget {
         children: [
           Text(alert.who, style: BookText.heading(size: 17)),
           const SizedBox(height: 4),
-          Text('${alert.hits} ${alert.actionLabel} d\'un coup · $when', style: BookText.caption(size: 14)),
+          Text(
+            alert.isMediaQuota
+                ? 'Limite de photos et de voix atteinte (${alert.hits} Mo) · $when'
+                : '${alert.hits} ${alert.actionLabel} d\'un coup · $when',
+            style: BookText.caption(size: 14),
+          ),
           Text(
             alert.isBlocked ? 'Compte suspendu (lecture seule) pour 24 heures.' : 'Plus suspendu.',
             style: BookText.caption(size: 13.5, color: alert.isBlocked ? BookColors.seal : BookColors.inkFaint),
@@ -315,9 +336,54 @@ class _AlertTile extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: onUnblock,
                 icon: const Icon(Icons.lock_open_rounded, size: 18),
-                label: const Text('Débloquer'),
+                label: Text(alert.isMediaQuota ? 'Débloquer (+10 Mo)' : 'Débloquer'),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeedbackTile extends StatelessWidget {
+  const _FeedbackTile({required this.message, required this.onDelete});
+
+  final FeedbackMessage message;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final when = message.createdAt == null ? '' : relativeFrenchDate(message.createdAt);
+    final details = [
+      if (message.appVersion.isNotEmpty) 'version ${message.appVersion}',
+      if (message.device.isNotEmpty) message.device,
+    ].join(' · ');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: BookColors.paperLight,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: BookColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${message.who} · $when', style: BookText.heading(size: 16)),
+          const SizedBox(height: 6),
+          SelectableText(message.message, style: BookText.body(size: 15)),
+          if (details.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(details, style: BookText.caption(size: 13)),
+          ],
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onDelete,
+              icon: const Icon(Icons.done_rounded, size: 18),
+              label: const Text('Lu, effacer'),
+            ),
+          ),
         ],
       ),
     );

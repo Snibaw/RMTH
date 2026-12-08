@@ -1,6 +1,6 @@
 # Raconte Moi Ton Histoire : politique de confidentialité
 
-*Dernière mise à jour : 7 décembre 2026*
+*Dernière mise à jour : 8 décembre 2026*
 
 Raconte Moi Ton Histoire est un livre de souvenirs que l'on écrit en famille. Cette page explique quelles données l'application garde, pourquoi, et comment les effacer.
 
@@ -32,8 +32,7 @@ Les données sont hébergées par [Supabase](https://supabase.com) (base de donn
 
 Depuis l'application (onglet Profil › Réglages) :
 
-- **Télécharger mes données** : tout le livre dans un fichier ;
 - **Effacer toutes mes pages** ;
 - **Supprimer mon compte** : le compte et tout son contenu (pages, photos, voix) sont effacés.
 
-Pour toute question ou demande, utilisez « Une idée, un souci ? » dans les Réglages de l'application, ou ouvrez une demande sur [la page du projet](https://github.com/Snibaw/RMTH/issues).
+Pour obtenir une copie de vos données, ou pour toute autre question ou demande, utilisez « Une idée, un souci ? » dans les Réglages de l'application, ou ouvrez une demande sur [la page du projet](https://github.com/Snibaw/RMTH/issues).

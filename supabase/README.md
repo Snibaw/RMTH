@@ -47,18 +47,18 @@ Rien n'est lisible sans compte : pas de lien de lecture public ni d'assistant IA
 
 ## Quota photos et voix
 
-Chaque livre a droit à `media_quota_mb` Mo (table `app_config`, 100 par défaut ; à changer par une
-migration). Au-delà, Storage refuse l'envoi et l'app appelle l'Edge Function `media-quota` : elle
-enregistre une demande (`media_quotas`) et envoie un e-mail (Resend) avec deux liens. **Accepter**
-ajoute une tranche de `media_quota_mb` Mo à ce livre ; **Refuser** le bloque (le lien Accepter reste
-valable). Sans clé Resend, la demande est enregistrée mais aucun e-mail ne part.
+Chaque livre a droit à `media_quota_mb` Mo (table `app_config`, 10 depuis le 2026-12-08 ; à changer
+par une migration). Avant d'envoyer, l'app appelle `request_media_space` : au-delà de la limite, le
+compte est suspendu 24 heures et une alerte apparaît dans Réglages › Signalements. **Débloquer** ajoute
+une tranche de `media_quota_mb` Mo à ce livre. Storage refuse de toute façon un envoi au-delà de la
+limite, et tout fichier de plus de 10 Mo ou d'un autre type que JPEG / AAC. L'administrateur n'a pas
+de limite. Plus d'e-mail ni de Resend.
 
 ## Secrets GitHub nécessaires
 
 - `SUPABASE_ACCESS_TOKEN` : jeton personnel (supabase.com › Account › Access Tokens)
 - `SUPABASE_DB_PASSWORD` : mot de passe de la base
 - facultatifs : `GOOGLE_WEB_CLIENT_ID` et `GOOGLE_WEB_CLIENT_SECRET` (connexion Google)
-- facultatifs : `RESEND_API_KEY` (resend.com › API Keys) et `QUOTA_ADMIN_EMAIL` (l'adresse du compte Resend, qui reçoit les demandes de place)
 
 ## Sauvegardes
 

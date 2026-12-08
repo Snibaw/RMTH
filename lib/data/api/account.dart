@@ -1,6 +1,6 @@
 part of '../rmth_api.dart';
 
-/// Compte Google, profil du lecteur, export et suppression du compte.
+/// Compte Google, profil du lecteur et suppression du compte.
 mixin _AccountApi on _ApiCore {
   // ---------------------------------------------------------------------------
   // Compte
@@ -91,24 +91,6 @@ mixin _AccountApi on _ApiCore {
       await GoogleSignIn.instance.signOut();
     } catch (_) {}
     await clearCache();
-  }
-
-  /// Toutes mes données, en JSON (« Télécharger mes données »).
-  Future<String> exportMyData() async {
-    final id = myId;
-    final data = await _guard(() async => {
-          'exporte_le': DateTime.now().toIso8601String(),
-          'profil': await _db.from('profiles').select().eq('id', id).single(),
-          'pages': await _db.from('answers').select().eq('user_id', id),
-          'brouillons': await _db.from('drafts').select(),
-          'questions_posees': await _db.from('custom_questions').select().or('asker_id.eq.$id,target_id.eq.$id'),
-          'petits_mots': await _db.from('comments').select().eq('user_id', id),
-          'reactions': await _db.from('reactions').select().eq('user_id', id),
-          'fichiers': await _db.from('media').select().eq('user_id', id),
-          'familles': await _db.from('family_members').select('role, joined_at, families(name)').eq('user_id', id),
-          'parentes': await _db.from('relations').select().eq('user_id', id),
-        });
-    return const JsonEncoder.withIndent('  ').convert(data);
   }
 
   /// Note la visite (gardien, ménage des livres abandonnés).

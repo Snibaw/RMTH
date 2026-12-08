@@ -34,7 +34,7 @@ Future<void> showFamilyCode(BuildContext context, WidgetRef ref, Family family) 
     return;
   }
   if (!context.mounted) return;
-  // Un vrai lien (https) : SMS et WhatsApp le rendent cliquable ; il ouvre l'app sur « Rejoindre »,
+  // Un vrai lien (https) : les messageries le rendent cliquable ; il ouvre l'app sur « Rejoindre »,
   // ou la page de téléchargement si elle n'est pas encore installée.
   final link = RmthApi.invitationLink(code);
   final message = 'Rejoins « ${family.name} » dans Raconte Moi Ton Histoire ! Touche ce lien : $link\n\n'
