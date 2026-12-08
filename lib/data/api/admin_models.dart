@@ -92,16 +92,22 @@ class FeedbackMessage {
 
 /// Place occupée sur le serveur (offre gratuite : 1 Go) et compteurs de l'administrateur.
 class AdminStats {
-  const AdminStats({this.usedBytes = 0, this.files = 0, this.openReports = 0, this.crashesThisWeek = 0});
+  const AdminStats({this.usedBytes = 0, this.files = 0, this.openReports = 0, this.crashesThisWeek = 0, this.dbBytes = 0});
 
   factory AdminStats.fromJson(Json json) => AdminStats(
         usedBytes: asInt(json['used_bytes'], 0),
         files: asInt(json['files'], 0),
         openReports: asInt(json['open_reports'], 0),
         crashesThisWeek: asInt(json['crashes_7d'], 0),
+        dbBytes: asInt(json['db_bytes'], 0),
       );
 
   static const freeBytes = 1024 * 1048576;
+
+  /// Base de données : 500 Mo sur l'offre gratuite.
+  static const freeDbBytes = 500 * 1048576;
+
+  final int dbBytes;
 
   final int usedBytes;
   final int files;
@@ -144,8 +150,8 @@ class SecurityAlert {
   final DateTime? handledAt;
   final DateTime? blockedUntil;
 
-  /// Compte arrêté par la limite de photos et de voix (et non pour trop d'actions d'un coup).
-  bool get isMediaQuota => action == 'media_quota';
+  /// Compte arrêté pour trop de photos et de voix envoyées en une journée.
+  bool get isMediaQuota => action == 'media_quota' || action == 'media_day';
 
   bool get isBlocked => blockedUntil != null && blockedUntil!.isAfter(DateTime.now());
 
@@ -159,7 +165,18 @@ class SecurityAlert {
         'custom_questions' => 'questions posées',
         'family_code' => 'codes de famille demandés',
         'create_family' => 'familles créées',
-        'media_quota' => 'Mo de photos et de voix',
+        'media_quota' || 'media_day' => 'Mo de photos et de voix',
+        'drafts' => 'brouillons',
+        'family_preview' => 'codes de famille regardés',
         _ => action,
       };
+}
+
+/// Ce qu'on voit d'une famille avant de la rejoindre avec un code.
+class FamilyPreview {
+  const FamilyPreview({required this.name, required this.members, required this.alreadyMember, required this.sharedPages});
+  final String name;
+  final List<String> members;
+  final bool alreadyMember;
+  final int sharedPages;
 }

@@ -1,0 +1,20 @@
+name: Supabase - ménage des fichiers
+
+# Chaque nuit : efface les photos et voix reliées à rien (page effacée, photo de profil
+# remplacée, compte supprimé, envoi interrompu). Voir supabase/scripts/clean_storage.py.
+on:
+  schedule:
+    - cron: '47 0 * * *'
+  workflow_dispatch:
+
+concurrency: supabase-clean-storage
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: paqejdxlfjlnfszfxbem
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 supabase/scripts/clean_storage.py

@@ -165,12 +165,13 @@ class ActivityTile extends StatelessWidget {
       'mention' => (Icons.person_pin_outlined, '${who.displayName} parle de toi dans « ${question?.shortTitle ?? 'une page'} »'),
       'capsule' => (Icons.hourglass_bottom_rounded, 'La capsule de ${who.displayName} vient de s\'ouvrir'),
       'invitation' => (Icons.mail_outline_rounded, '${who.displayName} t\'invite dans une famille'),
+      'join' => (Icons.group_add_outlined, '${who.displayName} a rejoint « ${event.detail ?? 'ta famille'} »'),
       _ => (Icons.circle_outlined, who.displayName),
     };
     return InkWell(
       onTap: event.questionId != null
           ? () => context.openQuestion(event.questionId!)
-          : event.kind == 'invitation'
+          : event.kind == 'invitation' || event.kind == 'join'
               ? () => context.go(Routes.families)
               : null,
       child: Container(

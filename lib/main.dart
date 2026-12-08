@@ -62,7 +62,12 @@ void _reportCrashes(RmthApi api) {
   final sent = <String>{};
   void send(Object error, StackTrace? stack) {
     if (kDebugMode || sent.length >= 5) return;
-    final key = error.toString();
+    // Jamais le message complet d'une erreur (il peut recopier du texte écrit) : son type, et la
+    // première ligne seulement si elle est courte et sans guillemets.
+    final first = error.toString().split('\n').first;
+    final key = first.length <= 120 && !first.contains('"') && !first.contains("'")
+        ? '${error.runtimeType} : $first'
+        : '${error.runtimeType}';
     if (!sent.add(key)) return;
     api.sendCrash(key, stack?.toString() ?? '', appVersion: appVersion, device: deviceLabel);
   }

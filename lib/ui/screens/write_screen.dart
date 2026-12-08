@@ -406,8 +406,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       a.mentions.length == b.mentions.length &&
       a.mentions.toSet().containsAll(b.mentions);
 
-  /// Quota photos et voix : si le livre est plein, le serveur suspend le compte et prévient
-  /// l'administrateur, qui pourra donner plus de place. Renvoie false pour ne pas enregistrer.
+  /// Limite de photos et de voix (10 Mo par compte) : au-delà, on propose d'enregistrer sans.
+  /// Trop d'envois d'un coup : le serveur suspend le compte. Renvoie false pour ne pas enregistrer.
   Future<bool> _checkMediaSpace(List<PendingMedia> outgoing) async {
     final incoming = outgoing.fold<int>(0, (sum, m) => sum + m.bytes.length);
     final MediaSpace space;
@@ -418,15 +418,27 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       return true; // le serveur refusera l'envoi si la limite est vraiment atteinte
     }
     if (space.ok || !mounted) return true;
-    await showBookConfirm(
+    if (space.status == 'blocked') {
+      await showBookConfirm(
+        context,
+        title: 'Compte suspendu',
+        message: 'Beaucoup de photos et de voix envoyées en peu de temps : par sécurité, ton compte est suspendu '
+            'pour 24 heures. Pour prévenir l\'administrateur, passe par Réglages › « Une idée, un souci ? ».',
+        confirmLabel: 'Compris',
+      );
+      return false;
+    }
+    final keep = await showBookConfirm(
       context,
-      title: 'Plus de place pour les photos',
-      message: 'Ton livre a atteint sa limite de photos et de voix (${MediaSpace.mb(space.used)} sur '
-          '${MediaSpace.mb(space.limit)}). Ton compte est suspendu en attendant que l\'administrateur, '
-          'déjà prévenu, te donne de la place. Tu peux lui écrire depuis Réglages › « Une idée, un souci ? ».',
-      confirmLabel: 'Compris',
+      title: 'Limite dépassée',
+      message: 'Tu as atteint la limite de photos et de voix (${MediaSpace.mb(space.used)} sur '
+          '${MediaSpace.mb(space.limit)}).\n\nEnregistrer la page sans ses photos et enregistrements ?',
+      confirmLabel: 'Enregistrer sans',
     );
-    return false;
+    if (!keep || _voice) return false; // une page racontée ne va pas sans sa voix
+    setState(_pendingMedia.clear);
+    outgoing.clear();
+    return true;
   }
 
   Future<void> _addPhoto() async {
