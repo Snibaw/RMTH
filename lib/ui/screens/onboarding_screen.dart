@@ -24,10 +24,13 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  final _pages = PageController();
+  // Quelqu'un qui a déjà vu la présentation du papy (puis s'est déconnecté) arrive directement
+  // sur la page de connexion, sans refaire le tutoriel.
+  late final bool _alreadyOnboarded = ref.read(localStoreProvider).onboardingDone;
+  late final _pages = PageController(initialPage: _alreadyOnboarded ? _intro.length : 0);
   final _first = TextEditingController();
   final _last = TextEditingController();
-  int _index = 0;
+  late int _index = _alreadyOnboarded ? _intro.length : 0;
   bool _saving = false;
   late bool _signedIn = ref.read(apiProvider).isSignedIn;
   bool _prefilled = false;

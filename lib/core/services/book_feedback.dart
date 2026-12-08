@@ -19,7 +19,8 @@ abstract final class BookFeedback {
 
   static const _papyFiles = [
     'sounds/papy1.wav', 'sounds/papy2.wav', 'sounds/papy3.wav', //
-    'sounds/papy4.wav', 'sounds/papy5.wav', 'sounds/papy6.wav',
+    'sounds/papy4.wav', 'sounds/papy5.wav', 'sounds/papy6.wav', //
+    'sounds/papy7.wav', 'sounds/papy8.wav', 'sounds/papy9.wav', 'sounds/papy10.wav',
   ];
   static final _random = math.Random();
   static int _lastPapy = -1;
@@ -31,11 +32,13 @@ abstract final class BookFeedback {
         if (i == _lastPapy) i = (i + 1) % _papyFiles.length;
         _lastPapy = i;
         return _papyFiles[i];
+      case BookSound.eraser:
+      case BookSound.tear:
+        // Enregistrements choisis par Romain (environ 2 s chacun).
+        return 'sounds/${sound.name}.mp3';
       case BookSound.page:
       case BookSound.bookOpen:
       case BookSound.stamp:
-      case BookSound.eraser:
-      case BookSound.tear:
       case BookSound.paper:
         return 'sounds/${_snake(sound.name)}.ogg';
       case BookSound.recOn:
@@ -69,21 +72,8 @@ abstract final class BookFeedback {
     iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
   );
 
-  /// La gomme frotte tant que l'effacement dure : le court frottement est joué en boucle.
-  static Future<void> erase(Duration length) async {
-    if (!sounds) return;
-    try {
-      final player = await _player(_file(BookSound.eraser));
-      await player.setReleaseMode(ReleaseMode.loop);
-      await player.setVolume(_volume(BookSound.eraser));
-      await player.resume();
-      await Future<void>.delayed(length);
-      await player.stop();
-      await player.setReleaseMode(ReleaseMode.stop);
-    } catch (_) {
-      // Un son raté ne doit jamais gêner l'écriture.
-    }
-  }
+  /// La gomme : l'enregistrement de Romain, joué en entier pendant que le texte s'efface.
+  static void erase() => play(BookSound.eraser);
 
   static int _lastPapyAt = 0;
 

@@ -36,8 +36,9 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final store = ref.read(localStoreProvider);
-    // La couverture s'ouvre à chaque lancement (sauf si l'on arrive par une notification).
-    _showCover = store.onboardingDone && Reminders.launchRoute == null;
+    // La couverture s'ouvre à chaque lancement (sauf si l'on arrive par une notification), et
+    // seulement pour un compte connecté : sinon on arrive sur la page de connexion, pas sur le livre.
+    _showCover = store.onboardingDone && ref.read(apiProvider).isSignedIn && Reminders.launchRoute == null;
     final settings = ref.read(settingsProvider);
     Reminders.watchFamily(settings.wantsBackgroundChecks);
     ref.read(apiProvider).touchMe();
