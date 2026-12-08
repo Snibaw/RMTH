@@ -127,6 +127,8 @@ class Answer {
     this.memoryPlace = '',
     this.mentions = const [],
     this.toldAloud = false,
+    this.memoryPrecision = MemoryPrecision.year,
+    this.memorySeason,
   });
 
   factory Answer.fromJson(Json json) => Answer(
@@ -145,11 +147,14 @@ class Answer {
         memoryPlace: asString(json['memory_place']),
         mentions: [for (final m in (json['mentions'] as List? ?? const [])) m.toString()],
         toldAloud: json['told_aloud'] == true,
+        memoryPrecision: MemoryPrecision.fromName(json['memory_precision']?.toString()),
+        memorySeason: Season.fromName(json['memory_season']?.toString()),
       );
 
   /// Colonnes lues par l'app.
   static const columns = 'id, user_id, question_id, custom_question_id, text, created_at, updated_at, deleted_at, '
-      'visibility, family_id, sealed_until, recipient_id, memory_year, memory_place, mentions, told_aloud';
+      'visibility, family_id, sealed_until, recipient_id, memory_year, memory_place, mentions, told_aloud, '
+      'memory_precision, memory_season';
 
   /// Mention des pages enregistrées plutôt qu'écrites.
   static const toldAloudLabel = 'Racontée à voix haute';
@@ -180,14 +185,62 @@ class Answer {
   /// Page racontée à voix haute : un enregistrement à la place du texte.
   final bool toldAloud;
 
+  /// Année exacte, approximative (« vers 1965 ») ou décennie (« années 60 »).
+  final MemoryPrecision memoryPrecision;
+  final Season? memorySeason;
+
   /// Page enregistrée, sans texte.
   bool get isVoiceOnly => toldAloud && text.trim().isEmpty;
 
   /// Texte à montrer dans les aperçus (listes, extraits).
   String get preview => isVoiceOnly ? '« $toldAloudLabel »' : text;
 
+  /// Date du souvenir telle qu'on la lit : « été 1972 », « vers 1965 », « années 60 ».
+  String get memoryDate => memoryDateLabel(memoryYear, memoryPrecision, memorySeason);
+
   bool get isDeleted => deletedAt != null;
   bool get isSealed => sealedUntil != null && sealedUntil!.isAfter(DateTime.now());
+}
+
+/// Précision de la date d'un souvenir.
+enum MemoryPrecision {
+  year('Cette année-là'),
+  about('Environ'),
+  decade('La décennie');
+
+  const MemoryPrecision(this.label);
+
+  final String label;
+
+  static MemoryPrecision fromName(String? name) =>
+      values.firstWhere((v) => v.name == name, orElse: () => MemoryPrecision.year);
+}
+
+/// Saison d'un souvenir (facultative).
+enum Season {
+  printemps('printemps'),
+  ete('été'),
+  automne('automne'),
+  hiver('hiver');
+
+  const Season(this.label);
+
+  final String label;
+
+  static Season? fromName(String? name) => values.where((v) => v.name == name).firstOrNull;
+}
+
+/// « 1965 », « vers 1965 », « années 60 », précédé de la saison : « été 1972 », « été, vers 1965 ».
+String memoryDateLabel(int? year, [MemoryPrecision precision = MemoryPrecision.year, Season? season]) {
+  if (year == null) return '';
+  final decade = year ~/ 10 * 10;
+  final base = switch (precision) {
+    MemoryPrecision.year => '$year',
+    MemoryPrecision.about => 'vers $year',
+    MemoryPrecision.decade => decade >= 1900 && decade < 2000 ? 'années ${decade % 100}' : 'années $decade',
+  };
+  if (season == null) return base;
+  return precision == MemoryPrecision.year ? '${season.label} $base' : '${season.label}, $base';
 }
 
 /// Qui peut lire une page.
@@ -214,6 +267,8 @@ class PageDetails {
     this.memoryYear,
     this.memoryPlace = '',
     this.mentions = const [],
+    this.memoryPrecision = MemoryPrecision.year,
+    this.memorySeason,
   });
 
   factory PageDetails.fromJson(Map<String, dynamic> json) => PageDetails(
@@ -224,6 +279,8 @@ class PageDetails {
         memoryYear: json['memory_year'] == null ? null : asInt(json['memory_year']),
         memoryPlace: asString(json['memory_place']),
         mentions: [for (final m in (json['mentions'] as List? ?? const [])) m.toString()],
+        memoryPrecision: MemoryPrecision.fromName(json['memory_precision']?.toString()),
+        memorySeason: Season.fromName(json['memory_season']?.toString()),
       );
 
   factory PageDetails.of(Answer? a) => a == null
@@ -236,6 +293,8 @@ class PageDetails {
           memoryYear: a.memoryYear,
           memoryPlace: a.memoryPlace,
           mentions: a.mentions,
+          memoryPrecision: a.memoryPrecision,
+          memorySeason: a.memorySeason,
         );
 
   final PageVisibility visibility;
@@ -245,6 +304,8 @@ class PageDetails {
   final int? memoryYear;
   final String memoryPlace;
   final List<UserId> mentions;
+  final MemoryPrecision memoryPrecision;
+  final Season? memorySeason;
 
   PageDetails copyWith({
     PageVisibility? visibility,
@@ -254,6 +315,8 @@ class PageDetails {
     int? Function()? memoryYear,
     String? memoryPlace,
     List<UserId>? mentions,
+    MemoryPrecision? memoryPrecision,
+    Season? Function()? memorySeason,
   }) =>
       PageDetails(
         visibility: visibility ?? this.visibility,
@@ -263,6 +326,8 @@ class PageDetails {
         memoryYear: memoryYear == null ? this.memoryYear : memoryYear(),
         memoryPlace: memoryPlace ?? this.memoryPlace,
         mentions: mentions ?? this.mentions,
+        memoryPrecision: memoryPrecision ?? this.memoryPrecision,
+        memorySeason: memorySeason == null ? this.memorySeason : memorySeason(),
       );
 
   Map<String, Object?> toJson() => {
@@ -270,7 +335,13 @@ class PageDetails {
         'family_id': visibility == PageVisibility.family ? familyId : null,
         'sealed_until': sealedUntil?.toUtc().toIso8601String(),
         'recipient_id': recipientId,
-        'memory_year': memoryYear,
+        'memory_year': memoryYear == null
+            ? null
+            : memoryPrecision == MemoryPrecision.decade
+                ? memoryYear! ~/ 10 * 10
+                : memoryYear,
+        'memory_precision': memoryYear == null ? MemoryPrecision.year.name : memoryPrecision.name,
+        'memory_season': memoryYear == null ? null : memorySeason?.name,
         'memory_place': memoryPlace.trim().isEmpty ? null : memoryPlace.trim(),
         'mentions': mentions,
       };
@@ -689,12 +760,17 @@ class AppConfig {
     this.googleWebClientId = defaultGoogleWebClientId,
     this.features = const {},
     this.catalogVersion = '',
+    this.sounds = const {},
+    this.latestBuild = 0,
+    this.latestVersion = '',
+    this.latestUrl = '',
   });
 
   factory AppConfig.fromRows(List<Json> rows) {
     final map = {for (final r in rows) asString(r['key']): r['value']};
     final message = map['message'];
     final features = map['features'];
+    final latest = map['latest_app'];
     return AppConfig(
       message: message is Map ? asString(message['text']) : (message is String ? message : null),
       messageLevel: message is Map ? asString(message['level'], 'info') : 'info',
@@ -702,6 +778,10 @@ class AppConfig {
       googleWebClientId: asString(map['google_web_client_id'], defaultGoogleWebClientId),
       features: features is Map ? {for (final e in features.entries) e.key.toString(): e.value == true} : const {},
       catalogVersion: asString(map['catalog_version']),
+      sounds: map['sounds'] is Map ? Map<String, dynamic>.from(map['sounds'] as Map) : const {},
+      latestBuild: latest is Map ? asInt(latest['build']) : 0,
+      latestVersion: latest is Map ? asString(latest['version']) : '',
+      latestUrl: latest is Map ? asString(latest['url']) : '',
     );
   }
 
@@ -711,6 +791,14 @@ class AppConfig {
   final String googleWebClientId;
   final Map<String, bool> features;
   final String catalogVersion;
+
+  /// Sons choisis par l'administrateur (banc d'essai) : {"page": ["page/a.wav"], "papy_mode": "babble"}.
+  final Map<String, dynamic> sounds;
+
+  /// Dernier APK déposé par la GitHub Action (mise à jour proposée dans l'app).
+  final int latestBuild;
+  final String latestVersion;
+  final String latestUrl;
 
   bool feature(String name) => features[name] ?? false;
 }

@@ -14,6 +14,8 @@ on:
       - 'supabase/scripts/configure_auth.py'
       - 'supabase/functions/**'
       - 'supabase/config.toml'
+      - 'supabase/sounds/**'
+      - 'supabase/scripts/upload_storage.py'
       - '.github/workflows/supabase-deploy.yml'
   workflow_dispatch:
 
@@ -40,6 +42,8 @@ jobs:
       - run: supabase db push --remote --include-all --yes
       - run: python3 supabase/scripts/configure_auth.py
       - run: python3 supabase/scripts/set_admin.py
+      # Sons du banc d'essai : dépose dans le bucket « sounds » ceux qui n'y sont pas encore.
+      - run: python3 supabase/scripts/upload_storage.py sounds supabase/sounds
       - name: Secrets des Edge Functions
         if: env.RESEND_API_KEY != '' && env.QUOTA_ADMIN_EMAIL != ''
         run: supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" RESEND_API_KEY="$RESEND_API_KEY" ADMIN_EMAIL="$QUOTA_ADMIN_EMAIL" --yes

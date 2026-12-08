@@ -13,6 +13,7 @@ import '../../data/models/models.dart';
 import '../../state/daily.dart';
 import '../../state/local_store.dart';
 import '../../state/providers.dart';
+import '../widgets/chapter_icon.dart';
 import '../widgets/ambiance.dart';
 import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
@@ -738,15 +739,8 @@ class TableOfContentsEntry extends StatelessWidget {
                                   children: [
                                     Row(
                                       children: [
-                                        if (category.icon != null) ...[
-                                          Image.memory(
-                                            category.icon!,
-                                            width: 16,
-                                            height: 16,
-                                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                                          ),
-                                          const SizedBox(width: 6),
-                                        ],
+                                        ChapterIcon(category: category, size: 18, color: BookColors.deepen(color, 0.25)),
+                                        const SizedBox(width: 6),
                                         ChapterLabel(number, color: color),
                                       ],
                                     ),

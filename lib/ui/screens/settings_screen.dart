@@ -179,6 +179,12 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: 'Petits mots signalés, plantages et place utilisée',
               onTap: () => context.push('/signalements'),
             ),
+            _Tile(
+              icon: Icons.graphic_eq_rounded,
+              title: 'Banc d\'essai des sons',
+              subtitle: 'Écouter et choisir les sons du livre et la voix du papy, pour toute la famille',
+              onTap: () => context.push('/sons'),
+            ),
           ],
 
           const _Section('Données'),

@@ -6,12 +6,17 @@ import 'package:flutter/scheduler.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 
+/// Humeur du papy : [happy] son sourire habituel, [proud] fier (yeux plissés, grand sourire),
+/// [moved] ému (sourcils relevés, une petite larme), [curious] curieux (un sourcil levé, bouche en « o »).
+enum PapyMood { happy, proud, moved, curious }
+
 /// Papy, le guide de l'app : un grand-père dessiné, qui respire, cligne des yeux
 /// et remue la moustache quand il parle.
 class Papy extends StatefulWidget {
-  const Papy({super.key, this.size = 160, this.talking = false});
+  const Papy({super.key, this.size = 160, this.talking = false, this.mood = PapyMood.happy});
 
   final double size;
+  final PapyMood mood;
 
   /// Bouche qui s'ouvre et se ferme, pendant qu'il raconte.
   final bool talking;
@@ -29,6 +34,13 @@ class _PapyState extends State<Papy> with SingleTickerProviderStateMixin {
     super.initState();
     _ticker = createTicker((d) => setState(() => _elapsed = d));
     if (!BookMotion.none) _ticker.start();
+    if (widget.talking) BookFeedback.papyStarts();
+  }
+
+  @override
+  void didUpdateWidget(Papy old) {
+    super.didUpdateWidget(old);
+    if (widget.talking && !old.talking) BookFeedback.papyStarts();
   }
 
   @override
@@ -65,13 +77,24 @@ class _PapyState extends State<Papy> with SingleTickerProviderStateMixin {
     return SizedBox(
       width: widget.size,
       height: widget.size * 1.1,
-      child: CustomPaint(painter: _PapyPainter(blink: blink, mouth: mouth, breath: breath, tilt: tilt)),
+      child: CustomPaint(
+        painter: _PapyPainter(
+          blink: blink,
+          mouth: mouth,
+          breath: breath,
+          // Fier : le menton un peu relevé.
+          tilt: tilt + (widget.mood == PapyMood.proud ? -0.05 : 0),
+          mood: widget.mood,
+        ),
+      ),
     );
   }
 }
 
 class _PapyPainter extends CustomPainter {
-  _PapyPainter({required this.blink, required this.mouth, required this.breath, required this.tilt});
+  _PapyPainter({required this.blink, required this.mouth, required this.breath, required this.tilt, this.mood = PapyMood.happy});
+
+  final PapyMood mood;
 
   final bool blink;
   final double mouth;
@@ -203,27 +226,47 @@ class _PapyPainter extends CustomPainter {
     tuft(const [(50, 62, 11), (42, 74, 12), (44, 88, 10), (56, 54, 9), (40, 98, 7)]);
     tuft(const [(150, 62, 11), (158, 74, 12), (156, 88, 10), (144, 54, 9), (160, 98, 7)]);
 
-    // Sourcils broussailleux.
+    // Sourcils broussailleux (curieux : le gauche se lève ; ému : relevés vers le milieu).
+    final browLeftLift = mood == PapyMood.curious ? -10.0 : (mood == PapyMood.moved ? -3.0 : 0.0);
+    final browRightLift = mood == PapyMood.moved ? -3.0 : 0.0;
+    final browTiltL = mood == PapyMood.moved ? -0.4 : 0.0;
+    final browTiltR = mood == PapyMood.moved ? 0.4 : 0.0;
+    void brow(double x, double lift, double angle, double dy) {
+      canvas.save();
+      canvas.translate(x + 14, 77 + lift + dy);
+      canvas.rotate(angle);
+      canvas.drawArc(const Rect.fromLTWH(-14, -7, 28, 14), math.pi + 0.3, math.pi - 0.6, false, stroke);
+      canvas.restore();
+    }
+
     stroke
       ..color = _hairShade
       ..strokeWidth = 7;
-    canvas.drawArc(const Rect.fromLTWH(64, 70, 28, 14), math.pi + 0.3, math.pi - 0.6, false, stroke);
-    canvas.drawArc(const Rect.fromLTWH(108, 70, 28, 14), math.pi + 0.3, math.pi - 0.6, false, stroke);
+    brow(64, browLeftLift, browTiltL, 0);
+    brow(108, browRightLift, browTiltR, 0);
     stroke
       ..color = _hair
       ..strokeWidth = 5;
-    canvas.drawArc(const Rect.fromLTWH(64, 69, 28, 14), math.pi + 0.3, math.pi - 0.6, false, stroke);
-    canvas.drawArc(const Rect.fromLTWH(108, 69, 28, 14), math.pi + 0.3, math.pi - 0.6, false, stroke);
+    brow(64, browLeftLift, browTiltL, -1);
+    brow(108, browRightLift, browTiltR, -1);
 
     // Joues roses.
-    fill.color = BookColors.rose.withValues(alpha: 0.38);
+    fill.color = BookColors.rose.withValues(alpha: mood == PapyMood.proud ? 0.55 : 0.38);
     canvas.drawOval(const Rect.fromLTWH(58, 104, 22, 14), fill);
     canvas.drawOval(const Rect.fromLTWH(120, 104, 22, 14), fill);
 
     // Yeux rieurs (ou fermés quand il cligne).
     const eyeL = Offset(78, 94);
     const eyeR = Offset(122, 94);
-    if (blink) {
+    if (mood == PapyMood.proud) {
+      // Fier : les yeux plissés de bonheur, en petits arcs vers le haut.
+      stroke
+        ..color = _line
+        ..strokeWidth = 2.8;
+      for (final c in [eyeL, eyeR]) {
+        canvas.drawArc(Rect.fromCenter(center: c + const Offset(0, 3), width: 14, height: 10), math.pi + 0.25, math.pi - 0.5, false, stroke);
+      }
+    } else if (blink) {
       stroke
         ..color = _line
         ..strokeWidth = 2.6;
@@ -231,13 +274,15 @@ class _PapyPainter extends CustomPainter {
         canvas.drawArc(Rect.fromCenter(center: c, width: 14, height: 8), 0.2, math.pi - 0.4, false, stroke);
       }
     } else {
+      final big = mood == PapyMood.curious || mood == PapyMood.moved;
       fill.color = _line;
       for (final c in [eyeL, eyeR]) {
-        canvas.drawOval(Rect.fromCenter(center: c, width: 9, height: 11), fill);
+        canvas.drawOval(Rect.fromCenter(center: c, width: big ? 11 : 9, height: big ? 13 : 11), fill);
       }
       fill.color = Colors.white;
       for (final c in [eyeL, eyeR]) {
-        canvas.drawCircle(c + const Offset(2, -2.5), 2, fill);
+        canvas.drawCircle(c + const Offset(2, -2.5), mood == PapyMood.moved ? 2.8 : 2, fill);
+        if (mood == PapyMood.moved) canvas.drawCircle(c + const Offset(-2, 2.5), 1.2, fill);
       }
     }
     // Pattes d'oie.
@@ -268,6 +313,20 @@ class _PapyPainter extends CustomPainter {
     canvas.drawArc(Rect.fromCircle(center: eyeL, radius: 11), math.pi + 0.5, 0.8, false, stroke);
     canvas.drawArc(Rect.fromCircle(center: eyeR, radius: 11), math.pi + 0.5, 0.8, false, stroke);
 
+    // Ému : une petite larme qui coule sur la joue, sous le verre droit.
+    if (mood == PapyMood.moved) {
+      const top = Offset(136, 106);
+      final tear = Path()
+        ..moveTo(top.dx, top.dy)
+        ..quadraticBezierTo(top.dx - 6, top.dy + 10, top.dx, top.dy + 13)
+        ..quadraticBezierTo(top.dx + 6, top.dy + 10, top.dx, top.dy)
+        ..close();
+      fill.color = const Color(0xFF7FB2D9);
+      canvas.drawPath(tear, fill);
+      fill.color = Colors.white.withValues(alpha: 0.85);
+      canvas.drawCircle(top + const Offset(-1.5, 8), 1.4, fill);
+    }
+
     // Bouche : un sourire au repos, qui s'ouvre quand il parle.
     const mouthCenter = Offset(100, 128);
     final open = mouth.clamp(0.0, 1.0);
@@ -276,11 +335,17 @@ class _PapyPainter extends CustomPainter {
       canvas.drawOval(Rect.fromCenter(center: mouthCenter + Offset(0, 1 + open * 2), width: 20 - open * 3, height: 4 + open * 12), fill);
       fill.color = BookColors.rose;
       canvas.drawOval(Rect.fromCenter(center: mouthCenter + Offset(0, 3 + open * 6), width: 11, height: 2 + open * 4), fill);
+    } else if (mood == PapyMood.curious) {
+      // Curieux : une petite bouche ronde, « oh ? ».
+      fill.color = const Color(0xFF8A4B45);
+      canvas.drawOval(Rect.fromCenter(center: mouthCenter + const Offset(0, 2), width: 8, height: 9), fill);
     } else {
       stroke
         ..color = const Color(0xFF8A4B45)
         ..strokeWidth = 2.6;
-      canvas.drawArc(Rect.fromCenter(center: mouthCenter, width: 22, height: 10), 0.3, math.pi - 0.6, false, stroke);
+      final wide = mood == PapyMood.proud ? 30.0 : (mood == PapyMood.moved ? 16.0 : 22.0);
+      final deep = mood == PapyMood.proud ? 14.0 : 10.0;
+      canvas.drawArc(Rect.fromCenter(center: mouthCenter, width: wide, height: deep), 0.3, math.pi - 0.6, false, stroke);
     }
 
     // Moustache blanche en deux grosses mèches, qui se soulève un peu quand il parle.
@@ -311,7 +376,7 @@ class _PapyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PapyPainter old) =>
-      old.blink != blink || old.mouth != mouth || old.breath != breath || old.tilt != tilt;
+      old.blink != blink || old.mouth != mouth || old.breath != breath || old.tilt != tilt || old.mood != mood;
 }
 
 /// Papy qui raconte : une bulle dont le texte s'écrit comme s'il parlait.

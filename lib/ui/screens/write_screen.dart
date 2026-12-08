@@ -402,6 +402,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       a.sealedUntil == b.sealedUntil &&
       a.recipientId == b.recipientId &&
       a.memoryYear == b.memoryYear &&
+      a.memoryPrecision == b.memoryPrecision &&
+      a.memorySeason == b.memorySeason &&
       a.memoryPlace.trim() == b.memoryPlace.trim() &&
       a.mentions.length == b.mentions.length &&
       a.mentions.toSet().containsAll(b.mentions);
@@ -683,7 +685,12 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                       voice: _voice,
                       undo: _undo,
                       onErase: _saving || _voice ? null : _eraseAll,
-                      onPhoto: _saving ? null : _addPhoto,
+                      // Une seule photo par page : le bouton s'éteint dès qu'elle est posée.
+                      onPhoto: _saving ||
+                              savedMedia.any((m) => m.kind == MediaKind.photo) ||
+                              _pendingMedia.any((m) => m.kind == MediaKind.photo)
+                          ? null
+                          : _addPhoto,
                     ),
                   ],
                 ),

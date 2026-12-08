@@ -16,6 +16,8 @@ import '../widgets/ornaments.dart';
 import '../widgets/page_swipe.dart';
 import '../widgets/media.dart' show MediaAvatarStack;
 import '../widgets/paper.dart';
+import '../widgets/chapter_icon.dart';
+import '../widgets/papy.dart';
 
 class ChapterScreen extends ConsumerWidget {
   const ChapterScreen({super.key, required this.categoryId});
@@ -114,13 +116,12 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
         const SizedBox(height: 12),
         Center(child: ChapterLabel(number, color: color)),
         const SizedBox(height: 10),
-        if (category.icon != null)
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Image.memory(category.icon!, height: 52, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-            ),
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: ChapterIcon(category: category, size: 52, color: BookColors.deepen(color, 0.25)),
           ),
+        ),
         Text(category.title, textAlign: TextAlign.center, style: BookText.display(size: 40)),
         const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 16, horizontal: 40)),
         Text(
@@ -138,6 +139,8 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
         if (complete) ...[
           const SizedBox(height: 18),
           const Center(child: GoldenBanner(text: 'CHAPITRE TERMINÉ')),
+          // Le papy, fier, sous la banderole.
+          const Center(child: Papy(size: 86, mood: PapyMood.proud)),
         ],
         const SizedBox(height: 22),
         if (all.isNotEmpty)

@@ -7,6 +7,7 @@ import '../../core/theme/book_theme.dart';
 import '../../state/providers.dart';
 import 'ornaments.dart';
 import 'paper.dart';
+import 'papy.dart';
 
 /// Demande de remonter en haut de la page principale d'un onglet (on touche l'onglet où l'on est déjà).
 /// La valeur porte la racine de l'onglet (« /accueil »…) et un compteur pour répéter la demande.
@@ -195,7 +196,8 @@ class PseudoTextLoader extends StatefulWidget {
 }
 
 class _PseudoTextLoaderState extends State<PseudoTextLoader> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  late final AnimationController _pulse =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
 
   @override
   void initState() {
@@ -224,7 +226,10 @@ class _PseudoTextLoaderState extends State<PseudoTextLoader> with SingleTickerPr
               children: [
                 Container(width: 70, height: 7, decoration: _bar(BookColors.gold.withValues(alpha: 0.45))),
                 const SizedBox(height: 14),
-                Container(width: constraints.maxWidth * 0.62, height: 18, decoration: _bar(BookColors.ink.withValues(alpha: 0.18))),
+                Container(
+                    width: constraints.maxWidth * 0.62,
+                    height: 18,
+                    decoration: _bar(BookColors.ink.withValues(alpha: 0.18))),
                 const SizedBox(height: 30),
                 for (var i = 0; i < widget.lines; i++)
                   Padding(
@@ -232,7 +237,9 @@ class _PseudoTextLoaderState extends State<PseudoTextLoader> with SingleTickerPr
                     child: Container(
                       width: constraints.maxWidth * widths[i % widths.length],
                       height: widths[i % widths.length] == 0 ? 4 : 8,
-                      decoration: _bar(widths[i % widths.length] == 0 ? Colors.transparent : BookColors.inkSoft.withValues(alpha: 0.14)),
+                      decoration: _bar(widths[i % widths.length] == 0
+                          ? Colors.transparent
+                          : BookColors.inkSoft.withValues(alpha: 0.14)),
                     ),
                   ),
                 const SizedBox(height: 10),
@@ -250,9 +257,12 @@ class _PseudoTextLoaderState extends State<PseudoTextLoader> with SingleTickerPr
 
 /// État vide illustré : un petit dessin (bougie, tiroir, plume…) et une phrase.
 class IllustratedEmpty extends StatelessWidget {
-  const IllustratedEmpty({super.key, required this.icon, required this.text, this.title, this.action});
+  const IllustratedEmpty({super.key, required this.icon, required this.text, this.title, this.action, this.papy});
 
   final IconData icon;
+
+  /// Le papy à la place de l'icône, avec cette humeur.
+  final PapyMood? papy;
   final String? title;
   final String text;
   final Widget? action;
@@ -263,20 +273,23 @@ class IllustratedEmpty extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
       child: Column(
         children: [
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: 92,
-                height: 92,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(colors: [BookColors.ochre.withValues(alpha: 0.22), Colors.transparent]),
+          if (papy != null)
+            Papy(size: 92, mood: papy!)
+          else
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: 92,
+                  height: 92,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(colors: [BookColors.ochre.withValues(alpha: 0.22), Colors.transparent]),
+                  ),
                 ),
-              ),
-              Icon(icon, size: 48, color: BookColors.leather.withValues(alpha: 0.75)),
-            ],
-          ),
+                Icon(icon, size: 48, color: BookColors.leather.withValues(alpha: 0.75)),
+              ],
+            ),
           if (title != null) ...[
             const SizedBox(height: 8),
             Text(title!, textAlign: TextAlign.center, style: BookText.heading(size: 21)),
@@ -339,7 +352,8 @@ class StatTile extends StatelessWidget {
           const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(label.toUpperCase(), style: BookText.label(size: 9.5, color: BookColors.inkSoft).copyWith(letterSpacing: 1.4)),
+            child: Text(label.toUpperCase(),
+                style: BookText.label(size: 9.5, color: BookColors.inkSoft).copyWith(letterSpacing: 1.4)),
           ),
         ],
       ),
