@@ -78,7 +78,6 @@ mixin _SocialApi on _ApiCore {
   }
 
   /// Vérifie qu'il reste de la place pour [incoming] octets dans mon livre.
-  /// Plus de 10 Mo envoyés en une journée : le serveur suspend le compte et prévient l'administrateur.
   /// renvoie 'ok', 'full' (limite dépassée) ou 'blocked' (compte suspendu), avec les octets utilisés et la limite.
   Future<MediaSpace> checkMediaSpace(int incoming) async {
     final res = await _guard(() => _db.rpc('request_media_space', params: {'p_incoming': incoming}));
