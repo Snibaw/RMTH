@@ -14,8 +14,6 @@ class Library {
     List<Question> customQuestions = const [],
     this.skipped = const {},
   })  : _allCategories = categories,
-        _allQuestions = questions,
-        _allAnswers = answers,
         _customQuestions = customQuestions,
         categories = List.unmodifiable([
           // Toutes les questions pour tout le monde : plus de packs ni de profil de questions.
@@ -64,8 +62,6 @@ class Library {
   }
 
   final List<Category> _allCategories;
-  final List<Question> _allQuestions;
-  final List<Answer> _allAnswers;
   final List<Question> _customQuestions;
 
   /// Questions marquées « je ne suis pas concerné » par le lecteur courant :
@@ -74,16 +70,6 @@ class Library {
 
   /// Mes pages mises à la corbeille (les plus récentes d'abord).
   late final List<Answer> trash;
-
-  /// Le même livre, mais du point de vue de [person] : sert à écrire le livre d'un proche sans compte.
-  Library asSeenBy(Person person) => Library(
-        categories: _allCategories,
-        questions: _allQuestions,
-        answers: _allAnswers,
-        families: families,
-        me: person,
-        customQuestions: _customQuestions,
-      );
 
   /// Questions sur mesure posées à [userId] par d'autres et encore sans réponse.
   List<Question> pendingQuestionsFor(UserId userId) => [

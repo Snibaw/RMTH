@@ -362,7 +362,6 @@ class Person {
     this.avatarPath,
     this.coverTitle = '',
     this.birthday,
-    this.guardianId,
     this.traits = const [],
     this.managedFamilyId,
     this.lastSeenAt,
@@ -384,7 +383,6 @@ class Person {
         avatarPath: json['avatar_path']?.toString(),
         coverTitle: asString(json['cover_title']),
         birthday: asDate(json['birthday']),
-        guardianId: json['guardian_id']?.toString(),
         traits: [for (final t in (json['traits'] as List? ?? const [])) t.toString()],
         managedFamilyId: json['managed_family_id'] == null ? null : asInt(json['managed_family_id']),
         lastSeenAt: asDate(json['last_seen_at']),
@@ -415,7 +413,6 @@ class Person {
   /// Photo de profil (chemin dans le stockage).
   final String? avatarPath;
   final DateTime? birthday;
-  final UserId? guardianId;
 
   /// Réponses au petit profil (« sans_enfants »…) qui masquent des questions.
   final List<String> traits;

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show VoidCallback, debugPrint;
+import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:flutter/services.dart' show Uint8List;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -14,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/api/api_exception.dart';
 import 'models/json.dart';
 import 'models/models.dart';
+import '../core/utils/app_log.dart';
 
 /// Accès aux données du livre, hébergées sur Supabase (voir `supabase/` à la racine du dépôt).
 ///
@@ -70,11 +71,11 @@ class RmthApi {
       rethrow;
     } catch (e) {
       if (_isNetwork(e)) {
-        debugPrint('Supabase : pas de réseau ($e)');
+        AppLog.info('Supabase : pas de réseau ($e)');
         if (!silent) onNetworkError?.call();
         throw const ApiException.network();
       }
-      debugPrint('Supabase : $e');
+      AppLog.warn('Supabase', e);
       throw _translate(e);
     }
   }
@@ -141,7 +142,9 @@ class RmthApi {
     // Photos gardées sur le téléphone.
     try {
       await DefaultCacheManager().emptyCache();
-    } catch (_) {}
+    } catch (e) {
+      AppLog.warn('Cache des photos non vidé', e);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -230,7 +233,7 @@ class RmthApi {
       final files = await _db.storage.from(mediaBucket).list(path: id);
       if (files.isNotEmpty) await _db.storage.from(mediaBucket).remove([for (final f in files) '$id/${f.name}']);
     } catch (e) {
-      debugPrint('Fichiers non effacés : $e');
+      AppLog.warn('Fichiers non effacés', e);
     }
     await _guard(() => _db.rpc('delete_my_account'));
     try {
@@ -249,7 +252,6 @@ class RmthApi {
           'exporte_le': DateTime.now().toIso8601String(),
           'profil': await _db.from('profiles').select().eq('id', id).single(),
           'pages': await _db.from('answers').select().eq('user_id', id),
-          'versions': await _db.from('answer_versions').select('answer_id, text, created_at'),
           'brouillons': await _db.from('drafts').select(),
           'questions_posees': await _db.from('custom_questions').select().or('asker_id.eq.$id,target_id.eq.$id'),
           'petits_mots': await _db.from('comments').select().eq('user_id', id),
@@ -265,7 +267,9 @@ class RmthApi {
   Future<void> touchMe() async {
     try {
       await _db.rpc('touch_me');
-    } catch (_) {}
+    } catch (e) {
+      AppLog.info('touch_me : $e');
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -289,7 +293,9 @@ class RmthApi {
         'app_version': cut(appVersion, 40),
         'device': cut(device, 200),
       });
-    } catch (_) {}
+    } catch (e) {
+      AppLog.info('Plantage non envoyé : $e');
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -418,15 +424,15 @@ class RmthApi {
     );
   }
 
-  Future<String?> updateMe(String firstname, String lastname, {UserId? forUser}) async {
-    final id = forUser ?? myId;
+  Future<String?> updateMe(String firstname, String lastname) async {
+    final id = myId;
     await _guard(() => _db.from('profiles').update({'firstname': firstname.trim(), 'lastname': lastname.trim()}).eq('id', id));
     return null;
   }
 
   /// Champs libres du profil : couverture, anniversaire, petit profil.
-  Future<void> updateProfile(Map<String, Object?> fields, {UserId? forUser}) =>
-      _guard(() => _db.from('profiles').update(fields).eq('id', forUser ?? myId));
+  Future<void> updateProfile(Map<String, Object?> fields) =>
+      _guard(() => _db.from('profiles').update(fields).eq('id', myId));
 
 
   // ---------------------------------------------------------------------------
@@ -460,7 +466,9 @@ class RmthApi {
     if (cachedText != null) {
       try {
         cached = [for (final r in asJsonList(jsonDecode(cachedText))) r];
-      } catch (_) {}
+      } catch (e) {
+        AppLog.warn('Copie locale des pages illisible', e);
+      }
     }
     // Première fois (ou copie illisible) : tout lire.
     if (cached.isEmpty) return _allRows(() => _db.from('answers').select(Answer.columns).order('id'));
@@ -499,7 +507,7 @@ class RmthApi {
   /// Questions posées par la famille, visibles pour moi.
   Future<List<Question>> getCustomQuestions() => _read(
         'custom_questions_$myId',
-        () => _db.from('custom_questions').select().order('created_at'),
+        () => _allRows(() => _db.from('custom_questions').select().order('created_at').order('id')),
         (json) => asJsonList(json).map(Question.custom).toList(),
       );
 
@@ -509,16 +517,15 @@ class RmthApi {
   Future<void> deleteCustomQuestion(int customId) =>
       _guard(() => _db.from('custom_questions').delete().eq('id', customId));
 
-  /// Écrit ou remplace la page de [forUser] (moi par défaut) pour [questionId] ; renvoie son id.
+  /// Écrit ou remplace ma page pour [questionId] ; renvoie son id.
   /// [toldAloud] : page racontée à voix haute (son enregistrement remplace le texte).
   Future<int> saveAnswer(
     int questionId,
     String text, {
     PageDetails details = const PageDetails(),
-    UserId? forUser,
     bool toldAloud = false,
   }) async {
-    final id = forUser ?? myId;
+    final id = myId;
     final custom = questionId < 0;
     final row = <String, Object?>{
       'user_id': id,
@@ -587,7 +594,7 @@ class RmthApi {
 
   Future<List<Reaction>> getReactions() => _read(
         'reactions_$myId',
-        () => _db.from('reactions').select('answer_id, user_id, kind'),
+        () => _allRows(() => _db.from('reactions').select('answer_id, user_id, kind').order('answer_id').order('user_id')),
         (json) => asJsonList(json).map(Reaction.fromJson).toList(),
       );
 
@@ -597,7 +604,7 @@ class RmthApi {
 
   Future<List<PageComment>> getComments() => _read(
         'comments_$myId',
-        () => _db.from('comments').select().order('created_at'),
+        () => _allRows(() => _db.from('comments').select().order('created_at').order('id')),
         (json) => asJsonList(json).map(PageComment.fromJson).toList(),
       );
 
@@ -622,7 +629,7 @@ class RmthApi {
 
   Future<List<MediaItem>> getMedia() => _read(
         'media_$myId',
-        () => _db.from('media').select().order('position'),
+        () => _allRows(() => _db.from('media').select().order('answer_id').order('position').order('id')),
         (json) => asJsonList(json).map(MediaItem.fromJson).toList(),
       );
 
@@ -632,12 +639,12 @@ class RmthApi {
     return asJsonList(rows).map(MediaItem.fromJson).toList();
   }
 
-  /// Vérifie qu'il reste de la place pour [incoming] octets dans le livre [owner].
+  /// Vérifie qu'il reste de la place pour [incoming] octets dans mon livre.
   /// Si ce n'est pas le cas, une demande de place est envoyée (une seule fois) :
   /// renvoie 'ok', 'pending' (demande en attente) ou 'refused', avec les octets utilisés et la limite.
-  Future<MediaSpace> checkMediaSpace(int incoming, {UserId? owner}) async {
+  Future<MediaSpace> checkMediaSpace(int incoming) async {
     final res = await _guard(() => _db.functions.invoke('media-quota', body: {
-          'owner': owner ?? myId,
+          'owner': myId,
           'incoming': incoming,
         }));
     final data = res.data is Map ? res.data as Map : const {};
@@ -648,9 +655,9 @@ class RmthApi {
     );
   }
 
-  /// Envoie un fichier dans le dossier du livre [owner] ; renvoie son chemin.
-  Future<String> uploadFile(Uint8List bytes, {required String extension, required String contentType, UserId? owner}) async {
-    final folder = owner ?? myId;
+  /// Envoie un fichier dans le dossier de mon livre ; renvoie son chemin.
+  Future<String> uploadFile(Uint8List bytes, {required String extension, required String contentType}) async {
+    final folder = myId;
     final name = '${DateTime.now().microsecondsSinceEpoch}.$extension';
     final path = '$folder/$name';
     await _guard(() => _db.storage
@@ -665,14 +672,13 @@ class RmthApi {
     String path, {
     int? durationMs,
     int position = 0,
-    UserId? owner,
     String caption = '',
     int? takenYear,
     List<int>? waveform,
   }) =>
       _guard(() => _db.from('media').insert({
             'answer_id': answerId,
-            'user_id': owner ?? myId,
+            'user_id': myId,
             'kind': kind.name,
             'path': path,
             'duration_ms': durationMs,
@@ -692,7 +698,7 @@ class RmthApi {
     try {
       await _db.storage.from(mediaBucket).remove([item.path]);
     } catch (e) {
-      debugPrint('Fichier non effacé : $e');
+      AppLog.warn('Fichier non effacé', e);
     }
   }
 
@@ -733,7 +739,7 @@ class RmthApi {
 
   Future<List<Relation>> getRelations() => _read(
         'relations_$myId',
-        () => _db.from('relations').select(),
+        () => _allRows(() => _db.from('relations').select().order('user_id').order('related_id')),
         (json) => asJsonList(json).map(Relation.fromJson).toList(),
       );
 
@@ -787,15 +793,6 @@ class RmthApi {
     final id = await _guard(() => _db.rpc('join_family_with_code', params: {'p_code': code}));
     return asInt(id);
   }
-
-  Future<UserId> createManagedBook(int familyId, String firstname, String lastname) async {
-    final id = await _guard(() => _db.rpc('create_managed_book',
-        params: {'p_family_id': familyId, 'p_firstname': firstname, 'p_lastname': lastname}));
-    return id.toString();
-  }
-
-  Future<void> deleteManagedBook(UserId userId) =>
-      _guard(() => _db.rpc('delete_managed_book', params: {'p_user_id': userId}));
 
   // ---------------------------------------------------------------------------
   // Invitations

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/book_theme.dart';
+import '../../core/utils/app_log.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/rmth_api.dart';
 import '../../state/providers.dart';
@@ -78,6 +79,16 @@ class AdminScreen extends ConsumerWidget {
                 },
                 icon: const Icon(Icons.cleaning_services_outlined, size: 18),
                 label: const Text('Vider la liste'),
+              ),
+            ),
+          const OrnamentDivider(label: 'Journal de ce téléphone', padding: EdgeInsets.only(top: 22, bottom: 10)),
+          if (AppLog.entries.isEmpty) const EmptyNote('Aucune erreur depuis l\'ouverture de l\'app.'),
+          for (final e in AppLog.entries.take(30))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                '${e.at.hour.toString().padLeft(2, '0')}:${e.at.minute.toString().padLeft(2, '0')} · ${e.where}\n${e.message}',
+                style: BookText.caption(size: 13),
               ),
             ),
           const SizedBox(height: 40),

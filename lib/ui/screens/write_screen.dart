@@ -25,6 +25,7 @@ import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
+import '../../core/utils/app_log.dart';
 
 /// Pistes d'écriture, proposées sous la question.
 const _writingPrompts = [
@@ -43,12 +44,9 @@ const _writingPrompts = [
 /// Écriture d'une page, en plein écran sur papier réglé.
 /// Le brouillon est gardé sur le téléphone pendant qu'on écrit : rien ne se perd.
 class WriteScreen extends ConsumerStatefulWidget {
-  const WriteScreen({super.key, required this.questionId, this.forUserId});
+  const WriteScreen({super.key, required this.questionId});
 
   final int questionId;
-
-  /// Livre d'un proche sans compte, écrit par un membre de sa famille (null : mon livre).
-  final String? forUserId;
 
   @override
   ConsumerState<WriteScreen> createState() => _WriteScreenState();
@@ -82,8 +80,6 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   PageDetails _details = const PageDetails();
   bool _showDetails = false;
   final List<PendingMedia> _pendingMedia = [];
-
-  bool get _forOther => widget.forUserId != null;
 
   /// Cachet de cire qui descend sur la page à l'enregistrement.
   late final AnimationController _seal = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
@@ -121,7 +117,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
         _store.clearDraft(widget.questionId);
       }
       // Le brouillon part aussi sur le serveur : il suit sur un autre appareil.
-      if (!_forOther) ref.read(apiProvider).saveDraft(widget.questionId, _dirty ? _controller.text : '').catchError((_) {});
+      ref.read(apiProvider).saveDraft(widget.questionId, _dirty ? _controller.text : '').catchError((_) {});
     });
     _celebrateMilestones();
     setState(() {});
@@ -172,7 +168,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     _details = PageDetails.of(existing);
     _voice = existing?.toldAloud ?? false;
     // Page enregistrée sans réseau, pas encore partie : on la reprend telle quelle.
-    final waiting = ref.read(outboxProvider).pendingFor(widget.questionId, forUser: widget.forUserId);
+    final waiting = ref.read(outboxProvider).pendingFor(widget.questionId);
     if (waiting != null) {
       _fromOutbox = true;
       _details = waiting.details;
@@ -190,9 +186,9 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       _dirty = true;
       return;
     }
-    var draft = _forOther ? null : _store.draft(widget.questionId);
+    var draft = _store.draft(widget.questionId);
     // Brouillon plus récent écrit sur un autre appareil ?
-    final server = _forOther ? null : ref.read(serverDraftsProvider).valueOrNull?[widget.questionId];
+    final server = ref.read(serverDraftsProvider).valueOrNull?[widget.questionId];
     if (server != null && (draft == null || server.updatedAt.isAfter(draft.savedAt))) {
       draft = Draft(server.text, server.updatedAt);
     }
@@ -205,7 +201,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
 
   void _clearDrafts() {
     _store.clearDraft(widget.questionId);
-    if (!_forOther) ref.read(apiProvider).saveDraft(widget.questionId, '').catchError((_) {});
+    ref.read(apiProvider).saveDraft(widget.questionId, '').catchError((_) {});
   }
 
   void _leave() {
@@ -238,7 +234,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     if (!mounted || choice == null) return;
     if (choice == 'keep') {
       _store.saveDraft(widget.questionId, _controller.text);
-      if (!_forOther) ref.read(apiProvider).saveDraft(widget.questionId, _controller.text).catchError((_) {});
+      ref.read(apiProvider).saveDraft(widget.questionId, _controller.text).catchError((_) {});
       showBookToast('Brouillon gardé : tu le retrouveras en revenant sur cette page, même sur un autre appareil.');
     } else {
       _clearDrafts();
@@ -317,7 +313,6 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       text: text,
       details: _details,
       toldAloud: voice,
-      forUser: widget.forUserId,
       media: outgoing,
     );
     var queued = false;
@@ -370,7 +365,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
 
   /// Une page en attente d'envoi est remplacée par celle qu'on vient d'enregistrer (ou effacée).
   void _forgetOutbox() {
-    if (_fromOutbox) ref.read(outboxProvider).remove(widget.questionId, forUser: widget.forUserId);
+    if (_fromOutbox) ref.read(outboxProvider).remove(widget.questionId);
   }
 
   /// Passer de la page écrite à la page racontée (ou l'inverse).
@@ -414,9 +409,9 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     final incoming = outgoing.fold<int>(0, (sum, m) => sum + m.bytes.length);
     final MediaSpace space;
     try {
-      space = await ref.read(apiProvider).checkMediaSpace(incoming, owner: widget.forUserId);
+      space = await ref.read(apiProvider).checkMediaSpace(incoming);
     } catch (e) {
-      debugPrint('Quota photos non vérifié : $e');
+      AppLog.warn('Quota photos non vérifié', e);
       return true; // le serveur refusera l'envoi si la limite est vraiment atteinte
     }
     if (space.ok || !mounted) return true;
@@ -498,9 +493,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
 
   @override
   Widget build(BuildContext context) {
-    final library = _forOther
-        ? ref.watch(managedLibraryProvider(widget.forUserId!)).valueOrNull
-        : ref.watch(libraryProvider).valueOrNull;
+    final library = ref.watch(libraryProvider).valueOrNull;
     if (library == null) {
       return const Scaffold(body: PaperBackground(child: Center(child: PseudoTextLoader())));
     }
@@ -551,11 +544,9 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                             ...[
                               const SizedBox(height: 8),
                               Text(
-                                _forOther
-                                    ? 'Pour ${library.me.displayName}, le ${formatFrenchDate(DateTime.now())}'
-                                    : question.isCustom && question.askerId != library.me.id
-                                        ? 'Question de ${library.person(question.askerId!).displayName}'
-                                        : '${library.me.displayName}, le ${formatFrenchDate(DateTime.now())}',
+                                question.isCustom && question.askerId != library.me.id
+                                    ? 'Question de ${library.person(question.askerId!).displayName}'
+                                    : '${library.me.displayName}, le ${formatFrenchDate(DateTime.now())}',
                                 style: BookText.caption(size: 14),
                               ),
                               if (_restoredDraft)

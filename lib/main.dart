@@ -13,6 +13,7 @@ import 'core/router/app_router.dart';
 import 'core/services/reminders.dart';
 import 'data/rmth_api.dart';
 import 'state/providers.dart';
+import 'core/utils/app_log.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -71,7 +72,7 @@ void _reportCrashes(RmthApi api) {
     send(details.exception, details.stack);
   };
   PlatformDispatcher.instance.onError = (error, stack) {
-    debugPrint('Erreur non rattrapée : $error');
+    AppLog.warn('Erreur non rattrapée', error, stack);
     send(error, stack);
     return true;
   };

@@ -240,12 +240,6 @@ final libraryProvider = FutureProvider<Library>((ref) async {
   );
 });
 
-/// Le livre d'un proche sans compte (B8), vu par un membre de sa famille qui l'écrit.
-final managedLibraryProvider = FutureProvider.family<Library, UserId>((ref, userId) async {
-  final library = await ref.watch(libraryProvider.future);
-  return library.asSeenBy(library.person(userId));
-});
-
 /// Rafraîchit les données qui bougent (tirer pour rafraîchir).
 Future<void> refreshBook(WidgetRef ref) async {
   // Tirer la page, c'est aussi renvoyer les pages écrites sans réseau.
@@ -307,10 +301,9 @@ class BookActions {
     int questionId,
     String text, {
     PageDetails details = const PageDetails(),
-    UserId? forUser,
     bool toldAloud = false,
   }) async {
-    final id = await _api.saveAnswer(questionId, text, details: details, forUser: forUser, toldAloud: toldAloud);
+    final id = await _api.saveAnswer(questionId, text, details: details, toldAloud: toldAloud);
     await _reload([answersProvider, serverDraftsProvider]);
     return id;
   }
@@ -324,7 +317,6 @@ class BookActions {
       page.questionId,
       page.text,
       details: page.details,
-      forUser: page.forUser,
       toldAloud: page.toldAloud,
     );
     final current = await _api.getMediaOf(id);
@@ -337,14 +329,13 @@ class BookActions {
     var position = current.where((m) => m.kind == MediaKind.photo).length;
     while (page.media.isNotEmpty) {
       final m = page.media.first;
-      final path = await _api.uploadFile(m.bytes, extension: m.extension, contentType: m.contentType, owner: page.forUser);
+      final path = await _api.uploadFile(m.bytes, extension: m.extension, contentType: m.contentType);
       await _api.addMedia(
         id,
         m.kind,
         path,
         durationMs: m.durationMs,
         position: m.kind == MediaKind.photo ? position++ : 0,
-        owner: page.forUser,
         caption: m.caption,
         takenYear: m.takenYear,
         waveform: m.waveform,
@@ -412,8 +403,8 @@ class BookActions {
     _ref.invalidate(socialProvider);
   }
 
-  Future<void> updateProfile(Map<String, Object?> fields, {UserId? forUser}) async {
-    await _api.updateProfile(fields, forUser: forUser);
+  Future<void> updateProfile(Map<String, Object?> fields) async {
+    await _api.updateProfile(fields);
     _ref.invalidate(sessionProvider);
     await _reload([familiesProvider]);
   }
@@ -429,17 +420,6 @@ class BookActions {
     return id;
   }
 
-  Future<UserId> createManagedBook(int familyId, String firstname, String lastname) async {
-    final id = await _api.createManagedBook(familyId, firstname, lastname);
-    await _reload([familiesProvider]);
-    return id;
-  }
-
-  Future<void> deleteManagedBook(UserId userId) async {
-    await _api.deleteManagedBook(userId);
-    await _reload([familiesProvider, answersProvider]);
-  }
-
   /// Efface toutes les pages du lecteur.
   Future<int> deleteAllMyAnswers() async {
     final count = await _api.deleteAllMyAnswers();
@@ -453,12 +433,8 @@ class BookActions {
     return message ?? 'Page mise à la corbeille : tu peux la récupérer pendant 30 jours.';
   }
 
-  Future<String?> rename(String firstname, String lastname, {UserId? forUser}) async {
-    if (forUser == null) return _ref.read(sessionProvider.notifier).rename(firstname, lastname);
-    final message = await _api.updateMe(firstname, lastname, forUser: forUser);
-    await _reload([familiesProvider]);
-    return message;
-  }
+  Future<String?> rename(String firstname, String lastname) =>
+      _ref.read(sessionProvider.notifier).rename(firstname, lastname);
 
   Future<String?> createFamily(String name) async {
     final message = await _api.createFamily(name);

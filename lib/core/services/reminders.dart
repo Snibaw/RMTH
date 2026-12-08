@@ -12,6 +12,7 @@ import 'package:workmanager/workmanager.dart';
 import '../../data/models/json.dart';
 import '../../state/settings.dart';
 import '../../data/rmth_api.dart';
+import '../utils/app_log.dart';
 
 /// Notifications locales :
 /// - le rappel quotidien, une fois par jour à l'heure choisie, tant que le souvenir du jour n'est pas écrit ;
@@ -63,7 +64,7 @@ abstract final class Reminders {
       if (launch?.didNotificationLaunchApp ?? false) launchRoute = launch!.notificationResponse?.payload;
       await Workmanager().initialize(familyWatcherDispatcher);
     } catch (e) {
-      debugPrint('Notifications indisponibles : $e');
+      AppLog.warn('Notifications indisponibles', e);
     }
   }
 
@@ -145,7 +146,7 @@ abstract final class Reminders {
         await Workmanager().cancelByUniqueName(_familyTask);
       }
     } catch (e) {
-      debugPrint('Surveillance de la famille indisponible : $e');
+      AppLog.warn('Surveillance de la famille indisponible', e);
     }
   }
 
@@ -350,7 +351,7 @@ void familyWatcherDispatcher() {
     try {
       await Reminders.checkFamilyPages();
     } catch (e) {
-      debugPrint('Pages des proches : $e');
+      AppLog.warn('Pages des proches', e);
     }
     return true;
   });
