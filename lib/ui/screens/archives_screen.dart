@@ -10,7 +10,6 @@ import '../../data/models/models.dart';
 import '../../state/local_store.dart';
 import '../../state/providers.dart';
 import '../widgets/book_page.dart';
-import '../widgets/papy.dart' show PapyMood;
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
 
@@ -172,7 +171,6 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
       if (results.isEmpty)
         IllustratedEmpty(
           icon: Icons.inventory_2_outlined,
-          papy: PapyMood.curious,
           text: searching
               ? 'Le tiroir est vide : aucune fiche ne parle de « ${_query.trim()} ».'
               : 'Aucun souvenir n\'a encore été écrit. La première page t\'attend !',

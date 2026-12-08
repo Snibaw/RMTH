@@ -16,7 +16,6 @@ import '../widgets/book_dialogs.dart';
 import 'package:go_router/go_router.dart';
 
 import '../widgets/book_page.dart';
-import '../widgets/papy.dart' show PapyMood;
 import '../widgets/family_features.dart';
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
@@ -95,7 +94,6 @@ class _FamiliesScreenState extends ConsumerState<FamiliesScreen> {
             if (library.families.isEmpty)
               const IllustratedEmpty(
                 icon: Icons.local_fire_department_outlined,
-                papy: PapyMood.curious,
                 text: 'Ton étagère est vide, il n\'y a qu\'une bougie. Crée le premier volume de ta famille, '
                     'ou demande à un proche de t\'inviter.',
               ),

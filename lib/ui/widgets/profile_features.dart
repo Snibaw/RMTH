@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/router/navigation.dart';
 import '../../core/theme/book_theme.dart';
@@ -33,14 +32,7 @@ class ProfileActions extends ConsumerWidget {
             icon: const Icon(Icons.forum_outlined, size: 19),
             label: const Text('Lui poser une question'),
           ),
-          if (person.isManaged)
-            OutlinedButton.icon(
-              onPressed: () => context.push('/livre-de/${person.id}'),
-              icon: const Icon(Icons.history_edu_rounded, size: 19),
-              label: const Text('Écrire dans son livre'),
-            ),
-          if (!person.isManaged)
-            OutlinedButton.icon(
+          OutlinedButton.icon(
               onPressed: () => editRelation(context, ref, person, relation),
               icon: const Icon(Icons.family_restroom_rounded, size: 19),
               label: Text(relation ?? 'Notre lien'),
