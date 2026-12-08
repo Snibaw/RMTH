@@ -50,8 +50,8 @@ class AboutScreen extends ConsumerWidget {
           para('Sur les serveurs de Supabase (base de données et fichiers), accessibles uniquement par l\'app avec ton compte. '
               'La connexion passe par Google, qui ne reçoit pas le contenu de ton livre.'),
           title('Tes droits'),
-          para('Dans Réglages, tu peux télécharger toutes tes données, effacer tes pages ou supprimer ton compte : '
-              'tout ce qu\'il contient est alors effacé. Pour toute question, écris-nous (ci-dessous).'),
+          para('Dans Réglages, tu peux effacer tes pages ou supprimer ton compte : tout ce qu\'il contient est alors effacé. '
+              'Pour obtenir une copie de tes données, ou pour toute question, écris-nous (ci-dessous).'),
 
           const OrnamentDivider(label: 'Conditions d\'utilisation', padding: EdgeInsets.only(top: 16, bottom: 4)),
           para('L\'app est offerte pour garder les souvenirs d\'une famille. Tu restes propriétaire de ce que tu écris, '

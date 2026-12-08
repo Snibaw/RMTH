@@ -105,6 +105,13 @@ mixin _AdminApi on _ApiCore {
   Future<void> sendFeedback(String message, {required String appVersion, required String device}) => _guard(
       () => _db.from('feedback').insert({'message': message.trim(), 'app_version': appVersion, 'device': device}));
 
+  Future<List<FeedbackMessage>> adminFeedback() async {
+    final rows = asJsonList(await _guard(() => _db.rpc('admin_feedback')));
+    return rows.map(FeedbackMessage.fromJson).toList();
+  }
+
+  Future<void> deleteFeedback(int id) => _guard(() => _db.rpc('admin_delete_feedback', params: {'p_id': id}));
+
   // Anti-automatisation : comptes suspendus et alertes.
 
   Future<List<SecurityAlert>> adminAlerts() async {

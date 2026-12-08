@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -220,12 +219,6 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => context.push(Routes.trash),
           ),
           _Tile(
-            icon: Icons.download_rounded,
-            title: 'Télécharger mes données',
-            subtitle: 'Tout ton livre dans un fichier',
-            onTap: () => exportMyData(ref),
-          ),
-          _Tile(
             icon: Icons.feedback_outlined,
             title: 'Une idée, un souci ?',
             subtitle: 'Écrire à l\'équipe',
@@ -321,18 +314,6 @@ Future<void> signOut(BuildContext context, WidgetRef ref) async {
   await ref.read(localStoreProvider).clearReaderData();
   retryEverything(ref);
   if (context.mounted) context.go(Routes.welcome);
-}
-
-/// Télécharger toutes ses données (fichier JSON partagé).
-Future<void> exportMyData(WidgetRef ref) async {
-  await runBookAction(() async {
-    final json = await ref.read(apiProvider).exportMyData();
-    await SharePlus.instance.share(ShareParams(
-      files: [XFile.fromData(Uint8List.fromList(utf8.encode(json)), mimeType: 'application/json', name: 'mon-livre.json')],
-      text: 'Mes données de Raconte Moi Ton Histoire',
-    ));
-    return null;
-  });
 }
 
 /// Supprimer son compte et tout son contenu, avec double confirmation.

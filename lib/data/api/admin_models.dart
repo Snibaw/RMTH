@@ -69,6 +69,27 @@ class CrashReport {
   final String device;
 }
 
+/// Une idée ou un souci envoyé depuis l'app (« Une idée, un souci ? »).
+class FeedbackMessage {
+  const FeedbackMessage({required this.id, required this.message, this.createdAt, this.appVersion = '', this.device = '', this.who = ''});
+
+  factory FeedbackMessage.fromJson(Json json) => FeedbackMessage(
+        id: asInt(json['id']),
+        message: asString(json['message']),
+        createdAt: asDate(json['created_at']),
+        appVersion: asString(json['app_version']),
+        device: asString(json['device']),
+        who: asString(json['who']),
+      );
+
+  final int id;
+  final String message;
+  final DateTime? createdAt;
+  final String appVersion;
+  final String device;
+  final String who;
+}
+
 /// Place occupée sur le serveur (offre gratuite : 1 Go) et compteurs de l'administrateur.
 class AdminStats {
   const AdminStats({this.usedBytes = 0, this.files = 0, this.openReports = 0, this.crashesThisWeek = 0});
@@ -123,6 +144,9 @@ class SecurityAlert {
   final DateTime? handledAt;
   final DateTime? blockedUntil;
 
+  /// Compte arrêté par la limite de photos et de voix (et non pour trop d'actions d'un coup).
+  bool get isMediaQuota => action == 'media_quota';
+
   bool get isBlocked => blockedUntil != null && blockedUntil!.isAfter(DateTime.now());
 
   String get actionLabel => switch (action) {
@@ -135,6 +159,7 @@ class SecurityAlert {
         'custom_questions' => 'questions posées',
         'family_code' => 'codes de famille demandés',
         'create_family' => 'familles créées',
+        'media_quota' => 'Mo de photos et de voix',
         _ => action,
       };
 }

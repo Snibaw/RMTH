@@ -78,14 +78,11 @@ mixin _SocialApi on _ApiCore {
   }
 
   /// Vérifie qu'il reste de la place pour [incoming] octets dans mon livre.
-  /// Si ce n'est pas le cas, une demande de place est envoyée (une seule fois) :
-  /// renvoie 'ok', 'pending' (demande en attente) ou 'refused', avec les octets utilisés et la limite.
+  /// Au-delà de la limite, le serveur suspend le compte et prévient l'administrateur :
+  /// renvoie 'ok' ou 'blocked', avec les octets utilisés et la limite.
   Future<MediaSpace> checkMediaSpace(int incoming) async {
-    final res = await _guard(() => _db.functions.invoke('media-quota', body: {
-          'owner': myId,
-          'incoming': incoming,
-        }));
-    final data = res.data is Map ? res.data as Map : const {};
+    final res = await _guard(() => _db.rpc('request_media_space', params: {'p_incoming': incoming}));
+    final data = res is Map ? res : const {};
     return MediaSpace(
       status: data['status'] as String? ?? 'ok',
       used: (data['used'] as num?)?.toInt() ?? 0,

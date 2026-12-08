@@ -25,6 +25,9 @@ TEMPLATE = """<div style="font-family: Georgia, serif; color: #3b2a1f; max-width
 # Les livres gérés (proches sans téléphone) sont créés en SQL et ne dépendent pas de ce réglage.
 BASE = {
     "external_anonymous_users_enabled": False,
+    # Google uniquement : pas d'inscription par e-mail / mot de passe ni par téléphone.
+    "external_email_enabled": False,
+    "external_phone_enabled": False,
     "security_manual_linking_enabled": False,
 }
 

@@ -1,6 +1,6 @@
 // Lien d'invitation cliquable : https://<projet>.supabase.co/functions/v1/invitation?code=K7PM3QXA
 //
-// SMS et WhatsApp n'affichent pas rmth://… comme un lien ; celui-ci, si. Il ne montre aucun
+// Les messageries n'affichent pas rmth://… comme un lien ; celui-ci, si. Il ne montre aucun
 // souvenir : il redirige seulement vers l'app (qui ouvre « Rejoindre une famille » avec le code),
 // ou, si l'app n'est pas installée, affiche un petit mot qui explique comment l'obtenir.
 // Supabase sert le HTML de ses fonctions en texte brut : on répond donc par une redirection.

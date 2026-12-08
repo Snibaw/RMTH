@@ -49,6 +49,7 @@ abstract final class Reminders {
   );
 
   static const _alertsKey = 'admin_alerts_checked';
+  static const _feedbackKey = 'admin_feedback_checked';
 
   static const _familyDetails = NotificationDetails(
     android: AndroidNotificationDetails(
@@ -199,14 +200,31 @@ abstract final class Reminders {
           id: 9100,
           title: 'Alerte de sécurité',
           body: alerts == 1
-              ? 'Un compte a été suspendu : trop d\'actions d\'un coup. À voir dans Signalements.'
-              : '$alerts comptes suspendus : trop d\'actions d\'un coup. À voir dans Signalements.',
+              ? 'Un compte a été suspendu. À voir dans Signalements.'
+              : '$alerts comptes suspendus. À voir dans Signalements.',
           notificationDetails: _familyDetails,
           payload: '/signalements',
         );
       }
     } catch (e) {
       AppLog.warn('Alertes de sécurité', e);
+    }
+    // Administrateur : idées et soucis envoyés depuis l'app.
+    try {
+      final since = DateTime.tryParse(prefs.getString(_feedbackKey) ?? '') ?? now.subtract(const Duration(hours: 2));
+      final count = (await db.rpc('admin_new_feedback', params: {'p_since': since.toUtc().toIso8601String()})) as int? ?? 0;
+      await prefs.setString(_feedbackKey, now.toIso8601String());
+      if (count > 0) {
+        await _plugin.show(
+          id: 9101,
+          title: count == 1 ? 'Une idée ou un souci' : '$count idées ou soucis',
+          body: 'Un message est arrivé depuis l\'app. À lire dans Signalements.',
+          notificationDetails: _familyDetails,
+          payload: '/signalements',
+        );
+      }
+    } catch (e) {
+      AppLog.warn('Idées et soucis', e);
     }
     if (quiet) return;
 
