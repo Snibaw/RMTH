@@ -1,8 +1,5 @@
 """Dépose des fichiers dans le stockage Supabase depuis une GitHub Action.
 
-  python3 upload_storage.py release <apk> <build> <version>
-      APK de la mise à jour proposée dans l'app : bucket public « releases », puis
-      app_config.latest_app = {"build", "version", "url"}.
   python3 upload_storage.py sounds <dossier>
       Sons du banc d'essai : chaque <dossier>/<emplacement>/<fichier> absent du bucket
       « sounds » y est déposé (les fichiers déjà là ne sont jamais remplacés).
@@ -22,7 +19,6 @@ import urllib.request
 REF = os.environ["SUPABASE_PROJECT_REF"]
 TOKEN = os.environ["SUPABASE_ACCESS_TOKEN"]
 BASE = f"https://{REF}.supabase.co"
-LIMIT = 50 * 1024 * 1024  # limite par fichier de l'offre gratuite
 
 
 def management(path, body=None, method="GET"):
@@ -71,25 +67,6 @@ def existing(key, bucket, folder):
         return {item["name"] for item in json.load(resp)}
 
 
-def release(apk, build, version):
-    size = os.path.getsize(apk)
-    if size > LIMIT:
-        print(f"::warning::APK de {size // 1048576} Mo, au-delà de la limite de 50 Mo : mise à jour dans l'app non publiée.")
-        return
-    key = service_key()
-    with open(apk, "rb") as f:
-        upload(key, "releases", "raconte-moi-ton-histoire.apk", f.read(), "application/vnd.android.package-archive", True)
-    url = f"{BASE}/storage/v1/object/public/releases/raconte-moi-ton-histoire.apk?build={int(build)}"
-    value = json.dumps({"build": int(build), "version": version, "url": url}).replace("'", "''")
-    management(
-        "database/query",
-        {"query": f"insert into public.app_config (key, value, updated_at) values ('latest_app', '{value}'::jsonb, now()) "
-                  "on conflict (key) do update set value = excluded.value, updated_at = now();"},
-        "POST",
-    )
-    print(f"APK déposé ({size // 1048576} Mo), build {build}.")
-
-
 def sounds(folder):
     key = service_key()
     for slot in sorted(os.listdir(folder)):
@@ -108,9 +85,7 @@ def sounds(folder):
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1] == "release":
-            release(sys.argv[2], sys.argv[3], sys.argv[4])
-        elif sys.argv[1] == "sounds":
+        if sys.argv[1] == "sounds":
             sounds(sys.argv[2])
         else:
             sys.exit("Commande inconnue.")

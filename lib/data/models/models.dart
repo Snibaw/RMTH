@@ -761,16 +761,12 @@ class AppConfig {
     this.features = const {},
     this.catalogVersion = '',
     this.sounds = const {},
-    this.latestBuild = 0,
-    this.latestVersion = '',
-    this.latestUrl = '',
   });
 
   factory AppConfig.fromRows(List<Json> rows) {
     final map = {for (final r in rows) asString(r['key']): r['value']};
     final message = map['message'];
     final features = map['features'];
-    final latest = map['latest_app'];
     return AppConfig(
       message: message is Map ? asString(message['text']) : (message is String ? message : null),
       messageLevel: message is Map ? asString(message['level'], 'info') : 'info',
@@ -779,9 +775,6 @@ class AppConfig {
       features: features is Map ? {for (final e in features.entries) e.key.toString(): e.value == true} : const {},
       catalogVersion: asString(map['catalog_version']),
       sounds: map['sounds'] is Map ? Map<String, dynamic>.from(map['sounds'] as Map) : const {},
-      latestBuild: latest is Map ? asInt(latest['build']) : 0,
-      latestVersion: latest is Map ? asString(latest['version']) : '',
-      latestUrl: latest is Map ? asString(latest['url']) : '',
     );
   }
 
@@ -794,11 +787,6 @@ class AppConfig {
 
   /// Sons choisis par l'administrateur (banc d'essai) : {"page": ["page/a.wav"], "papy_mode": "babble"}.
   final Map<String, dynamic> sounds;
-
-  /// Dernier APK déposé par la GitHub Action (mise à jour proposée dans l'app).
-  final int latestBuild;
-  final String latestVersion;
-  final String latestUrl;
 
   bool feature(String name) => features[name] ?? false;
 }

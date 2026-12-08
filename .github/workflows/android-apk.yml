@@ -113,32 +113,3 @@ jobs:
           files: Raconte-moi-ton-histoire.apk
           make_latest: true
 
-      # Mise à jour proposée dans l'app (pour les proches sans Obtainium) : un APK pour
-      # téléphones récents seulement (arm64, sous la limite de 50 Mo de Supabase), déposé dans
-      # le bucket « releases », et son numéro de build noté dans app_config.latest_app.
-      - if: env.HAS_KEY == 'true'
-        name: APK pour la mise à jour dans l'app
-        continue-on-error: true
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_PROJECT_REF: paqejdxlfjlnfszfxbem
-        run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "Pas de SUPABASE_ACCESS_TOKEN : étape sautée."; exit 0; fi
-          # Pas de seconde compilation (le runner manque de mémoire) : on retire de l'APK complet
-          # les bibliothèques des autres processeurs, puis on l'aligne et le signe à nouveau avec la
-          # même clé (sinon Android refuserait la mise à jour).
-          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          cp Raconte-moi-ton-histoire.apk arm64.apk
-          zip -q -d arm64.apk 'lib/armeabi-v7a/*' 'lib/x86_64/*' 'lib/x86/*' 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.MF' || true
-          "$BT/zipalign" -P 16 -f 4 arm64.apk arm64-aligned.apk
-          if [ -f android/key.properties ]; then
-            KS=android/upload.jks
-            KS_PASS=$(grep '^storePassword=' android/key.properties | cut -d= -f2-)
-            KEY_ALIAS=$(grep '^keyAlias=' android/key.properties | cut -d= -f2-)
-            KEY_PASS=$(grep '^keyPassword=' android/key.properties | cut -d= -f2-)
-          else
-            KS=~/.android/debug.keystore; KS_PASS=android; KEY_ALIAS=androiddebugkey; KEY_PASS=android
-          fi
-          "$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$KS_PASS" --ks-key-alias "$KEY_ALIAS" --key-pass "pass:$KEY_PASS" arm64-aligned.apk
-          "$BT/apksigner" verify arm64-aligned.apk
-          python3 supabase/scripts/upload_storage.py release arm64-aligned.apk ${{ github.run_number }} "$APP_VERSION"
