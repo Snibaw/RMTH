@@ -262,7 +262,7 @@ Future<void> showMemberActions(BuildContext context, WidgetRef ref, Family famil
   if (action == null || !context.mounted) return;
   switch (action) {
     case 'open':
-      member.isManaged ? context.push('/livre-de/${member.id}') : context.openReader(member.id);
+      context.openReader(member.id);
     case 'ask':
       await askQuestionTo(context, ref, member, self: false);
     case 'relation':
@@ -294,28 +294,6 @@ Future<void> showMemberActions(BuildContext context, WidgetRef ref, Family famil
       if (!ok) return;
       await runBookAction(() => ref.read(bookActionsProvider).removeMember(family.id, member.id), successFallback: 'Membre retiré.');
   }
-}
-
-/// Ajouter le livre d'un proche sans compte (B8).
-Future<void> createManagedBook(BuildContext context, WidgetRef ref, Family family) async {
-  final values = await showBookTextInput(
-    context,
-    title: 'Le livre d\'un proche',
-    message: 'Pour raconter ensemble la vie de quelqu\'un qui n\'a pas l\'app, ou qui n\'est plus là. '
-        'Tous les membres de « ${family.name} » pourront y écrire.',
-    fields: const [
-      BookField(label: 'Prénom', hint: 'Rose'),
-      BookField(label: 'Nom', optional: true),
-    ],
-    confirmLabel: 'Créer le livre',
-  );
-  if (values == null || values.first.trim().isEmpty) return;
-  String? id;
-  final ok = await runBookAction(() async {
-    id = await ref.read(bookActionsProvider).createManagedBook(family.id, values[0], values[1]);
-    return 'Le livre de ${values[0]} est sur l\'étagère.';
-  });
-  if (ok && id != null && context.mounted) context.push('/livre-de/$id');
 }
 
 /// La question de la semaine, la même pour toute la famille (D3).

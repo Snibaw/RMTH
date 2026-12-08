@@ -102,11 +102,6 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       pageBuilder: (context, state) => pageTurnPage(state, const TrashScreen()),
     ),
     GoRoute(
-      path: '/livre-de/:userId',
-      parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) => pageTurnPage(state, ManagedBookScreen(userId: state.pathParameters['userId']!)),
-    ),
-    GoRoute(
       path: '/rejoindre/:code',
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, JoinFamilyScreen(code: state.pathParameters['code']!)),
@@ -140,7 +135,7 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(
         state,
-        WriteScreen(questionId: _id(state, 'questionId'), forUserId: state.uri.queryParameters['pour']),
+        WriteScreen(questionId: _id(state, 'questionId')),
       ),
     ),
   ],

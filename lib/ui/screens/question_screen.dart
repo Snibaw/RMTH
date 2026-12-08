@@ -22,7 +22,6 @@ import '../widgets/page_social.dart';
 import '../widgets/page_swipe.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
-import '../widgets/papy.dart';
 
 class QuestionScreen extends ConsumerWidget {
   const QuestionScreen({super.key, required this.questionId});
@@ -77,11 +76,7 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
       final opened = widget.library
           .othersAnswersFor(widget.question.id)
           .any((a) => a.sealedUntil != null && !a.isSealed && isNewAnswer(a, store));
-      if (opened) {
-        BookFeedback.play(BookSound.wax);
-        // Le papy, ému, accompagne l'ouverture.
-        showBookToast('Une capsule vient de s\'ouvrir.', leading: const Papy(size: 40, mood: PapyMood.moved));
-      }
+      if (opened) BookFeedback.play(BookSound.wax);
       ref.read(localStoreProvider).markSeen([
         for (final a in widget.library.othersAnswersFor(widget.question.id)) (a.id, a.lastUpdated),
       ]);
@@ -518,9 +513,7 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
                 label: const Text('Arracher'),
               ),
               OutlinedButton.icon(
-                onPressed: () => library.me.isManaged
-                    ? context.push('/ecrire/${answer.questionId}?pour=${library.me.id}')
-                    : context.openWriter(answer.questionId),
+                onPressed: () => context.openWriter(answer.questionId),
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 label: const Text('Réécrire'),
               ),

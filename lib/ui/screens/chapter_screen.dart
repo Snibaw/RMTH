@@ -17,7 +17,6 @@ import '../widgets/page_swipe.dart';
 import '../widgets/media.dart' show MediaAvatarStack;
 import '../widgets/paper.dart';
 import '../widgets/chapter_icon.dart';
-import '../widgets/papy.dart';
 
 class ChapterScreen extends ConsumerWidget {
   const ChapterScreen({super.key, required this.categoryId});
@@ -139,8 +138,6 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
         if (complete) ...[
           const SizedBox(height: 18),
           const Center(child: GoldenBanner(text: 'CHAPITRE TERMINÉ')),
-          // Le papy, fier, sous la banderole.
-          const Center(child: Papy(size: 86, mood: PapyMood.proud)),
         ],
         const SizedBox(height: 22),
         if (all.isNotEmpty)

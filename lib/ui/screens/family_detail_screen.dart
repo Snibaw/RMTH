@@ -166,15 +166,6 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                           icon: const Icon(Icons.person_add_alt_1_outlined, size: 19),
                           label: const Text('Inviter un proche'),
                         ),
-                      if (canInvite)
-                        TextButton.icon(
-                          onPressed: () {
-                            Navigator.of(sheetContext).pop();
-                            createManagedBook(this.context, ref, family);
-                          },
-                          icon: const Icon(Icons.history_edu_rounded, size: 19),
-                          label: const Text('Livre d\'un proche'),
-                        ),
                       TextButton.icon(
                         style: TextButton.styleFrom(foregroundColor: BookColors.seal),
                         onPressed: () {
