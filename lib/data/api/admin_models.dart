@@ -89,3 +89,52 @@ class AdminStats {
 
   double get usedShare => usedBytes / freeBytes;
 }
+
+/// Compte qui a fait trop d'actions d'un coup (robot, script) : suspendu 24 heures.
+class SecurityAlert {
+  const SecurityAlert({
+    required this.id,
+    required this.userId,
+    required this.who,
+    required this.action,
+    required this.hits,
+    this.createdAt,
+    this.handledAt,
+    this.blockedUntil,
+  });
+
+  factory SecurityAlert.fromJson(Json json) => SecurityAlert(
+        id: asInt(json['id']),
+        userId: asString(json['user_id']),
+        who: asString(json['who'], 'Compte supprimé'),
+        action: asString(json['action']),
+        hits: asInt(json['hits'], 0),
+        createdAt: asDate(json['created_at']),
+        handledAt: asDate(json['handled_at']),
+        blockedUntil: asDate(json['blocked_until']),
+      );
+
+  final int id;
+  final UserId userId;
+  final String who;
+  final String action;
+  final int hits;
+  final DateTime? createdAt;
+  final DateTime? handledAt;
+  final DateTime? blockedUntil;
+
+  bool get isBlocked => blockedUntil != null && blockedUntil!.isAfter(DateTime.now());
+
+  String get actionLabel => switch (action) {
+        'answers' => 'pages enregistrées',
+        'comments' => 'petits mots',
+        'reactions' => 'réactions',
+        'join' => 'codes de famille essayés',
+        'invite' => 'invitations',
+        'media' => 'photos ou voix',
+        'custom_questions' => 'questions posées',
+        'family_code' => 'codes de famille demandés',
+        'create_family' => 'familles créées',
+        _ => action,
+      };
+}

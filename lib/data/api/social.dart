@@ -40,11 +40,36 @@ mixin _SocialApi on _ApiCore {
   // Photos et enregistrements
   // ---------------------------------------------------------------------------
 
-  Future<List<MediaItem>> getMedia() => _read(
-        'media_$myId',
-        () => _allRows(() => _db.from('media').select().order('answer_id').order('position').order('id')),
-        (json) => asJsonList(json).map(MediaItem.fromJson).toList(),
-      );
+  /// Photos et voix lisibles. Celles qui ne le sont plus (page devenue privée, famille quittée,
+  /// membre retiré) sont aussi effacées des fichiers gardés sur le téléphone.
+  Future<List<MediaItem>> getMedia() async {
+    final key = 'media_$myId';
+    final before = <String>{};
+    final cached = _cache?.getString('cache_$key');
+    if (cached != null) {
+      try {
+        for (final r in asJsonList(await _ApiCore._decode(cached))) {
+          before.add(asString(r['path']));
+        }
+      } catch (_) {}
+    }
+    final items = await _read(
+      key,
+      () => _allRows(() => _db.from('media').select().order('answer_id').order('position').order('id')),
+      (json) => asJsonList(json).map(MediaItem.fromJson).toList(),
+    );
+    final now = {for (final m in items) m.path};
+    final gone = before.difference(now)..remove('');
+    for (final path in gone) {
+      try {
+        await DefaultCacheManager().removeFile(path);
+        _signed.remove(path);
+      } catch (e) {
+        AppLog.warn('Fichier non retiré du téléphone', e);
+      }
+    }
+    return items;
+  }
 
   /// Fichiers d'une page, lus directement sur le serveur (sans copie locale).
   Future<List<MediaItem>> getMediaOf(int answerId) async {
@@ -71,6 +96,12 @@ mixin _SocialApi on _ApiCore {
   /// Envoie un fichier dans le dossier de mon livre ; renvoie son chemin.
   Future<String> uploadFile(Uint8List bytes, {required String extension, required String contentType}) async {
     final folder = myId;
+    // Jamais de GPS ni d'autres métadonnées dans une photo envoyée (voir photo_privacy.dart).
+    if (contentType.startsWith('image/')) {
+      bytes = await stripPhotoMetadata(bytes, quality: 90);
+      contentType = 'image/jpeg';
+      extension = 'jpg';
+    }
     final name = '${DateTime.now().microsecondsSinceEpoch}.$extension';
     final path = '$folder/$name';
     await _guard(() => _db.storage

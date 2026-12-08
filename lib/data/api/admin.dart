@@ -13,12 +13,21 @@ mixin _AdminApi on _ApiCore {
       );
 
   /// Plantage remonté par l'app (jamais le contenu des pages). Ne lève jamais d'erreur.
+  /// Certaines erreurs de la base recopient la ligne entière (« Failing row contains (…) »),
+  /// donc le texte d'une page : on ne garde que le type d'erreur, jamais le contenu.
+  static String _withoutUserText(String error) => error
+      .replaceAll(RegExp(r'Failing row contains .*'), 'Failing row contains (…)')
+      .replaceAllMapped(RegExp(r'(details|hint): .*?(?=, (?:code|hint|details):|\)$|$)', multiLine: true),
+          (m) => '${m[1]}: …')
+      .replaceAll(RegExp(r'Key \(.*?\)=\(.*?\)'), 'Key (…)=(…)')
+      .replaceAll(RegExp(r'"[^"]{40,}"'), '"…"');
+
   Future<void> sendCrash(String error, String stack, {required String appVersion, required String device}) async {
     if (!isSignedIn) return;
     String cut(String v, int n) => v.length > n ? v.substring(0, n) : v;
     try {
       await _db.from('crash_reports').insert({
-        'error': cut(error, 2000),
+        'error': cut(_withoutUserText(error), 2000),
         'stack': cut(stack, 8000),
         'app_version': cut(appVersion, 40),
         'device': cut(device, 200),
@@ -95,4 +104,17 @@ mixin _AdminApi on _ApiCore {
 
   Future<void> sendFeedback(String message, {required String appVersion, required String device}) => _guard(
       () => _db.from('feedback').insert({'message': message.trim(), 'app_version': appVersion, 'device': device}));
+
+  // Anti-automatisation : comptes suspendus et alertes.
+
+  Future<List<SecurityAlert>> adminAlerts() async {
+    final rows = asJsonList(await _guard(() => _db.rpc('admin_alerts')));
+    return rows.map(SecurityAlert.fromJson).toList();
+  }
+
+  Future<void> adminUnblock(UserId userId) => _guard(() => _db.rpc('admin_unblock', params: {'p_user_id': userId}));
+
+  /// Alertes non traitées apparues depuis [since] (0 si on n'est pas administrateur).
+  Future<int> adminNewAlerts(DateTime since) async =>
+      asInt(await _guard(() => _db.rpc('admin_new_alerts', params: {'p_since': since.toUtc().toIso8601String()})), 0);
 }

@@ -14,6 +14,7 @@ import '../widgets/ornaments.dart';
 final _reportsProvider = FutureProvider.autoDispose<List<AdminReport>>((ref) => ref.watch(apiProvider).adminReports());
 final _crashesProvider = FutureProvider.autoDispose<List<CrashReport>>((ref) => ref.watch(apiProvider).adminCrashes());
 final _statsProvider = FutureProvider.autoDispose<AdminStats>((ref) => ref.watch(apiProvider).adminStats());
+final _alertsProvider = FutureProvider.autoDispose<List<SecurityAlert>>((ref) => ref.watch(apiProvider).adminAlerts());
 
 /// Page de l'administrateur (Romain) : petits mots signalés, plantages remontés par l'app,
 /// et place occupée par les photos et voix sur l'offre gratuite (1 Go).
@@ -29,11 +30,13 @@ class AdminScreen extends ConsumerWidget {
     final reports = ref.watch(_reportsProvider);
     final crashes = ref.watch(_crashesProvider);
     final stats = ref.watch(_statsProvider).valueOrNull;
+    final alerts = ref.watch(_alertsProvider).valueOrNull ?? const <SecurityAlert>[];
 
     Future<void> refresh() async {
       ref.invalidate(_reportsProvider);
       ref.invalidate(_crashesProvider);
       ref.invalidate(_statsProvider);
+      ref.invalidate(_alertsProvider);
     }
 
     final open = reports.valueOrNull?.where((r) => r.isOpen).toList() ?? const <AdminReport>[];
@@ -45,6 +48,18 @@ class AdminScreen extends ConsumerWidget {
         onRefresh: refresh,
         children: [
           if (stats != null) _StorageCard(stats: stats),
+          if (alerts.isNotEmpty) ...[
+            const OrnamentDivider(label: 'Alertes de sécurité', padding: EdgeInsets.only(top: 22, bottom: 10)),
+            for (final alert in alerts.take(20))
+              _AlertTile(
+                alert: alert,
+                onUnblock: () => runBookAction(() async {
+                  await ref.read(apiProvider).adminUnblock(alert.userId);
+                  ref.invalidate(_alertsProvider);
+                  return 'Compte débloqué.';
+                }),
+              ),
+          ],
           const OrnamentDivider(label: 'À traiter', padding: EdgeInsets.only(top: 22, bottom: 10)),
           if (reports.isLoading && !reports.hasValue) const PseudoTextLoader(lines: 4),
           if (reports.hasError) EmptyNote(describeErrorText(reports.error)),
@@ -262,6 +277,48 @@ class _CrashTile extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AlertTile extends StatelessWidget {
+  const _AlertTile({required this.alert, required this.onUnblock});
+
+  final SecurityAlert alert;
+  final VoidCallback onUnblock;
+
+  @override
+  Widget build(BuildContext context) {
+    final when = alert.createdAt == null ? '' : relativeFrenchDate(alert.createdAt);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: BookColors.paperLight,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: alert.isBlocked ? BookColors.seal : BookColors.line, width: alert.isBlocked ? 1.6 : 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(alert.who, style: BookText.heading(size: 17)),
+          const SizedBox(height: 4),
+          Text('${alert.hits} ${alert.actionLabel} d\'un coup · $when', style: BookText.caption(size: 14)),
+          Text(
+            alert.isBlocked ? 'Compte suspendu (lecture seule) pour 24 heures.' : 'Plus suspendu.',
+            style: BookText.caption(size: 13.5, color: alert.isBlocked ? BookColors.seal : BookColors.inkFaint),
+          ),
+          if (alert.isBlocked)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onUnblock,
+                icon: const Icon(Icons.lock_open_rounded, size: 18),
+                label: const Text('Débloquer'),
+              ),
+            ),
+        ],
       ),
     );
   }

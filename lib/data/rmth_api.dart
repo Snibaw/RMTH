@@ -14,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/api/api_exception.dart';
 import '../core/limits.dart';
 import '../core/utils/app_log.dart';
+import '../core/utils/photo_privacy.dart';
 import 'models/json.dart';
 import 'models/models.dart';
 
