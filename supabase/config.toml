@@ -1,10 +1,6 @@
 # Configuration minimale de la CLI Supabase (le projet distant est lié par la GitHub Action).
 project_id = "rmth"
 
-# Lien d'invitation ouvert depuis un message, sans session.
-[functions.invitation]
-verify_jwt = false
-
 # Politique de confidentialité, lisible par tous.
 [functions.confidentialite]
 verify_jwt = false

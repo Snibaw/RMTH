@@ -13,7 +13,6 @@ abstract final class Routes {
   static const scanner = '/scanner';
   static const familyActivity = '/familles/activite';
 
-  static String join(String code) => '/rejoindre/$code';
   static String familyBook(int familyId) => '/livre/$familyId';
   static String write(int questionId) => '/ecrire/$questionId';
   static String familyInTab(int familyId) => '/familles/famille/$familyId';

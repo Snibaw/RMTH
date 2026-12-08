@@ -172,15 +172,6 @@ class SecurityAlert {
       };
 }
 
-/// Ce qu'on voit d'une famille avant de la rejoindre avec un code.
-class FamilyPreview {
-  const FamilyPreview({required this.name, required this.members, required this.alreadyMember, required this.sharedPages});
-  final String name;
-  final List<String> members;
-  final bool alreadyMember;
-  final int sharedPages;
-}
-
 /// Place occupée par les photos et voix d'un compte (vue de l'administrateur).
 class AccountUsage {
   const AccountUsage({required this.userId, required this.who, required this.usedBytes, required this.files, required this.limitBytes});

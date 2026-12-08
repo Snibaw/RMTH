@@ -54,9 +54,6 @@ class RmthApi extends _ApiCore with _AccountApi, _AdminApi, _CatalogApi, _PagesA
   }
 
   static const mediaBucket = 'media';
-
-  /// Lien https à envoyer par message : il ouvre l'app sur « Rejoindre », ou le téléchargement.
-  static String invitationLink(String code) => '$supabaseUrl/functions/v1/invitation?code=$code';
 }
 
 /// Socle commun : client Supabase, traduction des erreurs, copies locales et lecture par tranches.

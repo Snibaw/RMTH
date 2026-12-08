@@ -115,10 +115,11 @@ class _FamiliesScreenState extends ConsumerState<FamiliesScreen> {
                   onPressed: () => context.push(Routes.familyActivity),
                   child: Text(_newCount(ref) == 0 ? 'Quoi de neuf ?' : 'Quoi de neuf ? (${_newCount(ref)})'),
                 ),
+                // On n'entre dans une famille que sur invitation : on montre sa carte à un membre.
                 OutlinedButton.icon(
-                  onPressed: () => joinFamilyWithCode(context, ref),
-                  icon: const Icon(Icons.group_add_outlined, size: 19),
-                  label: const Text('Rejoindre avec un code'),
+                  onPressed: () => context.push(Routes.readerCard),
+                  icon: const Icon(Icons.qr_code_2_rounded, size: 19),
+                  label: const Text('Ma carte, pour être invité'),
                 ),
               ],
             ),

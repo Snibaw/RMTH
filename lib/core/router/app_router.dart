@@ -8,7 +8,6 @@ import '../../ui/screens/archives_screen.dart';
 import '../../ui/screens/chapter_screen.dart';
 import '../../ui/screens/extra_screens.dart';
 import '../../ui/screens/families_screen.dart';
-import '../../ui/widgets/family_features.dart';
 import '../../ui/screens/family_reader_screen.dart';
 import '../../ui/screens/family_detail_screen.dart';
 import '../../ui/screens/home_screen.dart';
@@ -101,11 +100,6 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       path: Routes.trash,
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, const TrashScreen()),
-    ),
-    GoRoute(
-      path: '/rejoindre/:code',
-      parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) => pageTurnPage(state, JoinFamilyScreen(code: state.pathParameters['code']!)),
     ),
     GoRoute(
       path: Routes.readerCard,
