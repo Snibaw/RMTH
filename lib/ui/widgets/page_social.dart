@@ -23,7 +23,7 @@ class AnswerMeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chips = <(IconData, String, VoidCallback?)>[
-      if (answer.memoryYear != null) (Icons.event_outlined, '${answer.memoryYear}', null),
+      if (answer.memoryYear != null) (Icons.event_outlined, answer.memoryDate, null),
       if (answer.memoryPlace.isNotEmpty) (Icons.place_outlined, answer.memoryPlace, null),
       for (final id in answer.mentions)
         (Icons.person_outline_rounded, library.person(id).displayName, () => context.openReader(id)),

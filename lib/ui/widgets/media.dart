@@ -3,7 +3,9 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
@@ -168,24 +170,47 @@ class _Thumb extends StatelessWidget {
 }
 
 /// Image gardée dans le stockage Supabase (adresse temporaire demandée au serveur).
-class StoredImage extends ConsumerWidget {
+class StoredImage extends ConsumerStatefulWidget {
   const StoredImage({super.key, required this.path, this.fit = BoxFit.cover});
 
   final String path;
   final BoxFit fit;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return FutureBuilder<String>(
-      future: ref.read(apiProvider).fileUrl(path),
+  ConsumerState<StoredImage> createState() => _StoredImageState();
+}
+
+/// Les photos sont gardées sur le téléphone (clé : leur chemin dans le stockage, pas l'adresse
+/// signée qui change toutes les heures) : on ne les télécharge qu'une fois, et elles restent
+/// visibles hors ligne.
+class _StoredImageState extends ConsumerState<StoredImage> {
+  late Future<ImageProvider> _image = _load();
+
+  @override
+  void didUpdateWidget(StoredImage old) {
+    super.didUpdateWidget(old);
+    if (old.path != widget.path) _image = _load();
+  }
+
+  Future<ImageProvider> _load() async {
+    final kept = await DefaultCacheManager().getFileFromCache(widget.path);
+    if (kept != null) return FileImage(kept.file);
+    final url = await ref.read(apiProvider).fileUrl(widget.path);
+    return CachedNetworkImageProvider(url, cacheKey: widget.path);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<ImageProvider>(
+      future: _image,
       builder: (context, snapshot) {
-        final url = snapshot.data;
-        if (url == null) {
+        final image = snapshot.data;
+        if (image == null) {
           return const ColoredBox(color: BookColors.line, child: Center(child: Icon(Icons.photo_outlined, color: BookColors.inkFaint)));
         }
-        return Image.network(
-          url,
-          fit: fit,
+        return Image(
+          image: image,
+          fit: widget.fit,
           errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, color: BookColors.inkFaint)),
         );
       },

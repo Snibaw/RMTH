@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show VoidCallback, debugPrint;
 import 'package:flutter/services.dart' show Uint8List;
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -136,6 +138,10 @@ class RmthApi {
     for (final key in cache.getKeys().where((k) => k.startsWith('cache_')).toList()) {
       await cache.remove(key);
     }
+    // Photos gardées sur le téléphone.
+    try {
+      await DefaultCacheManager().emptyCache();
+    } catch (_) {}
   }
 
   // ---------------------------------------------------------------------------
@@ -290,6 +296,37 @@ class RmthApi {
   // Administration (signalements, plantages, place utilisée) : réservé à l'administrateur
   // ---------------------------------------------------------------------------
 
+  // Banc d'essai des sons (bucket public « sounds », rangé par emplacement : page/…, papy/…).
+
+  Future<List<String>> listSounds(String slot) => _guard(() async {
+        final files = await _db.storage.from('sounds').list(path: slot);
+        return [
+          for (final f in files)
+            if (f.id != null && !f.name.startsWith('.')) '$slot/${f.name}',
+        ]..sort();
+      });
+
+  /// Dépose un son ; renvoie son chemin. Un nom déjà pris reçoit un suffixe (les téléphones
+  /// gardent les sons par nom : remplacer un fichier ne serait pas vu).
+  Future<String> uploadSound(String slot, String fileName, Uint8List bytes) async {
+    final clean = fileName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9._-]+'), '-');
+    final dot = clean.lastIndexOf('.');
+    final base = dot > 0 ? clean.substring(0, dot) : clean;
+    final ext = dot > 0 ? clean.substring(dot + 1) : 'wav';
+    final existing = await listSounds(slot);
+    var path = '$slot/$base.$ext';
+    for (var i = 2; existing.contains(path); i++) {
+      path = '$slot/$base-$i.$ext';
+    }
+    final type = switch (ext) { 'mp3' => 'audio/mpeg', 'ogg' => 'audio/ogg', 'm4a' || 'aac' => 'audio/mp4', _ => 'audio/wav' };
+    await _guard(() => _db.storage.from('sounds').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: type)));
+    return path;
+  }
+
+  /// Choix des sons pour tout le monde (réservé à l'administrateur).
+  Future<void> setSounds(Map<String, dynamic> choice) =>
+      _guard(() => _db.rpc('admin_set_sounds', params: {'choice': choice}));
+
   Future<bool> isAppAdmin() async {
     try {
       return await _db.rpc('is_app_admin') == true;
@@ -397,11 +434,67 @@ class RmthApi {
   // ---------------------------------------------------------------------------
 
   /// Mes pages et celles de mes familles (le serveur filtre).
-  Future<List<Answer>> getAnswers() => _read(
-        'answers_$myId',
-        () => _db.from('answers').select(Answer.columns),
-        (json) => asJsonList(json).map(Answer.fromJson).toList(),
-      );
+  /// Pages lisibles, synchronisées par différences : on ne redemande que les pages modifiées
+  /// depuis la dernière fois (updated_at), plus celles devenues lisibles sans être modifiées
+  /// (capsule ouverte, nouvelle famille) ; celles qui ne sont plus lisibles sont retirées.
+  /// Le serveur ne renvoie pas plus de 1 000 lignes d'un coup : on lit par tranches.
+  Future<List<Answer>> getAnswers() {
+    final key = 'answers_$myId';
+    return _read(key, () => _syncAnswers(key), (json) => asJsonList(json).map(Answer.fromJson).toList());
+  }
+
+  static const _pageSize = 1000;
+
+  Future<List<Object?>> _allRows(PostgrestTransformBuilder<List<Map<String, dynamic>>> Function() query) async {
+    final rows = <Object?>[];
+    for (var from = 0;; from += _pageSize) {
+      final chunk = await query().range(from, from + _pageSize - 1);
+      rows.addAll(chunk);
+      if (chunk.length < _pageSize) return rows;
+    }
+  }
+
+  Future<Object?> _syncAnswers(String key) async {
+    final cachedText = _cache?.getString('cache_$key');
+    List<Json> cached = const [];
+    if (cachedText != null) {
+      try {
+        cached = [for (final r in asJsonList(jsonDecode(cachedText))) r];
+      } catch (_) {}
+    }
+    // Première fois (ou copie illisible) : tout lire.
+    if (cached.isEmpty) return _allRows(() => _db.from('answers').select(Answer.columns).order('id'));
+
+    DateTime? newest;
+    for (final r in cached) {
+      final d = asDate(r['updated_at']);
+      if (d != null && (newest == null || d.isAfter(newest))) newest = d;
+    }
+    // Deux minutes de marge pour les horloges et les écritures concurrentes.
+    final since = (newest ?? DateTime.fromMillisecondsSinceEpoch(0)).subtract(const Duration(minutes: 2));
+
+    final ids = {
+      for (final r in await _allRows(() => _db.from('answers').select('id').order('id'))) asInt((r as Map)['id']),
+    };
+    final changed = await _allRows(() => _db
+        .from('answers')
+        .select(Answer.columns)
+        .gt('updated_at', since.toUtc().toIso8601String())
+        .order('id'));
+    final byId = <int, Object?>{
+      for (final r in cached)
+        if (ids.contains(asInt(r['id']))) asInt(r['id']): r,
+      for (final r in changed) asInt((r as Map)['id']): r,
+    };
+    final missing = ids.where((id) => !byId.containsKey(id)).toList();
+    for (var i = 0; i < missing.length; i += 200) {
+      final part = missing.sublist(i, math.min(i + 200, missing.length));
+      for (final r in await _db.from('answers').select(Answer.columns).inFilter('id', part)) {
+        byId[asInt(r['id'])] = r;
+      }
+    }
+    return byId.values.toList();
+  }
 
   /// Questions posées par la famille, visibles pour moi.
   Future<List<Question>> getCustomQuestions() => _read(

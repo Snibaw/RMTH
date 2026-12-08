@@ -8,7 +8,7 @@ import '../../core/theme/book_theme.dart';
 import 'ornaments.dart';
 
 /// Petit mot glissé en bas de l'écran (messages du serveur, confirmations).
-void showBookToast(String? message, {bool error = false}) {
+void showBookToast(String? message, {bool error = false, Widget? leading}) {
   if (message == null || message.trim().isEmpty) return;
   final messenger = scaffoldMessengerKey.currentState;
   if (messenger == null) return;
@@ -21,10 +21,11 @@ void showBookToast(String? message, {bool error = false}) {
         margin: const EdgeInsets.fromLTRB(40, 0, 40, 18),
         content: Row(
           children: [
-            Icon(
-              error ? Icons.error_outline_rounded : Icons.edit_note_rounded,
-              color: error ? BookColors.seal : BookColors.sage,
-            ),
+            leading ??
+                Icon(
+                  error ? Icons.error_outline_rounded : Icons.edit_note_rounded,
+                  color: error ? BookColors.seal : BookColors.sage,
+                ),
             const SizedBox(width: 12),
             Expanded(child: Text(message, style: BookText.body(size: 15))),
           ],

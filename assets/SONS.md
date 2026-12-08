@@ -16,3 +16,7 @@ Les sons extérieurs viennent uniquement de [Kenney](https://kenney.nl) (licence
 | `android/app/src/main/res/raw/chime.wav` (clochette des notifications) | copie de `sounds/chime.wav` | — |
 
 Pas de son pendant l'écriture (retiré à la demande de Romain).
+
+Depuis le 8 décembre 2026, ces fichiers ne sont que les sons de secours : les sons choisis dans
+Réglages › Banc d'essai des sons (bucket Supabase `sounds`, voir `supabase/sounds/LISEZMOI.md`)
+les remplacent sans nouvelle version de l'app.

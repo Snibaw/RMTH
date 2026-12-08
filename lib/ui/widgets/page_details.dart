@@ -11,7 +11,7 @@ extension PageDetailsText on PageDetails {
   /// Résumé court pour le titre du panneau.
   String get summary => [
         if (visibility != PageVisibility.families) visibility == PageVisibility.private ? 'privée' : 'une famille',
-        if (memoryYear != null) '$memoryYear',
+        if (memoryYear != null) memoryDateLabel(memoryYear, memoryPrecision, memorySeason),
         if (memoryPlace.trim().isNotEmpty) memoryPlace.trim(),
         if (mentions.isNotEmpty) mentions.length == 1 ? '1 personne' : '${mentions.length} personnes',
         if (isSealedInFuture) 'capsule',
@@ -111,6 +111,43 @@ class _PageDetailsEditorState extends State<PageDetailsEditor> {
             ),
           ],
         ),
+        // Les grands-parents se souviennent rarement de l'année exacte : « vers 1965 »,
+        // « les années 60 », et la saison si on s'en souvient.
+        if (d.memoryYear != null) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final p in MemoryPrecision.values)
+                ChoiceChip(
+                  label: Text(p.label),
+                  selected: d.memoryPrecision == p,
+                  onSelected: (_) => _set(d.copyWith(memoryPrecision: p)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final season in Season.values)
+                ChoiceChip(
+                  label: Text(season.label),
+                  selected: d.memorySeason == season,
+                  onSelected: (on) => _set(d.copyWith(memorySeason: () => on ? season : null)),
+                ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'Dans le livre : ${memoryDateLabel(d.memoryYear, d.memoryPrecision, d.memorySeason)}',
+              style: BookText.caption(size: 13),
+            ),
+          ),
+        ],
         if (people.isNotEmpty) ...[
           const SizedBox(height: 14),
           _Label('De qui parle cette page ?'),

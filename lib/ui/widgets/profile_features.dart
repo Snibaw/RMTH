@@ -101,7 +101,7 @@ class ProfileExtras extends ConsumerWidget {
             _Line(
               icon: Icons.circle,
               iconSize: 10,
-              lead: '${a.memoryYear}',
+              lead: a.memoryDate,
               text: library.question(a.questionId)?.shortTitle ?? '',
               trailing: a.memoryPlace,
               onTap: () => context.openQuestion(a.questionId),
