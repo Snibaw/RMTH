@@ -100,7 +100,13 @@ abstract final class BookFeedback {
   /// pour que la toute première page tournée fasse déjà son bruit.
   static final _players = <String, Future<AudioPlayer>>{};
 
-  static Future<AudioPlayer> _player(String file) => _players[file] ??= () async {
+  /// Le son de page a trois lecteurs utilisés à tour de rôle : quand deux pages tournent d'affilée,
+  /// le second bruit se superpose au premier au lieu de le couper net (une page coupée au milieu
+  /// sonnait comme un feutre qui gratte, alors qu'à l'ouverture du livre on l'entend en entier).
+  static const _pageSlots = 3;
+  static int _pageSlot = 0;
+
+  static Future<AudioPlayer> _player(String file, [int slot = 0]) => _players['$file#$slot'] ??= () async {
         final player = AudioPlayer();
         await player.setPlayerMode(PlayerMode.lowLatency);
         await player.setAudioContext(_context);
@@ -117,11 +123,20 @@ abstract final class BookFeedback {
 
   /// Charge tous les petits bruits (appelé au démarrage quand les sons sont activés).
   static Future<void> preload() async {
+    // Le son de page d'abord : c'est le premier entendu, à l'ouverture du livre.
+    final page = _file(BookSound.page);
+    for (var slot = 0; slot < _pageSlots; slot++) {
+      try {
+        await _player(page, slot);
+      } catch (_) {
+        _players.remove('$page#$slot');
+      }
+    }
     for (final file in _allFiles) {
       try {
         await _player(file);
       } catch (_) {
-        _players.remove(file);
+        _players.remove('$file#0');
       }
     }
   }
@@ -134,14 +149,15 @@ abstract final class BookFeedback {
     debugOnPlay?.call(sound);
     if (!sounds) return;
     final file = _file(sound);
+    final slot = sound == BookSound.page ? (_pageSlot++ % _pageSlots) : 0;
     try {
-      final player = await _player(file);
+      final player = await _player(file, slot);
       await player.stop();
       await player.setVolume(_volume(sound));
       await player.resume();
     } catch (_) {
       // Un son raté ne doit jamais gêner la lecture.
-      _players.remove(file);
+      _players.remove('$file#$slot');
     }
   }
 
