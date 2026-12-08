@@ -116,3 +116,9 @@ begin
   return result;
 end;
 $$;
+
+-- Fuite 2 : un « lecteur seul » lisait le code de la famille directement par l'API et pouvait
+-- faire entrer n'importe qui comme membre. Le code est réservé à ceux qui peuvent inviter.
+drop policy if exists "codes de mes familles" on public.family_codes;
+create policy "codes de mes familles" on public.family_codes for select to authenticated
+  using (coalesce(public.my_role_in(family_id), 'reader') <> 'reader');

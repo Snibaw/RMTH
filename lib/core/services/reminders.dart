@@ -48,6 +48,8 @@ abstract final class Reminders {
     ),
   );
 
+  static const _alertsKey = 'admin_alerts_checked';
+
   static const _familyDetails = NotificationDetails(
     android: AndroidNotificationDetails(
       'pages_des_proches_clochette',
@@ -174,9 +176,10 @@ abstract final class Reminders {
     // Économie de batterie et de requêtes : rien la nuit, et rien si l'app vient d'être
     // ouverte (elle a déjà tout rechargé, l'utilisateur a vu les nouvelles pages).
     final now = DateTime.now();
-    if (now.hour >= 22 || now.hour < 8) return;
     final lastVisit = prefs.getInt('lastVisit');
-    if (lastVisit != null && now.millisecondsSinceEpoch - lastVisit < const Duration(minutes: 45).inMilliseconds) return;
+    final quiet = now.hour >= 22 ||
+        now.hour < 8 ||
+        (lastVisit != null && now.millisecondsSinceEpoch - lastVisit < const Duration(minutes: 45).inMilliseconds);
 
     // La session Supabase gardée par l'app est relue au démarrage du client.
     await RmthApi.init();
@@ -184,6 +187,28 @@ abstract final class Reminders {
     final userId = db.auth.currentUser?.id;
     if (userId == null) return;
     if (!_ready) await _initPlugin();
+
+    // Administrateur : alerte de sécurité (compte suspendu pour trop d'actions d'un coup),
+    // même la nuit. Pour les autres lecteurs, le serveur répond toujours 0.
+    try {
+      final since = DateTime.tryParse(prefs.getString(_alertsKey) ?? '') ?? now.subtract(const Duration(hours: 2));
+      final alerts = (await db.rpc('admin_new_alerts', params: {'p_since': since.toUtc().toIso8601String()})) as int? ?? 0;
+      await prefs.setString(_alertsKey, now.toIso8601String());
+      if (alerts > 0) {
+        await _plugin.show(
+          id: 9100,
+          title: 'Alerte de sécurité',
+          body: alerts == 1
+              ? 'Un compte a été suspendu : trop d\'actions d\'un coup. À voir dans Signalements.'
+              : '$alerts comptes suspendus : trop d\'actions d\'un coup. À voir dans Signalements.',
+          notificationDetails: _familyDetails,
+          payload: '/signalements',
+        );
+      }
+    } catch (e) {
+      AppLog.warn('Alertes de sécurité', e);
+    }
+    if (quiet) return;
 
     // Noms des proches et intitulés des questions, depuis les copies gardées par l'app.
     final names = <String, String>{};

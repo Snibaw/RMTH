@@ -21,7 +21,14 @@ mixin _FamilyApi on _ApiCore {
   }
 
   Future<String?> inviteToFamily(int familyId, String readerCode) async {
-    await _guard(() => _db.rpc('invite_to_family', params: {'p_family_id': familyId, 'p_reader_code': readerCode}));
+    final result = await _guard(
+        () => _db.rpc('invite_to_family', params: {'p_family_id': familyId, 'p_reader_code': readerCode}));
+    switch (result?.toString()) {
+      case 'inconnu':
+        throw ApiException.rejected(userMessage: 'Aucun lecteur avec ce code.');
+      case 'deja':
+        throw ApiException.rejected(userMessage: 'Ce lecteur fait déjà partie de la famille.');
+    }
     return null;
   }
 
@@ -45,8 +52,10 @@ mixin _FamilyApi on _ApiCore {
   }
 
   Future<int> joinWithCode(String code) async {
-    final id = await _guard(() => _db.rpc('join_family_with_code', params: {'p_code': code}));
-    return asInt(id);
+    final id = asInt(await _guard(() => _db.rpc('join_family_with_code', params: {'p_code': code})), 0);
+    // Un code faux renvoie 0 (le serveur compte les essais : au-delà de 10 par heure, compte suspendu).
+    if (id <= 0) throw ApiException.rejected(userMessage: 'Ce code de famille n\'existe pas ou n\'est plus valable.');
+    return id;
   }
 
   // ---------------------------------------------------------------------------
