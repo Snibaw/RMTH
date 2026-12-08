@@ -97,16 +97,19 @@ jobs:
 
       - if: env.HAS_KEY == 'true'
         name: Build APK
-        # Un seul APK, pour les téléphones arm64 (quasiment tous depuis 2017).
+        # Deux APK : arm64 (presque tous les téléphones depuis 2017) et 32 bits (anciens téléphones
+        # ou modèles d'entrée de gamme, qui refusent l'APK arm64 : « Application non installée »).
         # Code obscurci : plus petit et plus dur à décortiquer.
         run: >-
           flutter build apk --release --build-number=${{ github.run_number }}
-          --target-platform android-arm64
+          --split-per-abi --target-platform android-arm,android-arm64
           --obfuscate --split-debug-info=build/symbols
 
       - if: env.HAS_KEY == 'true'
         name: Renommer
-        run: cp build/app/outputs/flutter-apk/app-release.apk Raconte-moi-ton-histoire.apk
+        run: |
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk Raconte-moi-ton-histoire.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk Raconte-moi-ton-histoire-32bits.apk
 
       - if: env.HAS_KEY == 'true'
         name: Publier la Release
@@ -114,7 +117,9 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: Version ${{ env.APP_VERSION }} (build ${{ github.run_number }})
-          body: "Raconte Moi Ton Histoire ${{ env.APP_VERSION }}, build ${{ github.run_number }}, construit depuis ${{ github.sha }}."
-          files: Raconte-moi-ton-histoire.apk
+          body: "Raconte Moi Ton Histoire ${{ env.APP_VERSION }}, build ${{ github.run_number }}, construit depuis ${{ github.sha }}. Raconte-moi-ton-histoire.apk pour presque tous les téléphones ; Raconte-moi-ton-histoire-32bits.apk seulement si le premier affiche « Application non installée »."
+          files: |
+            Raconte-moi-ton-histoire.apk
+            Raconte-moi-ton-histoire-32bits.apk
           make_latest: true
 

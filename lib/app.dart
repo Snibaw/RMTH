@@ -103,7 +103,7 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
     await showBookConfirm(
       context,
       title: 'Une mise à jour t\'attend',
-      message: 'Cette version de l\'app est trop ancienne pour la bibliothèque. Installe la nouvelle version pour continuer à écrire.',
+      message: 'Cette version de l\'app est trop ancienne pour la bibliothèque. Demande la nouvelle version à la personne qui t\'a donné l\'app, puis installe-la pour continuer à écrire.',
       confirmLabel: 'Compris',
     );
   }

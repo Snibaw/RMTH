@@ -51,9 +51,22 @@ mixin _FamilyApi on _ApiCore {
     return code.toString();
   }
 
+  /// Aperçu d'une famille avant de la rejoindre : son nom, les prénoms des membres et le nombre de
+  /// mes pages « toutes mes familles » qu'elle pourra lire. Null si le code n'est pas valable.
+  Future<FamilyPreview?> familyPreview(String code) async {
+    final res = await _guard(() => _db.rpc('family_preview', params: {'p_code': code}));
+    if (res is! Map) return null;
+    return FamilyPreview(
+      name: asString(res['name']),
+      members: [for (final m in (res['members'] as List? ?? const [])) if (m != null) m.toString()],
+      alreadyMember: res['already'] == true,
+      sharedPages: asInt(res['shared_pages'], 0),
+    );
+  }
+
   Future<int> joinWithCode(String code) async {
     final id = asInt(await _guard(() => _db.rpc('join_family_with_code', params: {'p_code': code})), 0);
-    // Un code faux renvoie 0 (le serveur compte les essais : au-delà de 10 par heure, compte suspendu).
+    // Un code faux renvoie 0 (le serveur compte les essais : au-delà de 10 par heure, ils sont refusés).
     if (id == -1) {
       throw ApiException.rejected(
           userMessage: 'Tu as été retiré de cette famille : demande à l\'un de ses membres de t\'inviter.');

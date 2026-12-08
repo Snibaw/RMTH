@@ -265,7 +265,7 @@ class LocalStore extends ChangeNotifier {
   Future<void> clearReaderData() async {
     for (final key in _prefs.getKeys().toList()) {
       if (key.startsWith('draft_') ||
-          {_bookmarksKey, _notesKey, _skippedKey, _drawKey, _lastChapterKey, _stampsKey, _seenKey, _backupNoteKey}
+          {_bookmarksKey, _notesKey, _recentKey, _skippedKey, _drawKey, _lastChapterKey, _stampsKey, _seenKey, _backupNoteKey}
               .contains(key)) {
         await _prefs.remove(key);
       }

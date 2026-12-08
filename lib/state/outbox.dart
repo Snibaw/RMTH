@@ -79,7 +79,11 @@ class PageToSend {
     required this.toldAloud,
     required this.media,
     DateTime? createdAt,
+    this.owner,
   }) : createdAt = createdAt ?? DateTime.now();
+
+  /// Compte qui a écrit la page : sur un téléphone partagé, elle ne part jamais dans un autre livre.
+  String? owner;
 
   final int questionId;
   final String text;
@@ -109,13 +113,26 @@ class Outbox extends ChangeNotifier {
   bool _flushing = false;
   Timer? _timer;
 
-  List<PageToSend> get pages => List.unmodifiable(_pages);
+  /// Compte connecté (null sans connexion).
+  String? get _me {
+    final api = _ref.read(apiProvider);
+    return api.isSignedIn ? api.myId : null;
+  }
 
-  bool get isEmpty => _pages.isEmpty;
+  /// Les pages en attente du compte connecté seulement.
+  List<PageToSend> get _mine {
+    final me = _me;
+    if (me == null) return const [];
+    return [for (final p in _pages) if (p.owner == null || p.owner == me) p];
+  }
+
+  List<PageToSend> get pages => List.unmodifiable(_mine);
+
+  bool get isEmpty => _mine.isEmpty;
 
   /// Page en attente pour cette question.
   PageToSend? pendingFor(int questionId) {
-    for (final p in _pages) {
+    for (final p in _mine) {
       if (p.questionId == questionId) return p;
     }
     return null;
@@ -148,6 +165,7 @@ class Outbox extends ChangeNotifier {
             toldAloud: m['voice'] == true,
             media: media,
             createdAt: DateTime.tryParse(m['at'] as String? ?? ''),
+            owner: m['owner'] as String?,
           ));
         }
       } catch (e) {
@@ -181,6 +199,7 @@ class Outbox extends ChangeNotifier {
         'voice': p.toldAloud,
         'media': media,
         'at': p.createdAt.toIso8601String(),
+        if (p.owner != null) 'owner': p.owner,
       });
     }
     await _prefs.setString(_key, jsonEncode(list));
@@ -196,7 +215,8 @@ class Outbox extends ChangeNotifier {
 
   /// Met la page de côté (elle remplace une page en attente pour la même question).
   Future<void> add(PageToSend page) async {
-    _pages.removeWhere((p) => p.key == page.key);
+    page.owner ??= _me;
+    _pages.removeWhere((p) => p.key == page.key && p.owner == page.owner);
     _pages.add(page);
     await _save();
     _arm();
@@ -206,7 +226,8 @@ class Outbox extends ChangeNotifier {
   /// Retire la page en attente pour cette question (remplacée par une page enregistrée, ou effacée).
   Future<void> remove(int questionId) async {
     final before = _pages.length;
-    _pages.removeWhere((p) => p.questionId == questionId);
+    final me = _me;
+    _pages.removeWhere((p) => p.questionId == questionId && (p.owner == null || p.owner == me));
     if (_pages.length == before) return;
     await _save();
     _arm();
@@ -226,7 +247,7 @@ class Outbox extends ChangeNotifier {
     _flushing = true;
     var sent = 0;
     try {
-      for (final page in List.of(_pages)) {
+      for (final page in List.of(_mine)) {
         try {
           await _ref.read(bookActionsProvider).savePage(page);
           _pages.remove(page);

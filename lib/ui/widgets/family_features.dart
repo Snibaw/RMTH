@@ -5,12 +5,13 @@ import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/api/api_exception.dart';
 import '../../core/router/navigation.dart';
 import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/library.dart';
 import '../../data/models/models.dart';
-import '../../data/rmth_api.dart' show RmthApi;
+import '../../data/rmth_api.dart' show FamilyPreview, RmthApi;
 import '../../state/providers.dart';
 import 'avatars.dart';
 import 'book_dialogs.dart';
@@ -114,6 +115,35 @@ Future<void> joinFamilyWithCode(BuildContext context, WidgetRef ref, {String? co
   }
   final clean = (value ?? '').replaceAll(familyQrPrefix, '').replaceAll(' ', '').toUpperCase();
   if (clean.isEmpty) return;
+  // Avant d'entrer : quelle famille, qui y est, et ce qu'elle pourra lire.
+  FamilyPreview? preview;
+  final found = await runBookAction(() async {
+    preview = await ref.read(apiProvider).familyPreview(clean);
+    if (preview == null) {
+      throw ApiException.rejected(userMessage: 'Ce code de famille n\'existe pas ou n\'est plus valable.');
+    }
+    if (preview!.alreadyMember) throw ApiException.rejected(userMessage: 'Tu fais déjà partie de cette famille.');
+    return null;
+  });
+  if (!found || preview == null || !context.mounted) return;
+  final p = preview!;
+  final who = p.members.isEmpty
+      ? ''
+      : p.members.length <= 6
+          ? 'Membres : ${p.members.join(', ')}.\n\n'
+          : 'Membres : ${p.members.take(6).join(', ')} et ${p.members.length - 6} autres.\n\n';
+  final pages = p.sharedPages == 0
+      ? 'Tes pages partagées avec toutes tes familles lui seront visibles.'
+      : p.sharedPages == 1
+          ? 'Ta page partagée avec toutes tes familles lui sera visible.'
+          : 'Tes ${p.sharedPages} pages partagées avec toutes tes familles lui seront visibles.';
+  final go = await showBookConfirm(
+    context,
+    title: 'Rejoindre « ${p.name} » ?',
+    message: '$who$pages Ne rejoins que la famille d\'une personne que tu connais.',
+    confirmLabel: 'Rejoindre',
+  );
+  if (!go || !context.mounted) return;
   int? familyId;
   final ok = await runBookAction(() async {
     familyId = await ref.read(bookActionsProvider).joinWithCode(clean);

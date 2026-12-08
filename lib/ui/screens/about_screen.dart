@@ -3,12 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_info.dart';
 import '../../core/theme/book_theme.dart';
+import '../../data/rmth_api.dart' show RmthApi;
 import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
 import 'settings_screen.dart' show sendFeedback;
 
 /// Adresse publique de la politique de confidentialité (demandée par le Play Store et par Google).
-const privacyPolicyUrl = 'https://github.com/Snibaw/RMTH/blob/main/docs/confidentialite.md';
+const privacyPolicyUrl = '${RmthApi.supabaseUrl}/functions/v1/confidentialite';
 
 /// « À propos » : confidentialité, conditions d'utilisation et contact.
 class AboutScreen extends ConsumerWidget {

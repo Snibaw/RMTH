@@ -352,6 +352,11 @@ abstract final class Reminders {
       await show('Une capsule vient de s\'ouvrir', '${who(asString(e['actor_id']))} l\'avait scellée pour aujourd\'hui.',
           questionRoute(e) ?? '/familles/activite');
     }
+    for (final e in byKind['join'] ?? const <Json>[]) {
+      final family = asString(e['detail']);
+      await show('${who(asString(e['actor_id']))} a rejoint ${family.isEmpty ? 'ta famille' : '« $family »'}',
+          'Si tu ne connais pas cette personne, préviens l\'administrateur de la famille.', '/familles');
+    }
     for (final e in byKind['invitation'] ?? const <Json>[]) {
       await show('${who(asString(e['actor_id']))} t\'invite dans une famille', 'Accepte l\'invitation pour lire leur livre.', '/familles');
     }

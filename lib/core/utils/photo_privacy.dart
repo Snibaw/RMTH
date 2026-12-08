@@ -3,14 +3,23 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
+import '../api/api_exception.dart';
+
 /// Retire d'une photo tout ce qui n'est pas l'image elle-même avant de l'envoyer :
 /// coordonnées GPS (souvent le domicile), date, modèle du téléphone…
 ///
 /// Le module photo d'Android recopie ces métadonnées (EXIF) dans la photo réduite : sans ce
 /// nettoyage, la famille pourrait savoir où chaque photo a été prise.
 /// L'orientation est d'abord appliquée aux pixels, pour que la photo reste à l'endroit.
-Future<Uint8List> stripPhotoMetadata(Uint8List bytes, {int quality = 85}) =>
-    compute(_strip, (bytes, quality));
+/// Une photo qu'on ne sait pas nettoyer (format inconnu, ni lisible ni JPEG) n'est pas envoyée.
+Future<Uint8List> stripPhotoMetadata(Uint8List bytes, {int quality = 85}) async {
+  final clean = await compute(_strip, (bytes, quality));
+  if (clean.isEmpty) {
+    throw ApiException.rejected(
+        userMessage: 'Ce format de photo n\'est pas pris en charge. Choisis une autre photo, ou une capture d\'écran.');
+  }
+  return clean;
+}
 
 Uint8List _strip((Uint8List, int) input) {
   final (bytes, quality) = input;
@@ -30,7 +39,8 @@ Uint8List _strip((Uint8List, int) input) {
 
 /// Repli : enlève les segments APP1 à APP15 (EXIF, XMP…) d'un JPEG sans le décoder.
 Uint8List _dropJpegMetadataSegments(Uint8List bytes) {
-  if (bytes.length < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8) return bytes;
+  // Pas un JPEG : on ne sait pas en retirer le GPS, on n'envoie rien.
+  if (bytes.length < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8) return Uint8List(0);
   final out = BytesBuilder(copy: false)..add([0xFF, 0xD8]);
   var i = 2;
   while (i + 4 <= bytes.length && bytes[i] == 0xFF) {

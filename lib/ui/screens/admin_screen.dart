@@ -177,6 +177,12 @@ class _StorageCard extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 6),
+          if (stats.dbBytes > 0)
+            Text(
+              'Base de données : ${MediaSpace.mb(stats.dbBytes)} sur 500 Mo',
+              style: BookText.body(
+                  size: 14.5, color: stats.dbBytes >= AdminStats.freeDbBytes * 0.8 ? BookColors.seal : BookColors.ink),
+            ),
           Text(
             '${pluralize(stats.openReports, 'signalement')} à traiter · ${pluralize(stats.crashesThisWeek, 'plantage')} cette semaine',
             style: BookText.caption(size: 13.5),
@@ -322,7 +328,7 @@ class _AlertTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             alert.isMediaQuota
-                ? 'Limite de photos et de voix atteinte (${alert.hits} Mo) · $when'
+                ? '${alert.hits} Mo de photos et de voix en une journée · $when'
                 : '${alert.hits} ${alert.actionLabel} d\'un coup · $when',
             style: BookText.caption(size: 14),
           ),
@@ -336,7 +342,7 @@ class _AlertTile extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: onUnblock,
                 icon: const Icon(Icons.lock_open_rounded, size: 18),
-                label: Text(alert.isMediaQuota ? 'Débloquer (+10 Mo)' : 'Débloquer'),
+                label: const Text('Débloquer'),
               ),
             ),
         ],

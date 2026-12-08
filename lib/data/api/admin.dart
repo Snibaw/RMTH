@@ -22,6 +22,7 @@ mixin _AdminApi on _ApiCore {
       .replaceAll(RegExp(r'Key \(.*?\)=\(.*?\)'), 'Key (…)=(…)')
       .replaceAll(RegExp(r'"[^"]{40,}"'), '"…"');
 
+  /// [error] : seulement le type de l'erreur et la première ligne, nettoyée (voir main.dart).
   Future<void> sendCrash(String error, String stack, {required String appVersion, required String device}) async {
     if (!isSignedIn) return;
     String cut(String v, int n) => v.length > n ? v.substring(0, n) : v;
