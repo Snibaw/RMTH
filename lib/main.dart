@@ -13,6 +13,8 @@ import 'core/router/app_router.dart';
 import 'core/services/reminders.dart';
 import 'data/rmth_api.dart';
 import 'state/providers.dart';
+import 'core/utils/app_log.dart';
+import 'core/router/routes.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -71,7 +73,7 @@ void _reportCrashes(RmthApi api) {
     send(details.exception, details.stack);
   };
   PlatformDispatcher.instance.onError = (error, stack) {
-    debugPrint('Erreur non rattrapée : $error');
+    AppLog.warn('Erreur non rattrapée', error, stack);
     send(error, stack);
     return true;
   };
@@ -80,7 +82,7 @@ void _reportCrashes(RmthApi api) {
 /// Lien direct d'une notification : l'accueil, ou la page d'écriture posée par-dessus.
 void openFromNotification(String route) {
   if (route.startsWith('/ecrire/')) {
-    appRouter.go('/accueil');
+    appRouter.go(Routes.home);
     appRouter.push(route);
   } else {
     appRouter.go(route);

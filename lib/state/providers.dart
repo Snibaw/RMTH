@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide Family;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
@@ -141,17 +142,32 @@ final skippedQuestionsProvider = FutureProvider<Set<int>>((ref) async {
 
 /// Réactions, petits mots, fichiers et parentés : chargés à part, sans bloquer l'affichage du livre.
 class Social {
-  const Social({this.reactions = const [], this.comments = const [], this.media = const [], this.relations = const []});
+  Social({this.reactions = const [], this.comments = const [], this.media = const [], this.relations = const []});
 
   final List<Reaction> reactions;
   final List<PageComment> comments;
   final List<MediaItem> media;
   final List<Relation> relations;
 
-  List<Reaction> reactionsOn(int answerId) => reactions.where((r) => r.answerId == answerId).toList();
-  List<PageComment> commentsOn(int answerId) => comments.where((c) => c.answerId == answerId).toList();
-  List<MediaItem> mediaOf(int answerId) =>
-      media.where((m) => m.answerId == answerId).toList()..sort((a, b) => a.position.compareTo(b.position));
+  // Index par page, calculés une seule fois (avant : un parcours de toute la liste à chaque appel).
+  late final Map<int, List<Reaction>> _reactionsByPage = _group(reactions, (r) => r.answerId);
+  late final Map<int, List<PageComment>> _commentsByPage = _group(comments, (c) => c.answerId);
+  late final Map<int, List<MediaItem>> _mediaByPage = {
+    for (final e in _group(media, (m) => m.answerId).entries)
+      e.key: e.value..sort((a, b) => a.position.compareTo(b.position)),
+  };
+
+  static Map<int, List<T>> _group<T>(List<T> items, int Function(T) key) {
+    final map = <int, List<T>>{};
+    for (final item in items) {
+      (map[key(item)] ??= []).add(item);
+    }
+    return map;
+  }
+
+  List<Reaction> reactionsOn(int answerId) => _reactionsByPage[answerId] ?? const [];
+  List<PageComment> commentsOn(int answerId) => _commentsByPage[answerId] ?? const [];
+  List<MediaItem> mediaOf(int answerId) => _mediaByPage[answerId] ?? const [];
 
   String? relationOf(UserId me, UserId other) {
     for (final r in relations) {
@@ -160,6 +176,38 @@ class Social {
     return null;
   }
 }
+
+/// Réactions, petits mots et fichiers d'une seule page. Un widget qui regarde ce provider
+/// ne se redessine que si SA page a changé, pas à chaque réaction ailleurs dans le livre.
+class PageExtras {
+  const PageExtras({this.reactions = const [], this.comments = const [], this.media = const []});
+
+  final List<Reaction> reactions;
+  final List<PageComment> comments;
+  final List<MediaItem> media;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PageExtras &&
+      listEquals(other.reactions, reactions) &&
+      listEquals(other.comments, comments) &&
+      listEquals(other.media, media);
+
+  @override
+  int get hashCode => Object.hash(Object.hashAll(reactions), Object.hashAll(comments), Object.hashAll(media));
+}
+
+final pageExtrasProvider = Provider.family<PageExtras, int>((ref, answerId) {
+  return ref.watch(socialProvider.select((async) {
+    final social = async.valueOrNull;
+    if (social == null) return const PageExtras();
+    return PageExtras(
+      reactions: social.reactionsOn(answerId),
+      comments: social.commentsOn(answerId),
+      media: social.mediaOf(answerId),
+    );
+  }));
+});
 
 final socialProvider = FutureProvider<Social>((ref) async {
   await ref.watch(_userIdProvider.future);
@@ -240,12 +288,6 @@ final libraryProvider = FutureProvider<Library>((ref) async {
   );
 });
 
-/// Le livre d'un proche sans compte (B8), vu par un membre de sa famille qui l'écrit.
-final managedLibraryProvider = FutureProvider.family<Library, UserId>((ref, userId) async {
-  final library = await ref.watch(libraryProvider.future);
-  return library.asSeenBy(library.person(userId));
-});
-
 /// Rafraîchit les données qui bougent (tirer pour rafraîchir).
 Future<void> refreshBook(WidgetRef ref) async {
   // Tirer la page, c'est aussi renvoyer les pages écrites sans réseau.
@@ -307,10 +349,9 @@ class BookActions {
     int questionId,
     String text, {
     PageDetails details = const PageDetails(),
-    UserId? forUser,
     bool toldAloud = false,
   }) async {
-    final id = await _api.saveAnswer(questionId, text, details: details, forUser: forUser, toldAloud: toldAloud);
+    final id = await _api.saveAnswer(questionId, text, details: details, toldAloud: toldAloud);
     await _reload([answersProvider, serverDraftsProvider]);
     return id;
   }
@@ -324,7 +365,6 @@ class BookActions {
       page.questionId,
       page.text,
       details: page.details,
-      forUser: page.forUser,
       toldAloud: page.toldAloud,
     );
     final current = await _api.getMediaOf(id);
@@ -337,14 +377,13 @@ class BookActions {
     var position = current.where((m) => m.kind == MediaKind.photo).length;
     while (page.media.isNotEmpty) {
       final m = page.media.first;
-      final path = await _api.uploadFile(m.bytes, extension: m.extension, contentType: m.contentType, owner: page.forUser);
+      final path = await _api.uploadFile(m.bytes, extension: m.extension, contentType: m.contentType);
       await _api.addMedia(
         id,
         m.kind,
         path,
         durationMs: m.durationMs,
         position: m.kind == MediaKind.photo ? position++ : 0,
-        owner: page.forUser,
         caption: m.caption,
         takenYear: m.takenYear,
         waveform: m.waveform,
@@ -412,8 +451,8 @@ class BookActions {
     _ref.invalidate(socialProvider);
   }
 
-  Future<void> updateProfile(Map<String, Object?> fields, {UserId? forUser}) async {
-    await _api.updateProfile(fields, forUser: forUser);
+  Future<void> updateProfile(Map<String, Object?> fields) async {
+    await _api.updateProfile(fields);
     _ref.invalidate(sessionProvider);
     await _reload([familiesProvider]);
   }
@@ -429,17 +468,6 @@ class BookActions {
     return id;
   }
 
-  Future<UserId> createManagedBook(int familyId, String firstname, String lastname) async {
-    final id = await _api.createManagedBook(familyId, firstname, lastname);
-    await _reload([familiesProvider]);
-    return id;
-  }
-
-  Future<void> deleteManagedBook(UserId userId) async {
-    await _api.deleteManagedBook(userId);
-    await _reload([familiesProvider, answersProvider]);
-  }
-
   /// Efface toutes les pages du lecteur.
   Future<int> deleteAllMyAnswers() async {
     final count = await _api.deleteAllMyAnswers();
@@ -453,12 +481,8 @@ class BookActions {
     return message ?? 'Page mise à la corbeille : tu peux la récupérer pendant 30 jours.';
   }
 
-  Future<String?> rename(String firstname, String lastname, {UserId? forUser}) async {
-    if (forUser == null) return _ref.read(sessionProvider.notifier).rename(firstname, lastname);
-    final message = await _api.updateMe(firstname, lastname, forUser: forUser);
-    await _reload([familiesProvider]);
-    return message;
-  }
+  Future<String?> rename(String firstname, String lastname) =>
+      _ref.read(sessionProvider.notifier).rename(firstname, lastname);
 
   Future<String?> createFamily(String name) async {
     final message = await _api.createFamily(name);

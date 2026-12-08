@@ -17,6 +17,7 @@ import 'book_dialogs.dart';
 import 'book_page.dart';
 import 'book_rows.dart';
 import 'paper.dart';
+import '../../core/router/routes.dart';
 
 /// Préfixe des QR codes de famille (les cartes de lecteur n'en ont pas).
 const familyQrPrefix = 'RMTH-FAMILLE:';
@@ -97,7 +98,7 @@ Future<void> joinFamilyWithCode(BuildContext context, WidgetRef ref, {String? co
     );
     if (how == null || !context.mounted) return;
     if (how == 'scan') {
-      value = await context.push<String>('/scanner');
+      value = await context.push<String>(Routes.scanner);
       if (value == null || !context.mounted) return;
     }
   }
@@ -118,7 +119,7 @@ Future<void> joinFamilyWithCode(BuildContext context, WidgetRef ref, {String? co
     familyId = await ref.read(bookActionsProvider).joinWithCode(clean);
     return 'Bienvenue dans la famille !';
   });
-  if (ok && familyId != null && context.mounted) context.go('/familles/famille/$familyId');
+  if (ok && familyId != null && context.mounted) context.go(Routes.familyInTab(familyId!));
 }
 
 /// Écran ouvert par le lien d'invitation (https, qui redirige vers rmth://app/rejoindre/CODE).

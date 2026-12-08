@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'routes.dart';
 
 /// Ouvre les pages de détail dans l'onglet (marque-page) courant, pour garder la pile de chaque onglet.
 extension BookNavigation on BuildContext {
@@ -16,5 +17,5 @@ extension BookNavigation on BuildContext {
 
   void openReader(String userId) => push('$_branchRoot/lecteur/$userId');
 
-  Future<void> openWriter(int questionId) => push<void>('/ecrire/$questionId');
+  Future<void> openWriter(int questionId) => push<void>(Routes.write(questionId));
 }

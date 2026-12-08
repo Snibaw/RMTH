@@ -208,10 +208,24 @@ class _StoredImageState extends ConsumerState<StoredImage> {
         if (image == null) {
           return const ColoredBox(color: BookColors.line, child: Center(child: Icon(Icons.photo_outlined, color: BookColors.inkFaint)));
         }
-        return Image(
-          image: image,
-          fit: widget.fit,
-          errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, color: BookColors.inkFaint)),
+        // On décode la photo à la taille où elle s'affiche (vignette, avatar) et non en
+        // 1600 px : beaucoup moins de mémoire et un défilement plus doux.
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final ratio = MediaQuery.devicePixelRatioOf(context);
+            // « cover » recadre la photo : on garde 1,4 fois le plus grand côté pour qu'une
+            // photo 4:3 ou 3:2 reste nette une fois recadrée.
+            final side = math.max(
+              constraints.hasBoundedWidth ? constraints.maxWidth : 0.0,
+              constraints.hasBoundedHeight ? constraints.maxHeight : 0.0,
+            );
+            final width = widget.fit == BoxFit.cover && side > 0 && side < 1000 ? (side * ratio * 1.4).round() : null;
+            return Image(
+              image: ResizeImage.resizeIfNeeded(width, null, image),
+              fit: widget.fit,
+              errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, color: BookColors.inkFaint)),
+            );
+          },
         );
       },
     );

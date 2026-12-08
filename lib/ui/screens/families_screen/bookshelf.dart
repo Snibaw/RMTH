@@ -1,0 +1,529 @@
+part of '../families_screen.dart';
+
+// L'étagère des familles : dos de livres, serre-livres, planche en bois.
+
+/// Les familles rangées comme des livres sur une étagère en bois, avec serre-livres.
+class _Bookshelf extends ConsumerWidget {
+  const _Bookshelf({required this.library, required this.store, required this.fresh, required this.onCreate});
+
+  final Library library;
+  final LocalStore store;
+  final Set<int> fresh;
+  final VoidCallback onCreate;
+
+  static const _gap = 8.0;
+
+  /// Épaisseur du dos selon le nombre de pages : un volume neuf est fin, un volume riche est gros.
+  static double widthFor(int pages) => 44 + math.min(pages, 60) * 0.6;
+
+  List<Family> _ordered() {
+    final order = store.shelfOrder;
+    final list = [...library.families];
+    list.sort((a, b) {
+      final ia = order.indexOf(a.id);
+      final ib = order.indexOf(b.id);
+      return (ia < 0 ? 999 + a.id : ia).compareTo(ib < 0 ? 999 + b.id : ib);
+    });
+    return list;
+  }
+
+  void _move(Family family, int delta) {
+    final ids = _ordered().map((f) => f.id).toList();
+    final i = ids.indexOf(family.id);
+    final j = (i + delta).clamp(0, ids.length - 1);
+    if (i == j) return;
+    ids
+      ..removeAt(i)
+      ..insert(j, family.id);
+    store.setShelfOrder(ids);
+  }
+
+  Future<void> _peek(BuildContext context, Family family) async {
+    BookFeedback.light();
+    final pages = library.pagesInFamily(family.id);
+    final last = library.lastActivityIn(family.id);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: BookColors.paperLight,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(family.name, style: BookText.display(size: 26)),
+              const SizedBox(height: 4),
+              Text(
+                '${pluralize(family.members.length, 'membre')} · ${pluralize(pages, 'page')}'
+                '${last == null ? '' : ' · dernière page ${relativeFrenchDate(last)}'}',
+                style: BookText.caption(size: 15),
+              ),
+              const SizedBox(height: 16),
+              Text('Couleur du dos', style: BookText.label(size: 11.5, color: BookColors.inkSoft)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final (i, c) in spineChoices.indexed)
+                    Semantics(
+                      button: true,
+                      selected: spineColorOf(family, store) == c,
+                      label: 'Couleur ${i + 1}',
+                      child: GestureDetector(
+                        onTap: () {
+                          store.setSpineColor(family.id, c.toARGB32());
+                          Navigator.pop(context);
+                        },
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: c,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: spineColorOf(family, store) == c ? BookColors.gold : Colors.white,
+                              width: 3,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: () {
+                      _move(family, -1);
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(Icons.chevron_left_rounded),
+                    label: const Text('Ranger à gauche'),
+                  ),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: () {
+                      _move(family, 1);
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(Icons.chevron_right_rounded),
+                    label: const Text('Ranger à droite'),
+                  ),
+                ],
+              ),
+              Center(
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    context.openFamily(family.id);
+                  },
+                  icon: const Icon(Icons.menu_book_rounded),
+                  label: const Text('Ouvrir ce volume'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final families = _ordered();
+    final books = <(double, Widget)>[
+      for (final family in families)
+        (
+          widthFor(library.pagesInFamily(family.id)),
+          _Spine(
+            family: family,
+            pages: library.pagesInFamily(family.id),
+            color: spineColorOf(family, store),
+            hasNews: library
+                .latestAnswers(familyId: family.id, limit: 50)
+                .any((a) => a.userId != library.me.id && isNewAnswer(a, store)),
+            dropIn: fresh.contains(family.id),
+            onLongPress: () => _peek(context, family),
+          ),
+        ),
+      (54.0, _NewSpine(onTap: onCreate)),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth - 16 - 40;
+        final rows = <List<(double, Widget)>>[[]];
+        var used = 0.0;
+        for (final book in books) {
+          if (used + book.$1 + _gap > available && rows.last.isNotEmpty) {
+            rows.add([]);
+            used = 0;
+          }
+          rows.last.add(book);
+          used += book.$1 + _gap;
+        }
+        return Column(
+          children: [
+            for (var r = 0; r < rows.length; r++) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final book in rows[r]) Padding(padding: const EdgeInsets.only(right: _gap), child: book.$2),
+                    const Spacer(),
+                    // Serre-livres, et une petite bougie ou une plante quand il reste de la place.
+                    if (available - rows[r].fold<double>(0, (s, b) => s + b.$1 + _gap) > 70)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Text(r.isEven ? '🪴' : '🕯️',
+                            style: const TextStyle(fontSize: 34), textScaler: TextScaler.noScaling),
+                      ),
+                    const _Bookend(),
+                  ],
+                ),
+              ),
+              const ShelfBoard(),
+              const SizedBox(height: 26),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Bookend extends StatelessWidget {
+  const _Bookend();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 16,
+      height: 70,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF8E8A84), Color(0xFFBDB8B0), Color(0xFF7C7871)]),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 3, offset: const Offset(-1, 1))],
+      ),
+    );
+  }
+}
+
+class _Spine extends StatefulWidget {
+  const _Spine({
+    required this.family,
+    required this.pages,
+    required this.color,
+    required this.hasNews,
+    required this.dropIn,
+    required this.onLongPress,
+  });
+
+  final Family family;
+  final int pages;
+  final Color color;
+  final bool hasNews;
+  final bool dropIn;
+  final VoidCallback onLongPress;
+
+  @override
+  State<_Spine> createState() => _SpineState();
+}
+
+class _SpineState extends State<_Spine> with SingleTickerProviderStateMixin {
+  /// Le livre glisse vers l'avant puis s'ouvre au toucher.
+  late final AnimationController _pull = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
+
+  @override
+  void dispose() {
+    _pull.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open() async {
+    BookFeedback.tap();
+    if (BookMotion.full) await _pull.forward();
+    if (!mounted) return;
+    context.openFamily(widget.family.id);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (mounted) _pull.value = 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final family = widget.family;
+    final height = 150.0 + (family.id * 37) % 42;
+    final width = _Bookshelf.widthFor(widget.pages);
+    // Patine : un volume ancien a un cuir un peu passé et des coins plus arrondis.
+    final ageDays = daysSince(family.createdAt) ?? 0;
+    final wear = (ageDays / 365).clamp(0.0, 1.0);
+    final color = Color.lerp(widget.color, const Color(0xFF8A7B6A), wear * 0.25)!;
+    final gilt = Color.lerp(BookColors.goldLight, const Color(0xFFBFAF95), wear * 0.6)!;
+
+    Widget spine = Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(3 + wear * 5)),
+        gradient: LinearGradient(
+          colors: [
+            Color.lerp(color, Colors.black, 0.35)!,
+            Color.lerp(color, Colors.white, 0.1)!,
+            color,
+            Color.lerp(color, Colors.black, 0.4)!,
+          ],
+          stops: const [0, 0.3, 0.7, 1],
+        ),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 4, offset: const Offset(2, 0))],
+      ),
+      child: Column(
+        children: [
+          const SizedBox(height: 12),
+          _GoldBand(color: gilt),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: RotatedBox(
+                quarterTurns: 3,
+                child: Center(
+                  child: Text(
+                    family.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textScaler: TextScaler.noScaling,
+                    style: BookText.heading(size: 18, color: gilt),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          _GoldBand(color: gilt),
+          const SizedBox(height: 6),
+          Text(
+            '${widget.pages} p.',
+            textScaler: TextScaler.noScaling,
+            style: BookText.label(size: 9, color: gilt).copyWith(letterSpacing: 0.5),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+
+    spine = Hero(tag: 'family-${family.id}', child: Material(type: MaterialType.transparency, child: spine));
+
+    // Un livre avec des nouveautés dépasse un peu de l'étagère, avec un signet qui pointe.
+    final body = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        spine,
+        if (widget.hasNews)
+          Positioned(top: -16, left: width * 0.6, child: const BookmarkRibbon(height: 26, color: BookColors.rose)),
+      ],
+    );
+
+    Widget result = AnimatedBuilder(
+      animation: _pull,
+      child: body,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, -(widget.hasNews ? 8 : 0) - _pull.value * 14),
+        child: Transform.scale(scale: 1 + _pull.value * 0.06, child: child),
+      ),
+    );
+
+    if (widget.dropIn && BookMotion.full) {
+      result = TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.bounceOut,
+        builder: (context, v, child) => Transform.translate(offset: Offset(0, -120 * (1 - v)), child: child),
+        child: result,
+      );
+    }
+
+    return Semantics(
+      button: true,
+      label: 'Famille ${family.name}, ${widget.pages} pages${widget.hasNews ? ', avec des nouveautés' : ''}',
+      hint: 'Appui long pour plus d\'options',
+      child: GestureDetector(onTap: _open, onLongPress: widget.onLongPress, child: result),
+    );
+  }
+}
+
+class _GoldBand extends StatelessWidget {
+  const _GoldBand({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(height: 1.2, color: color.withValues(alpha: 0.8)),
+        const SizedBox(height: 3),
+        Container(height: 1.2, color: color.withValues(alpha: 0.8)),
+      ],
+    );
+  }
+}
+
+class _NewSpine extends StatelessWidget {
+  const _NewSpine({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Créer une famille',
+      child: GestureDetector(
+        onTap: onTap,
+        child: CustomPaint(
+          painter: _DashedBorderPainter(),
+          child: SizedBox(
+            width: 54,
+            height: 160,
+            child: Column(
+              children: [
+                const SizedBox(height: 14),
+                const Icon(Icons.add_rounded, color: BookColors.inkSoft),
+                Expanded(
+                  child: RotatedBox(
+                    quarterTurns: 3,
+                    child: Center(
+                      child: Text(
+                        'Nouvelle famille',
+                        maxLines: 1,
+                        textScaler: TextScaler.noScaling,
+                        style: BookText.caption(size: 15),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = BookColors.inkFaint
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(3)));
+    for (final metric in path.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 9) {
+        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter oldDelegate) => false;
+}
+
+/// Planche de l'étagère, avec son veinage (aussi sous les auteurs d'une famille).
+class ShelfBoard extends StatelessWidget {
+  const ShelfBoard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 14,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(2),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 8, offset: const Offset(0, 5))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(2),
+        child: CustomPaint(painter: _WoodPainter(), size: const Size(double.infinity, 14)),
+      ),
+    );
+  }
+}
+
+class _WoodPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF9A6B45), Color(0xFF6E4429), Color(0xFF4F2F1C)],
+        ).createShader(rect),
+    );
+    final random = math.Random(5);
+    final grain = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.7;
+    for (var i = 0; i < 9; i++) {
+      final y = random.nextDouble() * size.height;
+      grain.color = const Color(0xFF3E2414).withValues(alpha: 0.18 + random.nextDouble() * 0.15);
+      final path = Path()..moveTo(0, y);
+      for (var x = 0.0; x < size.width; x += 40) {
+        path.quadraticBezierTo(
+            x + 20, y + (random.nextDouble() - 0.5) * 3, x + 40, y + (random.nextDouble() - 0.5) * 2);
+      }
+      canvas.drawPath(path, grain);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WoodPainter oldDelegate) => false;
+}
+
+class _ReaderNumberNote extends StatelessWidget {
+  const _ReaderNumberNote({required this.me});
+
+  final Person me;
+
+  @override
+  Widget build(BuildContext context) {
+    return PaperSheet(
+      padding: const EdgeInsets.fromLTRB(18, 12, 8, 12),
+      child: Row(
+        children: [
+          const Icon(Icons.badge_outlined, color: BookColors.gold),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                style: BookText.body(size: 15, color: BookColors.inkSoft),
+                children: [
+                  const TextSpan(text: 'Ton code lecteur est '),
+                  TextSpan(
+                    text: me.readerCode,
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: BookColors.ink),
+                  ),
+                  const TextSpan(text: '. Donne-le à un proche (ou montre-lui ta carte) pour qu\'il t\'invite.'),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Copier le code',
+            icon: const Icon(Icons.copy_rounded, size: 20, color: BookColors.inkSoft),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: me.readerCode));
+              showBookToast('Code copié.');
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}

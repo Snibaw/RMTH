@@ -12,6 +12,7 @@ import 'package:workmanager/workmanager.dart';
 import '../../data/models/json.dart';
 import '../../state/settings.dart';
 import '../../data/rmth_api.dart';
+import '../utils/app_log.dart';
 
 /// Notifications locales :
 /// - le rappel quotidien, une fois par jour à l'heure choisie, tant que le souvenir du jour n'est pas écrit ;
@@ -63,7 +64,7 @@ abstract final class Reminders {
       if (launch?.didNotificationLaunchApp ?? false) launchRoute = launch!.notificationResponse?.payload;
       await Workmanager().initialize(familyWatcherDispatcher);
     } catch (e) {
-      debugPrint('Notifications indisponibles : $e');
+      AppLog.warn('Notifications indisponibles', e);
     }
   }
 
@@ -138,14 +139,14 @@ abstract final class Reminders {
           _familyTask,
           _familyTask,
           frequency: const Duration(hours: 1),
-          constraints: Constraints(networkType: NetworkType.connected),
+          constraints: Constraints(networkType: NetworkType.connected, requiresBatteryNotLow: true),
           existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
         );
       } else {
         await Workmanager().cancelByUniqueName(_familyTask);
       }
     } catch (e) {
-      debugPrint('Surveillance de la famille indisponible : $e');
+      AppLog.warn('Surveillance de la famille indisponible', e);
     }
   }
 
@@ -170,6 +171,12 @@ abstract final class Reminders {
         ? const AppSettings()
         : AppSettings.fromJson(jsonDecode(settingsRaw) as Map<String, dynamic>);
     if (!settings.wantsBackgroundChecks) return;
+    // Économie de batterie et de requêtes : rien la nuit, et rien si l'app vient d'être
+    // ouverte (elle a déjà tout rechargé, l'utilisateur a vu les nouvelles pages).
+    final now = DateTime.now();
+    if (now.hour >= 22 || now.hour < 8) return;
+    final lastVisit = prefs.getInt('lastVisit');
+    if (lastVisit != null && now.millisecondsSinceEpoch - lastVisit < const Duration(minutes: 45).inMilliseconds) return;
 
     // La session Supabase gardée par l'app est relue au démarrage du client.
     await RmthApi.init();
@@ -204,7 +211,6 @@ abstract final class Reminders {
     }
     String who(String id) => names[id] ?? 'Un de tes proches';
 
-    final now = DateTime.now();
     if (settings.familyNotify) {
       final since = DateTime.tryParse(prefs.getString(lastCheckKey) ?? '');
       await markAllSeen(prefs);
@@ -350,7 +356,7 @@ void familyWatcherDispatcher() {
     try {
       await Reminders.checkFamilyPages();
     } catch (e) {
-      debugPrint('Pages des proches : $e');
+      AppLog.warn('Pages des proches', e);
     }
     return true;
   });

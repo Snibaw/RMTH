@@ -11,6 +11,8 @@ import '../core/api/api_exception.dart';
 import '../data/models/models.dart';
 import 'local_store.dart';
 import 'providers.dart';
+import '../core/utils/app_log.dart';
+import '../core/limits.dart';
 
 /// Photo ou enregistrement ajouté pendant l'écriture, envoyé avec la page.
 class PendingMedia {
@@ -76,7 +78,6 @@ class PageToSend {
     required this.details,
     required this.toldAloud,
     required this.media,
-    this.forUser,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
@@ -84,13 +85,12 @@ class PageToSend {
   final String text;
   final PageDetails details;
   final bool toldAloud;
-  final UserId? forUser;
 
   /// Ce qui reste à envoyer : chaque fichier envoyé est retiré de la liste.
   final List<PendingMedia> media;
   final DateTime createdAt;
 
-  String get key => '${forUser ?? ''}:$questionId';
+  String get key => '$questionId';
 }
 
 /// Pages enregistrées sans réseau : elles attendent sur le téléphone et partent toutes seules
@@ -113,10 +113,10 @@ class Outbox extends ChangeNotifier {
 
   bool get isEmpty => _pages.isEmpty;
 
-  /// Page en attente pour cette question (dans mon livre, ou celui d'un proche).
-  PageToSend? pendingFor(int questionId, {UserId? forUser}) {
+  /// Page en attente pour cette question.
+  PageToSend? pendingFor(int questionId) {
     for (final p in _pages) {
-      if (p.questionId == questionId && p.forUser == forUser) return p;
+      if (p.questionId == questionId) return p;
     }
     return null;
   }
@@ -134,6 +134,8 @@ class Outbox extends ChangeNotifier {
       try {
         for (final e in jsonDecode(raw) as List) {
           final m = Map<String, dynamic>.from(e as Map);
+          // Ancienne page pour le livre d'un proche : cette fonction n'existe plus.
+          if (m['for'] != null) continue;
           final media = <PendingMedia>[];
           for (final f in (m['media'] as List? ?? const [])) {
             final item = await PendingMedia.fromJson(Map<String, dynamic>.from(f as Map));
@@ -144,13 +146,12 @@ class Outbox extends ChangeNotifier {
             text: m['text'] as String? ?? '',
             details: PageDetails.fromJson(Map<String, dynamic>.from(m['details'] as Map? ?? const {})),
             toldAloud: m['voice'] == true,
-            forUser: m['for'] as String?,
             media: media,
             createdAt: DateTime.tryParse(m['at'] as String? ?? ''),
           ));
         }
       } catch (e) {
-        debugPrint('File d\'attente illisible : $e');
+        AppLog.warn('File d\'attente illisible', e);
       }
     }
     _loaded = true;
@@ -178,7 +179,6 @@ class Outbox extends ChangeNotifier {
         'text': p.text,
         'details': p.details.toJson(),
         'voice': p.toldAloud,
-        'for': p.forUser,
         'media': media,
         'at': p.createdAt.toIso8601String(),
       });
@@ -204,9 +204,9 @@ class Outbox extends ChangeNotifier {
   }
 
   /// Retire la page en attente pour cette question (remplacée par une page enregistrée, ou effacée).
-  Future<void> remove(int questionId, {UserId? forUser}) async {
+  Future<void> remove(int questionId) async {
     final before = _pages.length;
-    _pages.removeWhere((p) => p.questionId == questionId && p.forUser == forUser);
+    _pages.removeWhere((p) => p.questionId == questionId);
     if (_pages.length == before) return;
     await _save();
     _arm();
@@ -216,7 +216,7 @@ class Outbox extends ChangeNotifier {
   void _arm() {
     _timer?.cancel();
     if (_pages.isEmpty) return;
-    _timer = Timer.periodic(const Duration(seconds: 45), (_) => flush());
+    _timer = Timer.periodic(Limits.outboxRetry, (_) => flush());
   }
 
   /// Essaie d'envoyer les pages en attente ; renvoie le nombre de pages parties.
@@ -231,14 +231,12 @@ class Outbox extends ChangeNotifier {
           await _ref.read(bookActionsProvider).savePage(page);
           _pages.remove(page);
           sent++;
-          if (page.forUser == null) {
-            _ref.read(localStoreProvider).clearDraft(page.questionId);
-            _ref.read(apiProvider).saveDraft(page.questionId, '').catchError((_) {});
-          }
+          _ref.read(localStoreProvider).clearDraft(page.questionId);
+          _ref.read(apiProvider).saveDraft(page.questionId, '').catchError((_) {});
         } on ApiException catch (e) {
           if (e.isNetwork) break; // toujours pas de réseau : on réessaiera plus tard
           // Refus du serveur (page trop longue, droits…) : on ne la renverra pas en boucle.
-          debugPrint('Page en attente refusée : $e');
+          AppLog.warn('Page en attente refusée', e);
           _pages.remove(page);
         }
       }

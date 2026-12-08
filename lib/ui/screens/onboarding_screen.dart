@@ -13,6 +13,7 @@ import '../widgets/book_dialogs.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
 import '../widgets/papy.dart';
+import '../../core/router/routes.dart';
 
 /// Accueil de bienvenue : trois pages qu'on tourne, puis la connexion Google.
 /// Un compte connu retrouve son livre ; un nouveau confirme son prénom et son nom (pré-remplis par Google).
@@ -119,7 +120,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     await _askNotifications();
     if (!mounted) return;
     setState(() => _saving = false);
-    context.go('/accueil');
+    context.go(Routes.home);
   }
 
   /// Le rappel quotidien est actif par défaut : on demande l'autorisation d'envoyer des notifications.

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../core/theme/book_theme.dart';
 
@@ -46,21 +47,42 @@ class DustLayer extends StatefulWidget {
 }
 
 class _DustLayerState extends State<DustLayer> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(seconds: 40))
-    ..repeat();
+  // Une poussière lente n'a pas besoin de 60 images par seconde : on ne redessine
+  // qu'environ 15 fois par seconde, et jamais quand l'écran est caché (TickerMode).
+  static const _cycle = Duration(seconds: 40);
+  static const _step = Duration(milliseconds: 66);
+
+  final _progress = ValueNotifier<double>(0);
+  late final Ticker _ticker = createTicker(_onTick);
+  Duration _lastPaint = Duration.zero;
+
+  void _onTick(Duration elapsed) {
+    if (elapsed - _lastPaint < _step) return;
+    _lastPaint = elapsed;
+    _progress.value = (elapsed.inMilliseconds % _cycle.inMilliseconds) / _cycle.inMilliseconds;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final run = BookMotion.full && !MediaQuery.disableAnimationsOf(context);
+    if (run && !_ticker.isActive) _ticker.start();
+    if (!run && _ticker.isActive) _ticker.stop();
+  }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _ticker.dispose();
+    _progress.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!BookMotion.full) return const SizedBox.shrink();
+    if (!BookMotion.full || MediaQuery.disableAnimationsOf(context)) return const SizedBox.shrink();
     return IgnorePointer(
       child: RepaintBoundary(
-        child: CustomPaint(painter: _DustPainter(_controller), size: Size.infinite),
+        child: CustomPaint(painter: _DustPainter(_progress), size: Size.infinite),
       ),
     );
   }
@@ -69,14 +91,14 @@ class _DustLayerState extends State<DustLayer> with SingleTickerProviderStateMix
 class _DustPainter extends CustomPainter {
   _DustPainter(this.animation) : super(repaint: animation);
 
-  final Animation<double> animation;
+  final ValueNotifier<double> animation;
 
   @override
   void paint(Canvas canvas, Size size) {
     final random = math.Random(7);
     final t = animation.value * 2 * math.pi;
     final paint = Paint();
-    for (var i = 0; i < 18; i++) {
+    for (var i = 0; i < 14; i++) {
       final baseX = random.nextDouble() * size.width;
       final baseY = random.nextDouble() * size.height * 0.7;
       final speed = 1 + random.nextInt(3);

@@ -19,6 +19,7 @@ import '../widgets/book_page.dart';
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/profile_features.dart';
+import '../../core/router/routes.dart';
 
 /// Profil du lecteur courant ([userId] nul) ou d'un membre de la famille.
 class ProfileScreen extends ConsumerWidget {
@@ -47,8 +48,8 @@ class ProfileScreen extends ConsumerWidget {
               person: person,
               isMe: isMe,
               onRename: isMe ? () => renameMe(context, ref) : null,
-              onSettings: isMe ? () => context.push('/reglages') : null,
-              onCard: isMe ? () => context.push('/carte') : null,
+              onSettings: isMe ? () => context.push(Routes.settings) : null,
+              onCard: isMe ? () => context.push(Routes.readerCard) : null,
               onAvatar: isMe ? () => editAvatar(context, ref) : null,
             ),
             if (!isMe) ProfileActions(person: person, library: library),

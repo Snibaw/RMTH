@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../../data/rmth_api.dart';
 import 'book_feedback.dart';
+import '../utils/app_log.dart';
 
 /// Sons choisis dans le banc d'essai : rangés dans le bucket public « sounds » de Supabase,
 /// téléchargés une fois sur le téléphone, puis joués à la place des sons livrés avec l'app.
@@ -52,7 +52,7 @@ abstract final class SoundBank {
         if (local.isNotEmpty) files[sound] = local;
       }
     } catch (e) {
-      debugPrint('Sons du banc d\'essai non chargés : $e');
+      AppLog.warn('Sons du banc d\'essai non chargés', e);
     }
     await BookFeedback.useRemote(files);
   }
