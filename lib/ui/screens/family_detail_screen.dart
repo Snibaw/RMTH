@@ -530,7 +530,7 @@ class _AuthorsStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 128,
+      height: 160,
       child: ListView(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
@@ -539,6 +539,7 @@ class _AuthorsStrip extends StatelessWidget {
             _Portrait(
               label: member.firstname.isNotEmpty ? member.firstname : member.displayName,
               caption: pluralize(library.pagesWrittenBy(member.id), 'page'),
+              pages: library.pagesWrittenBy(member.id),
               selected: member.id == selected,
               dimmed: selected != null && member.id != selected,
               onTap: () => onSelect(member.id),
@@ -575,10 +576,15 @@ class _Portrait extends StatelessWidget {
     required this.dimmed,
     required this.onTap,
     required this.child,
+    this.pages,
   });
 
   final String label;
   final String caption;
+
+  /// Pages écrites : une pile de feuillets sous le portrait, qui s'épaissit avec elles.
+  /// (Pas de « livre » par personne : le livre, c'est celui de la famille.)
+  final int? pages;
   final bool selected;
   final bool dimmed;
   final VoidCallback onTap;
@@ -606,7 +612,16 @@ class _Portrait extends StatelessWidget {
                 ),
                 child: child,
               ),
-              const SizedBox(height: 4),
+              SizedBox(
+                height: 30,
+                child: pages == null
+                    ? null
+                    : Align(
+                        alignment: Alignment.bottomCenter,
+                        child: CustomPaint(size: const Size(56, 30), painter: _SheetStackPainter(pages!)),
+                      ),
+              ),
+              const SizedBox(height: 2),
               Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BookText.body(size: 14.5).copyWith(fontWeight: FontWeight.w600)),
               Text(caption, maxLines: 1, style: BookText.caption(size: 12.5)),
             ],
@@ -615,6 +630,46 @@ class _Portrait extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Pile de feuillets : une feuille pour environ trois pages écrites (14 au plus), posées un peu
+/// de travers, la plus haute en dernier.
+class _SheetStackPainter extends CustomPainter {
+  _SheetStackPainter(this.pages);
+
+  final int pages;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sheets = pages == 0 ? 0 : (pages / 3).ceil().clamp(1, 14);
+    final fill = Paint()..color = BookColors.paperLight;
+    final edge = Paint()
+      ..color = BookColors.leather.withValues(alpha: 0.6)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    if (sheets == 0) {
+      // Personne n'a encore écrit : une seule feuille en pointillés.
+      final y = size.height - 3;
+      for (var x = 8.0; x < size.width - 8; x += 5) {
+        canvas.drawLine(Offset(x, y), Offset(x + 2.5, y), edge);
+      }
+      return;
+    }
+    for (var i = 0; i < sheets; i++) {
+      final y = size.height - 3 - i * 2.0;
+      final shift = (i % 3 - 1) * 1.6;
+      final rect = RRect.fromLTRBR(6 + shift, y - 2.2, size.width - 6 + shift, y, const Radius.circular(0.8));
+      canvas.drawRRect(rect, fill);
+      canvas.drawRRect(rect, edge);
+    }
+    // Un petit trait d'encre sur la feuille du dessus.
+    final top = size.height - 3 - (sheets - 1) * 2.0;
+    canvas.drawLine(Offset(14, top - 1.1), Offset(size.width - 18, top - 1.1),
+        Paint()..color = BookColors.inkFaint.withValues(alpha: 0.6)..strokeWidth = 0.8);
+  }
+
+  @override
+  bool shouldRepaint(_SheetStackPainter old) => old.pages != pages;
 }
 
 class _MemberRow extends StatelessWidget {
