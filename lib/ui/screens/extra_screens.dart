@@ -14,6 +14,7 @@ import '../widgets/book_page.dart';
 import '../widgets/book_rows.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
+import '../../core/router/routes.dart';
 
 // ---------------------------------------------------------------------------
 // Corbeille (A5)
@@ -170,7 +171,7 @@ class ActivityTile extends StatelessWidget {
       onTap: event.questionId != null
           ? () => context.openQuestion(event.questionId!)
           : event.kind == 'invitation'
-              ? () => context.go('/familles')
+              ? () => context.go(Routes.families)
               : null,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),

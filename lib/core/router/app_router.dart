@@ -22,6 +22,7 @@ import '../../ui/screens/shell_screen.dart';
 import '../../ui/screens/write_screen.dart';
 import 'keys.dart';
 import 'page_turn.dart';
+import 'routes.dart';
 
 int _id(GoRouterState state, String key) => int.tryParse(state.pathParameters[key] ?? '') ?? -1;
 
@@ -73,31 +74,31 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
   },
   routes: [
     GoRoute(
-      path: '/bienvenue',
+      path: Routes.welcome,
       pageBuilder: (context, state) => pageTurnPage(state, const OnboardingScreen()),
     ),
     GoRoute(
-      path: '/reglages',
+      path: Routes.settings,
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, const SettingsScreen()),
     ),
     GoRoute(
-      path: '/signalements',
+      path: Routes.reports,
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, const AdminScreen()),
     ),
     GoRoute(
-      path: '/sons',
+      path: Routes.soundBench,
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, const SoundBenchScreen()),
     ),
     GoRoute(
-      path: '/a-propos',
+      path: Routes.about,
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, const AboutScreen()),
     ),
     GoRoute(
-      path: '/corbeille',
+      path: Routes.trash,
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, const TrashScreen()),
     ),
@@ -107,12 +108,12 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       pageBuilder: (context, state) => pageTurnPage(state, JoinFamilyScreen(code: state.pathParameters['code']!)),
     ),
     GoRoute(
-      path: '/carte',
+      path: Routes.readerCard,
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, const ReaderCardScreen()),
     ),
     GoRoute(
-      path: '/scanner',
+      path: Routes.scanner,
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const ScanScreen(),
     ),

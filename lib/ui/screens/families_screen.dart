@@ -20,6 +20,7 @@ import '../widgets/family_features.dart';
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
+import '../../core/router/routes.dart';
 
 /// Couleurs proposées pour le dos d'un volume (gardées sur le téléphone).
 const spineChoices = [
@@ -108,7 +109,7 @@ class _FamiliesScreenState extends ConsumerState<FamiliesScreen> {
               runSpacing: 6,
               children: [
                 FilledButton.tonal(
-                  onPressed: () => context.push('/familles/activite'),
+                  onPressed: () => context.push(Routes.familyActivity),
                   child: Text(_newCount(ref) == 0 ? 'Quoi de neuf ?' : 'Quoi de neuf ? (${_newCount(ref)})'),
                 ),
                 OutlinedButton.icon(

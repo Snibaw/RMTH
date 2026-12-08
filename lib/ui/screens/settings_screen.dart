@@ -22,6 +22,7 @@ import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/book_rows.dart';
 import '../widgets/ornaments.dart';
+import '../../core/router/routes.dart';
 
 export '../../core/app_info.dart' show appVersion;
 
@@ -69,7 +70,7 @@ class SettingsScreen extends ConsumerWidget {
             icon: Icons.qr_code_2_rounded,
             title: 'Ma carte de lecteur',
             subtitle: me == null ? null : 'Code ${me.readerCode} : QR code, partage, copie à garder',
-            onTap: () => context.push('/carte'),
+            onTap: () => context.push(Routes.readerCard),
           ),
           _Tile(
             icon: Icons.cloud_done_outlined,
@@ -177,13 +178,13 @@ class SettingsScreen extends ConsumerWidget {
               icon: Icons.flag_outlined,
               title: 'Signalements',
               subtitle: 'Petits mots signalés, plantages et place utilisée',
-              onTap: () => context.push('/signalements'),
+              onTap: () => context.push(Routes.reports),
             ),
             _Tile(
               icon: Icons.graphic_eq_rounded,
               title: 'Banc d\'essai des sons',
               subtitle: 'Écouter et choisir les sons du livre et la voix du papy, pour toute la famille',
-              onTap: () => context.push('/sons'),
+              onTap: () => context.push(Routes.soundBench),
             ),
           ],
 
@@ -212,7 +213,7 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: library == null || library.trash.isEmpty
                 ? 'Les pages effacées y restent 30 jours'
                 : '${library.trash.length} page(s) récupérable(s)',
-            onTap: () => context.push('/corbeille'),
+            onTap: () => context.push(Routes.trash),
           ),
           _Tile(
             icon: Icons.download_rounded,
@@ -230,7 +231,7 @@ class SettingsScreen extends ConsumerWidget {
             icon: Icons.info_outline_rounded,
             title: 'À propos',
             subtitle: 'Confidentialité, conditions d\'utilisation, contact',
-            onTap: () => context.push('/a-propos'),
+            onTap: () => context.push(Routes.about),
           ),
           _Tile(
             icon: Icons.delete_sweep_outlined,
@@ -315,7 +316,7 @@ Future<void> signOut(BuildContext context, WidgetRef ref) async {
   await ref.read(sessionProvider.notifier).signOut();
   await ref.read(localStoreProvider).clearReaderData();
   retryEverything(ref);
-  if (context.mounted) context.go('/bienvenue');
+  if (context.mounted) context.go(Routes.welcome);
 }
 
 /// Télécharger toutes ses données (fichier JSON partagé).
@@ -355,7 +356,7 @@ Future<void> deleteMyAccount(BuildContext context, WidgetRef ref) async {
     retryEverything(ref);
     return 'Ton compte a été supprimé.';
   });
-  if (ok && context.mounted) context.go('/bienvenue');
+  if (ok && context.mounted) context.go(Routes.welcome);
 }
 
 /// Envoyer une idée ou signaler un souci.

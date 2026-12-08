@@ -19,6 +19,7 @@ import '../widgets/book_page.dart';
 import '../widgets/family_features.dart';
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
+import '../../core/router/routes.dart';
 
 class FamilyDetailScreen extends ConsumerStatefulWidget {
   const FamilyDetailScreen({super.key, required this.familyId});
@@ -76,7 +77,7 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
     }
     String? code;
     if (how == 'scan') {
-      code = await context.push<String>('/scanner');
+      code = await context.push<String>(Routes.scanner);
     } else {
       code = await _askCode();
     }
@@ -220,7 +221,7 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                     ? null
                     : () {
                         BookFeedback.play(BookSound.bookOpen);
-                        context.push('/livre/${family.id}');
+                        context.push(Routes.familyBook(family.id));
                       },
                 icon: const Icon(Icons.auto_stories_rounded),
                 label: const Text('Ouvrir le livre'),
