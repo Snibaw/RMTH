@@ -196,6 +196,8 @@ class PseudoTextLoader extends StatefulWidget {
 
 class _PseudoTextLoaderState extends State<PseudoTextLoader> with SingleTickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  late final Animation<double> _opacity =
+      _pulse.drive(CurveTween(curve: Curves.easeInOut)).drive(Tween(begin: 0.45, end: 0.85));
 
   @override
   void initState() {
@@ -214,10 +216,10 @@ class _PseudoTextLoaderState extends State<PseudoTextLoader> with SingleTickerPr
     final widths = [0.35, 0.8, 1.0, 0.95, 0.6, 0.0, 1.0, 0.92, 0.97, 0.4, 0.0, 0.88, 1.0, 0.7];
     return Semantics(
       label: 'Chargement du livre',
-      child: AnimatedBuilder(
-        animation: _pulse,
-        builder: (context, _) => Opacity(
-          opacity: 0.45 + 0.4 * Curves.easeInOut.transform(_pulse.value),
+      // FadeTransition : seule l'opacité change à chaque image, les lignes ne sont pas reconstruites.
+      child: FadeTransition(
+        opacity: _opacity,
+        child: RepaintBoundary(
           child: LayoutBuilder(
             builder: (context, constraints) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,

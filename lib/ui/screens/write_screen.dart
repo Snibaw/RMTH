@@ -511,7 +511,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       for (var i = 0; i < 3; i++) _writingPrompts[(question.id.abs() * 3 + i * 4) % _writingPrompts.length],
     ];
     final existing = library.myAnswerFor(question.id);
-    final savedMedia = existing == null ? const <MediaItem>[] : ref.watch(socialProvider).valueOrNull?.mediaOf(existing.id) ?? const [];
+    final savedMedia = existing == null ? const <MediaItem>[] : ref.watch(pageExtrasProvider(existing.id)).media;
 
     return PopScope(
       canPop: _allowPop || (!_dirty && !_saving),

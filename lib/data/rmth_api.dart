@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show VoidCallback;
+import 'package:flutter/foundation.dart' show VoidCallback, compute;
 import 'package:flutter/services.dart' show Uint8List;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -115,6 +115,18 @@ class RmthApi {
     return ApiException.server(e.toString());
   }
 
+  // Les grosses copies (pages du livre, catalogue) sont codées et décodées hors du fil
+  // principal, pour ne pas figer l'écran au démarrage quand le livre grossit.
+  static const _bigJson = 64 * 1024;
+
+  static Future<Object?> _decode(String text) =>
+      text.length > _bigJson ? compute(_jsonDecode, text) : Future.value(jsonDecode(text));
+
+  static Future<String> _encode(Object? json) async {
+    final small = json is! List || json.length < 200;
+    return small ? jsonEncode(json) : compute(_jsonEncode, json);
+  }
+
   /// Lecture avec copie locale : [fetch] renvoie des données JSON (listes ou objets).
   Future<T> _read<T>(String key, Future<Object?> Function() fetch, T Function(Object? json) parse) async {
     final cache = _cache;
@@ -122,13 +134,13 @@ class RmthApi {
     final cached = cache?.getString(cacheKey);
     try {
       final json = await _guard(fetch, silent: cached != null);
-      await cache?.setString(cacheKey, jsonEncode(json));
+      await cache?.setString(cacheKey, await _encode(json));
       onOnline?.call();
       return parse(json);
     } on ApiException catch (e) {
       if (!e.isNetwork || cached == null) rethrow;
       onOffline?.call();
-      return parse(jsonDecode(cached));
+      return parse(await _decode(cached));
     }
   }
 
@@ -376,7 +388,7 @@ class RmthApi {
     final cache = _cache;
     final cached = cache?.getString('cache_$key');
     if (version.isNotEmpty && cached != null && cache?.getString('catalog_version_$key') == version) {
-      return parse(jsonDecode(cached));
+      return parse(await _decode(cached));
     }
     final result = await _read(key, fetch, parse);
     if (version.isNotEmpty) await cache?.setString('catalog_version_$key', version);
@@ -465,7 +477,7 @@ class RmthApi {
     List<Json> cached = const [];
     if (cachedText != null) {
       try {
-        cached = [for (final r in asJsonList(jsonDecode(cachedText))) r];
+        cached = [for (final r in asJsonList(await _decode(cachedText))) r];
       } catch (e) {
         AppLog.warn('Copie locale des pages illisible', e);
       }
@@ -910,3 +922,6 @@ class AdminStats {
 
   double get usedShare => usedBytes / freeBytes;
 }
+
+Object? _jsonDecode(String text) => jsonDecode(text);
+String _jsonEncode(Object? json) => jsonEncode(json);

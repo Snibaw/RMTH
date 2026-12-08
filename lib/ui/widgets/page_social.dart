@@ -64,9 +64,9 @@ class PageSocial extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final social = ref.watch(socialProvider).valueOrNull ?? const Social();
-    final reactions = social.reactionsOn(answer.id);
-    final comments = social.commentsOn(answer.id);
+    final extras = ref.watch(pageExtrasProvider(answer.id));
+    final reactions = extras.reactions;
+    final comments = extras.comments;
     final me = library.me.id;
     final mine = reactions.where((r) => r.userId == me).firstOrNull;
     final isAuthor = answer.userId == me;
@@ -280,7 +280,7 @@ class AnswerMedia extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final items = ref.watch(socialProvider).valueOrNull?.mediaOf(answerId) ?? const [];
+    final items = ref.watch(pageExtrasProvider(answerId)).media;
     return PageMedia(items: items);
   }
 }

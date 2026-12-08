@@ -549,6 +549,13 @@ class Reaction {
   final int answerId;
   final UserId userId;
   final ReactionKind kind;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Reaction && other.answerId == answerId && other.userId == userId && other.kind == kind;
+
+  @override
+  int get hashCode => Object.hash(answerId, userId, kind);
 }
 
 /// Petit mot sous une page, ou « ma version » du souvenir.
@@ -577,6 +584,13 @@ class PageComment {
   final String text;
   final bool isVersion;
   final DateTime? createdAt;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PageComment && other.id == id && other.text == text && other.isVersion == isVersion;
+
+  @override
+  int get hashCode => Object.hash(id, text, isVersion);
 }
 
 enum MediaKind { photo, audio }
@@ -623,6 +637,20 @@ class MediaItem {
 
   /// Forme de l'onde d'un enregistrement (0 à 100), pour le lecteur.
   final List<int>? waveform;
+
+  /// Deux fichiers sont égaux s'ils ont le même id, la même place et la même légende
+  /// (permet de ne redessiner une page que si ses fichiers ont changé).
+  @override
+  bool operator ==(Object other) =>
+      other is MediaItem &&
+      other.id == id &&
+      other.path == path &&
+      other.position == position &&
+      other.caption == caption &&
+      other.takenYear == takenYear;
+
+  @override
+  int get hashCode => Object.hash(id, path, position, caption, takenYear);
 }
 
 /// Pack thématique de questions.
