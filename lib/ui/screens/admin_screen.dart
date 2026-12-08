@@ -14,6 +14,7 @@ import '../widgets/ornaments.dart';
 final _reportsProvider = FutureProvider.autoDispose<List<AdminReport>>((ref) => ref.watch(apiProvider).adminReports());
 final _crashesProvider = FutureProvider.autoDispose<List<CrashReport>>((ref) => ref.watch(apiProvider).adminCrashes());
 final _statsProvider = FutureProvider.autoDispose<AdminStats>((ref) => ref.watch(apiProvider).adminStats());
+final _usageProvider = FutureProvider.autoDispose<List<AccountUsage>>((ref) => ref.watch(apiProvider).adminUsage());
 final _feedbackProvider =
     FutureProvider.autoDispose<List<FeedbackMessage>>((ref) => ref.watch(apiProvider).adminFeedback());
 final _alertsProvider = FutureProvider.autoDispose<List<SecurityAlert>>((ref) => ref.watch(apiProvider).adminAlerts());
@@ -34,6 +35,7 @@ class AdminScreen extends ConsumerWidget {
     final stats = ref.watch(_statsProvider).valueOrNull;
     final alerts = ref.watch(_alertsProvider).valueOrNull ?? const <SecurityAlert>[];
     final feedback = ref.watch(_feedbackProvider);
+    final usage = ref.watch(_usageProvider).valueOrNull ?? const <AccountUsage>[];
 
     Future<void> refresh() async {
       ref.invalidate(_reportsProvider);
@@ -41,6 +43,7 @@ class AdminScreen extends ConsumerWidget {
       ref.invalidate(_statsProvider);
       ref.invalidate(_alertsProvider);
       ref.invalidate(_feedbackProvider);
+      ref.invalidate(_usageProvider);
     }
 
     final open = reports.valueOrNull?.where((r) => r.isOpen).toList() ?? const <AdminReport>[];
@@ -52,6 +55,25 @@ class AdminScreen extends ConsumerWidget {
         onRefresh: refresh,
         children: [
           if (stats != null) _StorageCard(stats: stats),
+          if (usage.isNotEmpty) ...[
+            const OrnamentDivider(label: 'Place par compte', padding: EdgeInsets.only(top: 22, bottom: 10)),
+            for (final u in usage)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(u.who, style: BookText.body(size: 15))),
+                    Text(
+                      u.unlimited
+                          ? '${MediaSpace.mb(u.usedBytes)} · sans limite'
+                          : '${MediaSpace.mb(u.usedBytes)} / ${MediaSpace.mb(u.limitBytes)}',
+                      style: BookText.body(
+                          size: 15, color: !u.unlimited && u.usedBytes >= u.limitBytes ? BookColors.seal : BookColors.ink),
+                    ),
+                  ],
+                ),
+              ),
+          ],
           if (alerts.isNotEmpty) ...[
             const OrnamentDivider(label: 'Alertes de sécurité', padding: EdgeInsets.only(top: 22, bottom: 10)),
             for (final alert in alerts.take(20))

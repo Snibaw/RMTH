@@ -180,3 +180,25 @@ class FamilyPreview {
   final bool alreadyMember;
   final int sharedPages;
 }
+
+/// Place occupée par les photos et voix d'un compte (vue de l'administrateur).
+class AccountUsage {
+  const AccountUsage({required this.userId, required this.who, required this.usedBytes, required this.files, required this.limitBytes});
+
+  factory AccountUsage.fromJson(Json json) => AccountUsage(
+        userId: asString(json['user_id']),
+        who: asString(json['who'], 'Sans nom'),
+        usedBytes: asInt(json['used_bytes'], 0),
+        files: asInt(json['files'], 0),
+        limitBytes: asInt(json['limit_bytes'], 0),
+      );
+
+  final UserId userId;
+  final String who;
+  final int usedBytes;
+  final int files;
+  final int limitBytes;
+
+  /// L'administrateur n'a pas de limite (1 To côté serveur).
+  bool get unlimited => limitBytes >= 1024 * 1024 * 1048576;
+}

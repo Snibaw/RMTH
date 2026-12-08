@@ -407,7 +407,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       a.mentions.toSet().containsAll(b.mentions);
 
   /// Limite de photos et de voix (10 Mo par compte) : au-delà, on propose d'enregistrer sans.
-  /// Trop d'envois d'un coup : le serveur suspend le compte. Renvoie false pour ne pas enregistrer.
+  /// Compte suspendu : rien ne part. Renvoie false pour ne pas enregistrer.
   Future<bool> _checkMediaSpace(List<PendingMedia> outgoing) async {
     final incoming = outgoing.fold<int>(0, (sum, m) => sum + m.bytes.length);
     final MediaSpace space;
@@ -422,8 +422,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       await showBookConfirm(
         context,
         title: 'Compte suspendu',
-        message: 'Beaucoup de photos et de voix envoyées en peu de temps : par sécurité, ton compte est suspendu '
-            'pour 24 heures. Pour prévenir l\'administrateur, passe par Réglages › « Une idée, un souci ? ».',
+        message: 'Ton compte est suspendu pour 24 heures. '
+            'Pour prévenir l\'administrateur, passe par Réglages › « Une idée, un souci ? ».',
         confirmLabel: 'Compris',
       );
       return false;
