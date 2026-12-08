@@ -257,7 +257,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     );
     if (!ok) return;
     // La gomme frotte pendant que le texte s'efface.
-    BookFeedback.erase(_eraser.duration! + const Duration(milliseconds: 80));
+    BookFeedback.erase();
     if (BookMotion.full) await _eraser.forward(from: 0);
     _controller.clear();
     _eraser.value = 0;
