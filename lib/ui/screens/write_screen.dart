@@ -26,6 +26,7 @@ import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
 import '../../core/utils/app_log.dart';
+import '../../core/limits.dart';
 
 part 'write_screen/write_widgets.dart';
 
@@ -447,7 +448,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     );
     if (source == null) return;
     try {
-      final file = await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 80);
+      final file = await ImagePicker().pickImage(
+          source: source, maxWidth: Limits.photoMaxSide, maxHeight: Limits.photoMaxSide, imageQuality: Limits.photoQuality);
       if (file == null) return;
       final bytes = await file.readAsBytes();
       final photo = PendingMedia(bytes: bytes, kind: MediaKind.photo, extension: 'jpg', contentType: 'image/jpeg');

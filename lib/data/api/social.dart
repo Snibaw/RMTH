@@ -121,8 +121,8 @@ mixin _SocialApi on _ApiCore {
   Future<String> fileUrl(String path) async {
     final known = _signed[path];
     if (known != null && known.$2.isAfter(DateTime.now())) return known.$1;
-    final url = await _guard(() => _db.storage.from(RmthApi.mediaBucket).createSignedUrl(path, 3600));
-    _signed[path] = (url, DateTime.now().add(const Duration(minutes: 50)));
+    final url = await _guard(() => _db.storage.from(RmthApi.mediaBucket).createSignedUrl(path, Limits.signedUrlSeconds));
+    _signed[path] = (url, DateTime.now().add(Limits.signedUrlReuse));
     return url;
   }
 

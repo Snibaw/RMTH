@@ -17,12 +17,14 @@ import '../../data/library.dart';
 import '../../state/daily.dart';
 import '../../state/local_store.dart';
 import '../../state/providers.dart';
+import '../../data/models/models.dart';
 import '../../state/settings.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/book_rows.dart';
 import '../widgets/ornaments.dart';
 import '../../core/router/routes.dart';
+import '../../core/limits.dart';
 
 export '../../core/app_info.dart' show appVersion;
 
@@ -51,7 +53,7 @@ class SettingsScreen extends ConsumerWidget {
       if (next.reminderEnabled) await Reminders.requestPermission();
       final pick = ref.read(dailyPickProvider).valueOrNull;
       DateTime? last;
-      for (final a in library?.answersBy(library.me.id) ?? const []) {
+      for (final Answer a in library?.answersBy(library.me.id) ?? const <Answer>[]) {
         if (a.lastUpdated != null && (last == null || a.lastUpdated!.isAfter(last))) last = a.lastUpdated;
       }
       await Reminders.scheduleDaily(next, todayWritten: pick?.written ?? false, question: pick?.question.fullTitle, lastWritten: last);
@@ -407,9 +409,9 @@ Future<void> editAvatar(BuildContext context, WidgetRef ref) async {
   try {
     file = await ImagePicker().pickImage(
       source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
-      maxWidth: 512,
-      maxHeight: 512,
-      imageQuality: 82,
+      maxWidth: Limits.avatarMaxSide,
+      maxHeight: Limits.avatarMaxSide,
+      imageQuality: Limits.avatarQuality,
       preferredCameraDevice: CameraDevice.front,
     );
   } catch (_) {

@@ -139,6 +139,7 @@ begin
       and (p.proname like 'admin\_%' or p.proname in ('delete_my_account', 'set_member_role', 'remove_member'))
   loop
     execute format('revoke execute on function %s from public, anon', f.sig);
+    execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
 end;
 $$;

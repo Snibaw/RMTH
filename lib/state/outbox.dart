@@ -12,6 +12,7 @@ import '../data/models/models.dart';
 import 'local_store.dart';
 import 'providers.dart';
 import '../core/utils/app_log.dart';
+import '../core/limits.dart';
 
 /// Photo ou enregistrement ajouté pendant l'écriture, envoyé avec la page.
 class PendingMedia {
@@ -215,7 +216,7 @@ class Outbox extends ChangeNotifier {
   void _arm() {
     _timer?.cancel();
     if (_pages.isEmpty) return;
-    _timer = Timer.periodic(const Duration(seconds: 45), (_) => flush());
+    _timer = Timer.periodic(Limits.outboxRetry, (_) => flush());
   }
 
   /// Essaie d'envoyer les pages en attente ; renvoie le nombre de pages parties.

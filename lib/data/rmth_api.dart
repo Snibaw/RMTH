@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/api/api_exception.dart';
+import '../core/limits.dart';
 import '../core/utils/app_log.dart';
 import 'models/json.dart';
 import 'models/models.dart';
@@ -196,7 +197,7 @@ abstract class _ApiCore {
     }
   }
 
-  static const _pageSize = 1000;
+  static const _pageSize = Limits.pageSize;
 
   Future<List<Object?>> _allRows(PostgrestTransformBuilder<List<Map<String, dynamic>>> Function() query) async {
     final rows = <Object?>[];

@@ -14,3 +14,9 @@ linter:
     prefer_const_constructors: true
     prefer_final_locals: true
     avoid_print: true
+    # Signalés par l'éditeur pendant qu'on écrit (pas des tests) :
+    cancel_subscriptions: true   # un abonnement jamais fermé
+    close_sinks: true            # un flux jamais fermé
+    avoid_dynamic_calls: true    # appel sur une valeur non typée (souvent un JSON mal lu)
+    prefer_const_declarations: true
+    unnecessary_await_in_return: true
