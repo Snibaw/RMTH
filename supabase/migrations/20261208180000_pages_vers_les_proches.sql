@@ -3,6 +3,8 @@
 -- et rattacher sa page à une question sur mesure posée à quelqu'un d'autre (en modifiant la page).
 -- Faille 5 : codes de famille et de lecteur tirés avec un hasard sûr (pgcrypto).
 
+create extension if not exists pgcrypto with schema extensions;
+
 create or replace function public.check_answer_targets()
 returns trigger
 language plpgsql
