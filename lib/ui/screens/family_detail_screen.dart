@@ -62,21 +62,11 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
               title: Text('Saisir son code lecteur', style: BookText.body()),
               onTap: () => Navigator.pop(context, 'type'),
             ),
-            ListTile(
-              leading: const Icon(Icons.ios_share_rounded, color: BookColors.leather),
-              title: Text('Envoyer le code de la famille', style: BookText.body()),
-              subtitle: Text('Par message : il suffit de le saisir dans l\'app', style: BookText.caption(size: 13.5)),
-              onTap: () => Navigator.pop(context, 'code'),
-            ),
           ],
         ),
       ),
     );
     if (how == null || !mounted) return;
-    if (how == 'code') {
-      await showFamilyCode(context, ref, family);
-      return;
-    }
     String? code;
     if (how == 'scan') {
       code = await context.push<String>(Routes.scanner);

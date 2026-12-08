@@ -462,12 +462,6 @@ class BookActions {
     await _reload([familiesProvider]);
   }
 
-  Future<int> joinWithCode(String code) async {
-    final id = await _api.joinWithCode(code);
-    await _reload([familiesProvider, answersProvider, invitationsProvider, customQuestionsProvider]);
-    return id;
-  }
-
   /// Efface toutes les pages du lecteur.
   Future<int> deleteAllMyAnswers() async {
     final count = await _api.deleteAllMyAnswers();

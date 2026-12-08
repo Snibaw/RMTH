@@ -59,6 +59,9 @@ class _EnvelopeState extends ConsumerState<_Envelope> with SingleTickerProviderS
           ),
           if (invitation.createdAt != null)
             Text('Postée ${relativeFrenchDate(invitation.createdAt)}', style: BookText.caption(size: 13)),
+          const SizedBox(height: 6),
+          Text('En acceptant, tes pages partagées avec toutes tes familles lui seront aussi visibles.',
+              style: BookText.caption(size: 13)),
           const SizedBox(height: 10),
           Wrap(
             alignment: WrapAlignment.end,

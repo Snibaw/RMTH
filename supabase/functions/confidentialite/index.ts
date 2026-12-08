@@ -23,7 +23,7 @@ DONNÉES GARDÉES
 QUI Y A ACCÈS
 - Les pages ne sont visibles que par leur auteur et par les membres des familles qu'il a rejointes, selon le réglage choisi pour chaque page (toutes ses familles, une seule, ou lui seul). Une capsule temporelle reste fermée jusqu'à sa date.
 - Les membres de tes familles voient ton nom, ta photo de profil, ta date de naissance, ta date de dernière visite et ton code lecteur.
-- Avant de rejoindre une famille, l'application montre son nom et ses membres : en la rejoignant, tes pages partagées avec « toutes mes familles » lui deviennent visibles.
+- On n'entre dans une famille que sur invitation d'un de ses membres. En acceptant, tes pages partagées avec « toutes mes familles » lui deviennent visibles.
 - L'administrateur (Romain) voit les signalements, les messages envoyés, les rapports techniques, les alertes de sécurité et la place occupée sur le serveur. Il ne lit pas les pages des livres.
 - Rien n'est public. Aucune donnée n'est vendue ni utilisée pour de la publicité.
 
