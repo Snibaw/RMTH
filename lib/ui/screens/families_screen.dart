@@ -519,7 +519,7 @@ class _Bookshelf extends ConsumerWidget {
                   ],
                 ),
               ),
-              const _Shelf(),
+              const ShelfBoard(),
               const SizedBox(height: 26),
             ],
           ],
@@ -766,9 +766,9 @@ class _DashedBorderPainter extends CustomPainter {
   bool shouldRepaint(_DashedBorderPainter oldDelegate) => false;
 }
 
-/// Planche de l'étagère, avec son veinage.
-class _Shelf extends StatelessWidget {
-  const _Shelf();
+/// Planche de l'étagère, avec son veinage (aussi sous les auteurs d'une famille).
+class ShelfBoard extends StatelessWidget {
+  const ShelfBoard();
 
   @override
   Widget build(BuildContext context) {

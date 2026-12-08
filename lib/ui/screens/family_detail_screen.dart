@@ -10,7 +10,8 @@ import '../../data/models/models.dart';
 import '../../core/services/book_feedback.dart';
 import '../../state/local_store.dart';
 import '../../state/providers.dart';
-import 'families_screen.dart' show spineColorOf;
+import 'families_screen.dart' show spineColorOf, ShelfBoard;
+import 'dart:math' as math;
 import 'home_screen.dart' show RibbonProgress;
 import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
@@ -529,102 +530,141 @@ class _AuthorsStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 160,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        children: [
-          for (final member in family.members)
-            _Portrait(
-              label: member.firstname.isNotEmpty ? member.firstname : member.displayName,
-              caption: pluralize(library.pagesWrittenBy(member.id), 'page'),
-              pages: library.pagesWrittenBy(member.id),
-              selected: member.id == selected,
-              dimmed: selected != null && member.id != selected,
-              onTap: () => onSelect(member.id),
-              child: PersonAvatar(person: member, size: 68),
-            ),
-          _Portrait(
-            label: 'Inviter',
-            caption: 'un proche',
-            selected: false,
-            dimmed: false,
-            onTap: onInvite,
-            child: Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: BookColors.paperLight,
-                border: Border.all(color: BookColors.rose.withValues(alpha: 0.7), width: 1.6),
-              ),
-              child: const Icon(Icons.person_add_alt_1_rounded, color: BookColors.rose, size: 28),
-            ),
+    // Chaque auteur est un volume sur une petite étagère : plus il a raconté, plus il est épais.
+    final members = [...family.members]..sort((a, b) => library.pagesWrittenBy(b.id).compareTo(library.pagesWrittenBy(a.id)));
+    return Column(
+      children: [
+        SizedBox(
+          height: 196,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            children: [
+              for (final member in members)
+                Padding(
+                  padding: const EdgeInsets.only(right: 5),
+                  child: Align(alignment: Alignment.bottomCenter, child: _AuthorVolume(
+                    member: member,
+                    pages: library.pagesWrittenBy(member.id),
+                    selected: member.id == selected,
+                    dimmed: selected != null && member.id != selected,
+                    onTap: () => onSelect(member.id),
+                  )),
+                ),
+              Align(alignment: Alignment.bottomCenter, child: _InviteVolume(onTap: onInvite)),
+            ],
           ),
-        ],
-      ),
+        ),
+        const ShelfBoard(),
+      ],
     );
   }
 }
 
-class _Portrait extends StatelessWidget {
-  const _Portrait({
-    required this.label,
-    required this.caption,
+/// Le volume d'un auteur : cuir de sa couleur, filets dorés, son portrait en médaillon,
+/// son prénom sur la tranche et son nombre de pages en bas.
+class _AuthorVolume extends StatelessWidget {
+  const _AuthorVolume({
+    required this.member,
+    required this.pages,
     required this.selected,
     required this.dimmed,
     required this.onTap,
-    required this.child,
-    this.pages,
   });
 
-  final String label;
-  final String caption;
-
-  /// Pages écrites : une pile de feuillets sous le portrait, qui s'épaissit avec elles.
-  /// (Pas de « livre » par personne : le livre, c'est celui de la famille.)
-  final int? pages;
+  final Person member;
+  final int pages;
   final bool selected;
   final bool dimmed;
   final VoidCallback onTap;
-  final Widget child;
+
+  static int _hash(String text) {
+    var h = 0;
+    for (final unit in text.codeUnits) {
+      h = (h * 31 + unit) & 0x7fffffff;
+    }
+    return h;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 200),
-        opacity: dimmed ? 0.45 : 1,
-        child: SizedBox(
-          width: 86,
-          child: Column(
-            children: [
-              // Le rond seul, entouré de rose quand il est choisi.
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: selected ? BookColors.rose : Colors.transparent, width: 2.5),
+    final h = _hash(member.id);
+    final color = BookColors.spinePalette[h % BookColors.spinePalette.length];
+    final width = 40 + math.min(pages, 60) * 0.5;
+    final height = 150.0 + h % 30;
+    const gilt = BookColors.goldLight;
+    final name = member.firstname.isNotEmpty ? member.firstname : member.displayName;
+
+    Widget band() => Container(
+          margin: const EdgeInsets.symmetric(horizontal: 6),
+          height: 5,
+          decoration: const BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: gilt, width: 1))),
+        );
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$name, ${pluralize(pages, 'page')}',
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 200),
+          opacity: dimmed ? 0.5 : 1,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+            // Le volume choisi sort un peu de l'étagère.
+            transform: Matrix4.translationValues(0, selected ? -14 : 0, 0),
+            width: width,
+            height: height,
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+              gradient: LinearGradient(
+                colors: [
+                  Color.lerp(color, Colors.black, 0.35)!,
+                  Color.lerp(color, Colors.white, 0.1)!,
+                  color,
+                  Color.lerp(color, Colors.black, 0.4)!,
+                ],
+                stops: const [0, 0.3, 0.7, 1],
+              ),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 4, offset: const Offset(2, 0))],
+            ),
+            child: Column(
+              children: [
+                const SizedBox(height: 10),
+                band(),
+                const SizedBox(height: 8),
+                Container(
+                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: gilt, width: 1.6)),
+                  child: PersonAvatar(person: member, size: 28),
                 ),
-                child: child,
-              ),
-              SizedBox(
-                height: 30,
-                child: pages == null
-                    ? null
-                    : Align(
-                        alignment: Alignment.bottomCenter,
-                        child: CustomPaint(size: const Size(56, 30), painter: _SheetStackPainter(pages!)),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: RotatedBox(
+                      quarterTurns: 3,
+                      child: Center(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textScaler: TextScaler.noScaling,
+                          style: BookText.heading(size: 17, color: gilt),
+                        ),
                       ),
-              ),
-              const SizedBox(height: 2),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BookText.body(size: 14.5).copyWith(fontWeight: FontWeight.w600)),
-              Text(caption, maxLines: 1, style: BookText.caption(size: 12.5)),
-            ],
+                    ),
+                  ),
+                ),
+                Text(
+                  '$pages p.',
+                  textScaler: TextScaler.noScaling,
+                  style: BookText.label(size: 9, color: gilt).copyWith(letterSpacing: 0.5),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         ),
       ),
@@ -632,44 +672,43 @@ class _Portrait extends StatelessWidget {
   }
 }
 
-/// Pile de feuillets : une feuille pour environ trois pages écrites (14 au plus), posées un peu
-/// de travers, la plus haute en dernier.
-class _SheetStackPainter extends CustomPainter {
-  _SheetStackPainter(this.pages);
+/// Volume en pointillés au bout de l'étagère : inviter un proche.
+class _InviteVolume extends StatelessWidget {
+  const _InviteVolume({required this.onTap});
 
-  final int pages;
+  final VoidCallback onTap;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final sheets = pages == 0 ? 0 : (pages / 3).ceil().clamp(1, 14);
-    final fill = Paint()..color = BookColors.paperLight;
-    final edge = Paint()
-      ..color = BookColors.leather.withValues(alpha: 0.6)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    if (sheets == 0) {
-      // Personne n'a encore écrit : une seule feuille en pointillés.
-      final y = size.height - 3;
-      for (var x = 8.0; x < size.width - 8; x += 5) {
-        canvas.drawLine(Offset(x, y), Offset(x + 2.5, y), edge);
-      }
-      return;
-    }
-    for (var i = 0; i < sheets; i++) {
-      final y = size.height - 3 - i * 2.0;
-      final shift = (i % 3 - 1) * 1.6;
-      final rect = RRect.fromLTRBR(6 + shift, y - 2.2, size.width - 6 + shift, y, const Radius.circular(0.8));
-      canvas.drawRRect(rect, fill);
-      canvas.drawRRect(rect, edge);
-    }
-    // Un petit trait d'encre sur la feuille du dessus.
-    final top = size.height - 3 - (sheets - 1) * 2.0;
-    canvas.drawLine(Offset(14, top - 1.1), Offset(size.width - 18, top - 1.1),
-        Paint()..color = BookColors.inkFaint.withValues(alpha: 0.6)..strokeWidth = 0.8);
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Inviter un proche',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 130,
+          margin: const EdgeInsets.only(left: 4),
+          decoration: BoxDecoration(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+            border: Border.all(color: BookColors.gold, width: 1.4),
+            color: BookColors.paperLight.withValues(alpha: 0.5),
+          ),
+          child: const Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.person_add_alt_1_rounded, color: BookColors.gold, size: 22),
+              SizedBox(height: 6),
+              RotatedBox(
+                quarterTurns: 3,
+                child: Text('Inviter', style: TextStyle(color: BookColors.gold, fontSize: 13)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(_SheetStackPainter old) => old.pages != pages;
 }
 
 class _MemberRow extends StatelessWidget {
