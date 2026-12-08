@@ -19,8 +19,7 @@ abstract final class BookFeedback {
 
   static const _papyFiles = [
     'sounds/papy1.wav', 'sounds/papy2.wav', 'sounds/papy3.wav', //
-    'sounds/papy4.wav', 'sounds/papy5.wav', 'sounds/papy6.wav', //
-    'sounds/papy7.wav', 'sounds/papy8.wav', 'sounds/papy9.wav', 'sounds/papy10.wav',
+    'sounds/papy4.wav', 'sounds/papy5.wav', 'sounds/papy6.wav',
   ];
   static final _random = math.Random();
   static int _lastPapy = -1;
@@ -32,11 +31,9 @@ abstract final class BookFeedback {
         if (i == _lastPapy) i = (i + 1) % _papyFiles.length;
         _lastPapy = i;
         return _papyFiles[i];
-      case BookSound.eraser:
       case BookSound.tear:
-        // Enregistrements choisis par Romain (environ 2 s chacun).
-        return 'sounds/${sound.name}.mp3';
-      case BookSound.page:
+        // Enregistrement choisi par Romain.
+        return 'sounds/tear.mp3';
       case BookSound.bookOpen:
       case BookSound.stamp:
       case BookSound.paper:
@@ -53,7 +50,7 @@ abstract final class BookFeedback {
   static String _snake(String name) => name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
 
   static double _volume(BookSound sound) => switch (sound) {
-        BookSound.page => 0.5,
+        BookSound.page => 0.45,
         BookSound.papy => 0.35,
         BookSound.eraser => 0.45,
         BookSound.paper => 0.55,
@@ -72,7 +69,7 @@ abstract final class BookFeedback {
     iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
   );
 
-  /// La gomme : l'enregistrement de Romain, joué en entier pendant que le texte s'efface.
+  /// La gomme : l'enregistrement de Romain, recoupé à 1 s pour durer autant que l'effacement.
   static void erase() => play(BookSound.eraser);
 
   static int _lastPapyAt = 0;

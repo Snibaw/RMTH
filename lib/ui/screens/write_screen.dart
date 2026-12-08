@@ -89,7 +89,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   late final AnimationController _seal = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
   /// Coup de gomme qui balaie la page quand on efface tout.
-  late final AnimationController _eraser = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  late final AnimationController _eraser = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000));
 
   @override
   void initState() {
