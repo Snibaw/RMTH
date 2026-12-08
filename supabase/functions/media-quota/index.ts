@@ -21,6 +21,9 @@ const json = (body: unknown, status = 200) =>
 const text = (body: string, status = 200) =>
   new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 const mb = (bytes: number) => `${Math.round(bytes / 1048576)} Mo`;
+// Le nom vient du profil (écrit par l'utilisateur) : on l'affiche comme du texte, jamais comme du HTML.
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 async function trancheMb(): Promise<number> {
   const { data } = await admin.from("app_config").select("value").eq("key", "media_quota_mb").maybeSingle();
@@ -83,9 +86,10 @@ async function request(req: Request): Promise<Response> {
   const tranche = await trancheMb();
   const link = (decision: string) =>
     `${url}/functions/v1/media-quota?decision=${decision}&owner=${owner}&token=${token}`;
-  const name = await bookName(owner);
+  const rawName = await bookName(owner);
+  const name = escapeHtml(rawName);
   await sendMail(
-    `Raconte Moi Ton Histoire : ${name} demande plus de place pour ses photos`,
+    `Raconte Moi Ton Histoire : ${rawName} demande plus de place pour ses photos`,
     `<p>Le livre de <b>${name}</b> utilise ${mb(used)} sur ${mb(limit)} autorisés` +
       (incoming ? ` et voudrait ajouter ${mb(incoming)}.` : ".") + `</p>` +
       `<p><a href="${link("approve")}">Accepter (+${tranche} Mo)</a> &nbsp;·&nbsp; ` +
