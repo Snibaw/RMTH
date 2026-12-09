@@ -108,7 +108,7 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: (v) => set((s) => s.copyWith(readingFont: v)),
           ),
 
-          // Pas de notifications sur le site web (choix de Romain).
+          // Pas de notifications sur le site web (choix de Snibaw).
           if (!kIsWeb) ...[
           const _Section('Notifications'),
           _Switch(

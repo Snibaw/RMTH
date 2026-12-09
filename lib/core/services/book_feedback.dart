@@ -47,7 +47,7 @@ abstract final class BookFeedback {
       case BookSound.page:
         return _pick(_pageFiles, _lastPage, (i) => _lastPage = i);
       case BookSound.tear:
-        // Enregistrement choisi par Romain.
+        // Enregistrement choisi par Snibaw.
         return 'sounds/tear.mp3';
       case BookSound.bookOpen:
       case BookSound.stamp:
@@ -84,7 +84,7 @@ abstract final class BookFeedback {
     iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
   );
 
-  /// La gomme : l'enregistrement de Romain, recoupé à 1 s pour durer autant que l'effacement.
+  /// La gomme : l'enregistrement de Snibaw, recoupé à 1 s pour durer autant que l'effacement.
   static void erase() => play(BookSound.eraser);
 
   static int _lastPapyAt = 0;

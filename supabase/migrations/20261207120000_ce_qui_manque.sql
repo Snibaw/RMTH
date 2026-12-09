@@ -26,7 +26,7 @@ create policy "légender un fichier" on public.media for update to authenticated
   using (public.owns_answer(answer_id)) with check (public.owns_answer(answer_id));
 
 -- ---------------------------------------------------------------------------
--- Administrateurs de l'app (Romain) : table fermée, remplie par le déploiement
+-- Administrateurs de l'app (Snibaw) : table fermée, remplie par le déploiement
 -- (secret ADMIN_EMAIL, script supabase/scripts/set_admin.py).
 -- ---------------------------------------------------------------------------
 

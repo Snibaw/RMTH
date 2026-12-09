@@ -56,7 +56,7 @@ jobs:
           sous_domaine=$(jq -r '.result.subdomain' projet.json)
           echo "Adresse du site : https://$sous_domaine"
           if [ "$sous_domaine" != "$PROJET.pages.dev" ]; then
-            echo "::error::Cloudflare a donné l'adresse $sous_domaine au lieu de $PROJET.pages.dev : pas de mise en ligne, prévenir Romain."
+            echo "::error::Cloudflare a donné l'adresse $sous_domaine au lieu de $PROJET.pages.dev : pas de mise en ligne, prévenir Snibaw."
             exit 1
           fi
 

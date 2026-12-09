@@ -5,7 +5,8 @@ name: Supabase - appliquer le schéma
 # Secrets requis : SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD.
 # Secrets facultatifs : GOOGLE_WEB_CLIENT_ID + GOOGLE_WEB_CLIENT_SECRET (connexion Google),
 # ADMIN_EMAIL (compte Google de l'administrateur : page « Signalements » dans Réglages),
-# FIREBASE_SERVICE_ACCOUNT (JSON du compte de service Firebase : notifications instantanées).
+# FIREBASE_SERVICE_ACCOUNT (JSON du compte de service Firebase : notifications instantanées),
+# GMAIL_SMTP_USER + GMAIL_APP_PASSWORD (alertes de l'administrateur par e-mail, envoyées à ADMIN_EMAIL).
 on:
   push:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - 'supabase/config.toml'
       - 'supabase/scripts/remove_bucket.py'
       - 'supabase/scripts/configure_push.py'
+      - 'supabase/scripts/configure_mail.py'
       - '.github/workflows/supabase-deploy.yml'
   workflow_dispatch:
 
@@ -32,6 +34,8 @@ jobs:
       GOOGLE_WEB_CLIENT_SECRET: ${{ secrets.GOOGLE_WEB_CLIENT_SECRET }}
       ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
       FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      GMAIL_SMTP_USER: ${{ secrets.GMAIL_SMTP_USER }}
+      GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
@@ -43,6 +47,8 @@ jobs:
       - run: python3 supabase/scripts/set_admin.py
       - id: push
         run: python3 supabase/scripts/configure_push.py
+      - id: mail
+        run: python3 supabase/scripts/configure_mail.py
       # Banc d'essai des sons retiré (9 décembre) : tous les sons sont dans l'app.
       - run: python3 supabase/scripts/remove_bucket.py sounds
       - name: Déployer les Edge Functions
@@ -56,3 +62,25 @@ jobs:
           if [ "${{ steps.push.outputs.configured }}" = "true" ]; then
             supabase functions deploy push --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
           fi
+          # Alertes de l'administrateur par e-mail (Gmail), si les secrets Gmail sont là.
+          if [ "${{ steps.mail.outputs.configured }}" = "true" ]; then
+            supabase functions deploy admin-mail --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
+          fi
+      # Premier branchement de Gmail (ou nouveau mot de passe) : un e-mail d'essai à l'administrateur.
+      - name: E-mail d'essai
+        if: steps.mail.outputs.first == 'true'
+        run: |
+          sleep 5
+          python3 - <<'PY'
+          import json, os, urllib.request
+          q = ("select public.mail_admin('Les alertes par e-mail fonctionnent', "
+               "'Tu recevras ici les messages « Une idée, un souci ? », les signalements, "
+               "les suspensions de compte et les limites de 10 Mo atteintes.');")
+          req = urllib.request.Request(
+              f"https://api.supabase.com/v1/projects/{os.environ['SUPABASE_PROJECT_REF']}/database/query",
+              data=json.dumps({"query": q}).encode(),
+              headers={"Authorization": "Bearer " + os.environ["SUPABASE_ACCESS_TOKEN"],
+                       "Content-Type": "application/json"},
+              method="POST")
+          print(urllib.request.urlopen(req, timeout=60).status)
+          PY

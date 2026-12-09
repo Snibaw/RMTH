@@ -1,4 +1,4 @@
--- Romain (8 décembre) : la détection des robots se fait sur le nombre d'actions (invitations,
+-- Snibaw (8 décembre) : la détection des robots se fait sur le nombre d'actions (invitations,
 -- essais de code, fichiers, pages…), pas sur le volume. La règle « 10 Mo en 24 h » est retirée :
 -- la limite de 10 Mo par compte suffit pour la place. Et l'administrateur voit la place par compte.
 

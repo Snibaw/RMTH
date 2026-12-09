@@ -272,7 +272,7 @@ extension on _OnboardingScreenState {
       const SizedBox(height: 14),
       Center(
         child: OutlinedButton.icon(
-          // Lien à venir (Play Store) : pour l'instant le bouton ne fait rien (choix de Romain).
+          // Lien à venir (Play Store) : pour l'instant le bouton ne fait rien (choix de Snibaw).
           onPressed: () {},
           icon: const Icon(Icons.android_rounded),
           label: const Text('Télécharger l\'app Android'),

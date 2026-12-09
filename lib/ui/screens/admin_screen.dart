@@ -19,7 +19,7 @@ final _feedbackProvider =
     FutureProvider.autoDispose<List<FeedbackMessage>>((ref) => ref.watch(apiProvider).adminFeedback());
 final _alertsProvider = FutureProvider.autoDispose<List<SecurityAlert>>((ref) => ref.watch(apiProvider).adminAlerts());
 
-/// Page de l'administrateur (Romain) : petits mots signalés, plantages remontés par l'app,
+/// Page de l'administrateur (Snibaw) : petits mots signalés, plantages remontés par l'app,
 /// et place occupée par les photos et voix sur l'offre gratuite (1 Go).
 class AdminScreen extends ConsumerWidget {
   const AdminScreen({super.key});

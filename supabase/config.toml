@@ -8,3 +8,7 @@ verify_jwt = false
 # Réveil des téléphones (notifications) : appelée par la base avec un secret partagé.
 [functions.push]
 verify_jwt = false
+
+# Alertes de l'administrateur par e-mail (Gmail) : appelée par la base avec un secret partagé.
+[functions.admin-mail]
+verify_jwt = false

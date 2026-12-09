@@ -97,7 +97,7 @@ jobs:
 
       - if: env.HAS_KEY == 'true'
         name: Build APK
-        # Un seul APK, pour les téléphones arm64 (choix de Romain : pas d'APK 32 bits).
+        # Un seul APK, pour les téléphones arm64 (choix de Snibaw : pas d'APK 32 bits).
         # Numéro de version Android : 2000 + numéro du build, car le build 30 (en deux APK)
         # avait déjà le numéro 2030 ; un numéro plus petit serait refusé comme mise à jour.
         # Code obscurci : plus petit et plus dur à décortiquer.

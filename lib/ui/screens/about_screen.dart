@@ -69,6 +69,14 @@ class AboutScreen extends ConsumerWidget {
               label: const Text('Écrire à l\'équipe'),
             ),
           ),
+          const SizedBox(height: 10),
+          Center(
+            child: SelectableText(
+              'ou par e-mail : snibawdev@gmail.com',
+              textAlign: TextAlign.center,
+              style: BookText.caption(size: 13),
+            ),
+          ),
           const SizedBox(height: 14),
           Center(
             child: SelectableText(
