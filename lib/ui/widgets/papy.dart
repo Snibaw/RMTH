@@ -65,7 +65,8 @@ class _PapyState extends State<Papy> with SingleTickerProviderStateMixin {
     final t = _elapsed.inMicroseconds / 1e6;
     // Clignement : un battement de cils toutes les ~3,7 s (double de temps en temps).
     final cycle = t % 3.7;
-    final blink = cycle < 0.13 || ((t ~/ 3.7) % 3 == 1 && cycle > 0.26 && cycle < 0.39);
+    // Immobile : les yeux restent ouverts (au temps zéro, il était pris en plein clignement).
+    final blink = widget.animated && (cycle < 0.13 || ((t ~/ 3.7) % 3 == 1 && cycle > 0.26 && cycle < 0.39));
     final mouth = widget.talking && !BookMotion.none ? (0.5 - 0.5 * math.cos(t * 17)) * (0.6 + 0.4 * math.sin(t * 5.3).abs()) : 0.0;
     _speak(t);
     final breath = BookMotion.full ? math.sin(t * 1.7) : 0.0;
@@ -73,13 +74,16 @@ class _PapyState extends State<Papy> with SingleTickerProviderStateMixin {
     return SizedBox(
       width: widget.size,
       height: widget.size * 1.1,
-      child: CustomPaint(painter: _PapyPainter(blink: blink, mouth: mouth, breath: breath, tilt: tilt)),
+      child: CustomPaint(painter: _PapyPainter(blink: blink, mouth: mouth, breath: breath, tilt: tilt, grin: !widget.animated)),
     );
   }
 }
 
 class _PapyPainter extends CustomPainter {
-  _PapyPainter({required this.blink, required this.mouth, required this.breath, required this.tilt});
+  _PapyPainter({required this.blink, required this.mouth, required this.breath, required this.tilt, this.grin = false});
+
+  /// Grand sourire content (Papy immobile de l'accueil).
+  final bool grin;
 
   final bool blink;
   final double mouth;
@@ -279,7 +283,18 @@ class _PapyPainter extends CustomPainter {
     // Bouche : un sourire au repos, qui s'ouvre quand il parle.
     const mouthCenter = Offset(100, 128);
     final open = mouth.clamp(0.0, 1.0);
-    if (open > 0.05) {
+    if (grin && open <= 0.05) {
+      // Sourire ouvert : demi-lune foncée, petite langue rose.
+      final smile = Path()
+        ..moveTo(mouthCenter.dx - 13, mouthCenter.dy - 1)
+        ..quadraticBezierTo(mouthCenter.dx, mouthCenter.dy + 2, mouthCenter.dx + 13, mouthCenter.dy - 1)
+        ..quadraticBezierTo(mouthCenter.dx, mouthCenter.dy + 17, mouthCenter.dx - 13, mouthCenter.dy - 1)
+        ..close();
+      fill.color = const Color(0xFF8A4B45);
+      canvas.drawPath(smile, fill);
+      fill.color = BookColors.rose;
+      canvas.drawOval(Rect.fromCenter(center: mouthCenter + const Offset(0, 8), width: 12, height: 5), fill);
+    } else if (open > 0.05) {
       fill.color = const Color(0xFF8A4B45);
       canvas.drawOval(Rect.fromCenter(center: mouthCenter + Offset(0, 1 + open * 2), width: 20 - open * 3, height: 4 + open * 12), fill);
       fill.color = BookColors.rose;
@@ -319,7 +334,7 @@ class _PapyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PapyPainter old) =>
-      old.blink != blink || old.mouth != mouth || old.breath != breath || old.tilt != tilt;
+      old.grin != grin || old.blink != blink || old.mouth != mouth || old.breath != breath || old.tilt != tilt;
 }
 
 /// Papy qui raconte : une bulle dont le texte s'écrit comme s'il parlait.
