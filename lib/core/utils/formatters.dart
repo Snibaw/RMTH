@@ -36,6 +36,13 @@ String formatFrenchDate(DateTime? date) {
   return '${local.day} ${_frenchMonths[local.month - 1]} ${local.year}';
 }
 
+/// Date et heure complètes, à l'heure du téléphone : « 9 décembre 2026 à 11 h 05 ».
+String formatFrenchDateTime(DateTime? date) {
+  if (date == null) return '';
+  final local = date.toLocal();
+  return '${formatFrenchDate(local)} à ${local.hour} h ${local.minute.toString().padLeft(2, '0')}';
+}
+
 int? daysSince(DateTime? date, {DateTime? now}) {
   if (date == null) return null;
   final days = (now ?? DateTime.now()).toUtc().difference(date.toUtc()).inDays;
