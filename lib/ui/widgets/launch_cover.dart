@@ -337,6 +337,8 @@ class _Cover extends StatelessWidget {
                     const Spacer(flex: 3),
                     // Étiquette au centre, comme sur un album de famille.
                     Container(
+                      // Grand écran : l'étiquette garde sa taille au lieu de s'étirer.
+                      constraints: const BoxConstraints(maxWidth: 460),
                       margin: const EdgeInsets.symmetric(horizontal: 26),
                       padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
                       decoration: BoxDecoration(

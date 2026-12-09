@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -215,7 +217,11 @@ extension on _OnboardingScreenState {
       body: PaperBackground(
         child: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 36),
+            // Sur un grand écran, la page garde une largeur de lecture, centrée.
+            padding: EdgeInsets.symmetric(
+              horizontal: math.max(24, (MediaQuery.sizeOf(context).width - 560) / 2),
+              vertical: 28,
+            ),
             children: [
               Center(child: Image.asset('assets/images/logo.png', height: 140, semanticLabel: 'Arbre de famille')),
               const SizedBox(height: 10),

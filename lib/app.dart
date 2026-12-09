@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,9 +16,6 @@ import 'ui/widgets/launch_cover.dart';
 import 'data/models/models.dart';
 import 'core/app_info.dart';
 import 'state/outbox.dart';
-
-/// Largeur de l'app sur un grand écran, sur le site web (format téléphone).
-const _webFrameWidth = 480.0;
 
 class RmthApp extends ConsumerStatefulWidget {
   const RmthApp({super.key});
@@ -184,26 +180,6 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
             if (_showCover) LaunchCover(onOpened: () => setState(() => _showCover = false)),
           ],
         );
-        // Site web sur un grand écran : l'app garde son format téléphone, centrée (V1).
-        if (kIsWeb && media.size.width > _webFrameWidth + 80) {
-          return ColoredBox(
-            color: BookColors.paperEdge,
-            child: Center(
-              child: Container(
-                width: _webFrameWidth,
-                decoration: BoxDecoration(
-                  boxShadow: [BoxShadow(color: BookColors.ink.withValues(alpha: 0.18), blurRadius: 30, spreadRadius: 2)],
-                ),
-                child: ClipRect(
-                  child: MediaQuery(
-                    data: media.copyWith(textScaler: scaler, size: Size(_webFrameWidth, media.size.height)),
-                    child: app,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
         return MediaQuery(data: media.copyWith(textScaler: scaler), child: app);
       },
     );

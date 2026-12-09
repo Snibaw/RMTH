@@ -13,6 +13,7 @@ import '../widgets/avatars.dart';
 import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
+import '../widgets/wide_layout.dart';
 import 'question_screen.dart' show IlluminatedDropCap;
 
 /// Lecture suivie d'un volume de famille : toutes ses pages, dans l'ordre du livre,
@@ -34,7 +35,9 @@ class FamilyReaderScreen extends ConsumerWidget {
           if (family == null || pages.isEmpty) {
             return const BookPage(backLabel: 'Le livre', children: [EmptyNote('Ce volume n\'a pas encore de pages.')]);
           }
-          return _Reader(family: family, pages: pages, library: library);
+          final reader = _Reader(family: family, pages: pages, library: library);
+          // Grand écran (site web) : le livre garde une largeur de page, posé sur le papier.
+          return isWideLayout(context) ? PaperBackground(child: ReadableWidth(child: reader)) : reader;
         },
       ),
     );

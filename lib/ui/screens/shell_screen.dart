@@ -12,6 +12,7 @@ import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../widgets/book_page.dart' show scrollToTopRequest;
 import '../widgets/book_tabs.dart';
+import '../widgets/wide_layout.dart';
 
 class ShellScreen extends ConsumerStatefulWidget {
   const ShellScreen({super.key, required this.navigationShell, required this.location});
@@ -159,31 +160,46 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
   @override
   Widget build(BuildContext context) {
     final snapshot = _snapshot;
-    return Scaffold(
-      backgroundColor: BookTabs.background,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          RepaintBoundary(key: _contentKey, child: widget.navigationShell),
-          if (snapshot != null)
-            Positioned.fill(
-              child: AbsorbPointer(
-                child: AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, _) => CustomPaint(
-                    painter: _ChapterFlipPainter(
-                      snapshot: snapshot,
-                      fromPage: _fromPage,
-                      flips: _flips,
-                      forward: _forward,
-                      value: _controller.value,
-                    ),
+    final wide = isWideLayout(context);
+    final pages = Stack(
+      fit: StackFit.expand,
+      children: [
+        RepaintBoundary(key: _contentKey, child: widget.navigationShell),
+        if (snapshot != null)
+          Positioned.fill(
+            child: AbsorbPointer(
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, _) => CustomPaint(
+                  painter: _ChapterFlipPainter(
+                    snapshot: snapshot,
+                    fromPage: _fromPage,
+                    flips: _flips,
+                    forward: _forward,
+                    value: _controller.value,
                   ),
                 ),
               ),
             ),
-        ],
-      ),
+          ),
+      ],
+    );
+    // Grand écran (site web) : les marque-pages passent sur le côté gauche.
+    if (wide) {
+      return Scaffold(
+        backgroundColor: BookTabs.background,
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BookSideTabs(currentIndex: widget.navigationShell.currentIndex, onSelected: _select, shakeTick: _shakeTick),
+            Expanded(child: pages),
+          ],
+        ),
+      );
+    }
+    return Scaffold(
+      backgroundColor: BookTabs.background,
+      body: pages,
       bottomNavigationBar: BookTabs(
         currentIndex: widget.navigationShell.currentIndex,
         onSelected: _select,
@@ -274,7 +290,8 @@ class _ChapterFlipPainter extends CustomPainter {
     var y = MediaQueryData.fromView(ui.PlatformDispatcher.instance.views.first).padding.top + 34;
     bar(left, y, 70, 6, Paint()..color = BookColors.gold.withValues(alpha: 0.45));
     y += 20;
-    bar(left, y, width * (0.45 + random.nextDouble() * 0.3), 15, Paint()..color = BookColors.ink.withValues(alpha: 0.22));
+    bar(left, y, width * (0.45 + random.nextDouble() * 0.3), 15,
+        Paint()..color = BookColors.ink.withValues(alpha: 0.22));
     y += 44;
 
     final bottom = size.height - 70;
@@ -291,7 +308,9 @@ class _ChapterFlipPainter extends CustomPainter {
     }
 
     final number = TextPainter(
-      text: TextSpan(text: '—  ${forward ? fromPage + page * 2 : fromPage - page * 2}  —', style: BookText.caption(size: 14, color: BookColors.inkFaint)),
+      text: TextSpan(
+          text: '—  ${forward ? fromPage + page * 2 : fromPage - page * 2}  —',
+          style: BookText.caption(size: 14, color: BookColors.inkFaint)),
       textDirection: TextDirection.ltr,
     )..layout();
     number.paint(canvas, Offset((size.width - number.width) / 2, size.height - 44));

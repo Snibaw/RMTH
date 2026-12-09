@@ -77,7 +77,12 @@ class _BookPageState extends State<BookPage> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
+    // Largeur réellement donnée à la page (et non celle de l'écran) : dans une double page,
+    // chaque moitié garde ses propres marges.
+    return LayoutBuilder(builder: (context, constraints) => _build(context, constraints.maxWidth));
+  }
+
+  Widget _build(BuildContext context, double width) {
     final side = width > widget.maxWidth + 80 ? (width - widget.maxWidth) / 2 : 0.0;
     final padding = widget.padding.add(EdgeInsets.symmetric(horizontal: side));
     Widget scroll = CustomScrollView(
@@ -195,7 +200,8 @@ class PseudoTextLoader extends StatefulWidget {
 }
 
 class _PseudoTextLoaderState extends State<PseudoTextLoader> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  late final AnimationController _pulse =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
   late final Animation<double> _opacity =
       _pulse.drive(CurveTween(curve: Curves.easeInOut)).drive(Tween(begin: 0.45, end: 0.85));
 
@@ -226,7 +232,10 @@ class _PseudoTextLoaderState extends State<PseudoTextLoader> with SingleTickerPr
               children: [
                 Container(width: 70, height: 7, decoration: _bar(BookColors.gold.withValues(alpha: 0.45))),
                 const SizedBox(height: 14),
-                Container(width: constraints.maxWidth * 0.62, height: 18, decoration: _bar(BookColors.ink.withValues(alpha: 0.18))),
+                Container(
+                    width: constraints.maxWidth * 0.62,
+                    height: 18,
+                    decoration: _bar(BookColors.ink.withValues(alpha: 0.18))),
                 const SizedBox(height: 30),
                 for (var i = 0; i < widget.lines; i++)
                   Padding(
@@ -234,7 +243,9 @@ class _PseudoTextLoaderState extends State<PseudoTextLoader> with SingleTickerPr
                     child: Container(
                       width: constraints.maxWidth * widths[i % widths.length],
                       height: widths[i % widths.length] == 0 ? 4 : 8,
-                      decoration: _bar(widths[i % widths.length] == 0 ? Colors.transparent : BookColors.inkSoft.withValues(alpha: 0.14)),
+                      decoration: _bar(widths[i % widths.length] == 0
+                          ? Colors.transparent
+                          : BookColors.inkSoft.withValues(alpha: 0.14)),
                     ),
                   ),
                 const SizedBox(height: 10),
@@ -341,7 +352,8 @@ class StatTile extends StatelessWidget {
           const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(label.toUpperCase(), style: BookText.label(size: 9.5, color: BookColors.inkSoft).copyWith(letterSpacing: 1.4)),
+            child: Text(label.toUpperCase(),
+                style: BookText.label(size: 9.5, color: BookColors.inkSoft).copyWith(letterSpacing: 1.4)),
           ),
         ],
       ),
