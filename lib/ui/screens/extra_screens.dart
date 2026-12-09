@@ -197,7 +197,7 @@ class ActivityTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(text, style: BookText.body(size: 15)),
-                  Text(relativeFrenchDate(event.createdAt), style: BookText.caption(size: 12.5)),
+                  Text(formatWrittenOn(event.createdAt), style: BookText.caption(size: 12.5)),
                 ],
               ),
             ),
