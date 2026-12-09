@@ -63,7 +63,12 @@ mixin _AccountApi on _ApiCore {
   }
 
   /// Déconnexion : le livre reste sur le serveur, on le retrouve en se reconnectant avec Google.
-  Future<void> signOut() async {
+  /// [everywhere] : ferme aussi le compte sur tous les autres téléphones (téléphone perdu ou volé).
+  /// Il faut être en ligne : en cas d'échec, l'erreur remonte et rien n'est fermé.
+  Future<void> signOut({bool everywhere = false}) async {
+    // D'abord les autres téléphones (ce téléphone reste ouvert si le serveur ne répond pas),
+    // puis celui-ci.
+    if (everywhere) await _guard(() => _auth.signOut(scope: SignOutScope.others));
     try {
       await _auth.signOut(scope: SignOutScope.local);
     } catch (_) {}

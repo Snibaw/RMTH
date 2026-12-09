@@ -72,9 +72,9 @@ class SessionNotifier extends AsyncNotifier<Person> {
     return future;
   }
 
-  /// Déconnexion de ce téléphone (le livre reste sur le serveur).
-  Future<void> signOut() async {
-    await ref.read(apiProvider).signOut();
+  /// Déconnexion de ce téléphone, ou de tous ([everywhere]) ; le livre reste sur le serveur.
+  Future<void> signOut({bool everywhere = false}) async {
+    await ref.read(apiProvider).signOut(everywhere: everywhere);
     ref.invalidateSelf();
   }
 

@@ -83,12 +83,6 @@ class SettingsScreen extends ConsumerWidget {
                 : 'Livre gardé avec ${me.email.isEmpty ? 'ton compte Google' : me.email}',
           ),
           _Tile(
-            icon: Icons.logout_rounded,
-            title: 'Me déconnecter',
-            subtitle: 'Ton livre reste gardé : tu le retrouves en te reconnectant avec Google',
-            onTap: () => signOut(context, ref),
-          ),
-          _Tile(
             icon: Icons.cake_outlined,
             title: 'Mon anniversaire',
             subtitle: me?.birthday == null ? 'Pour que tes proches y pensent' : formatFrenchDate(me!.birthday),
@@ -230,6 +224,19 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: 'Confidentialité, conditions d\'utilisation, contact',
             onTap: () => context.push(Routes.about),
           ),
+          const _Section('Compte'),
+          _Tile(
+            icon: Icons.logout_rounded,
+            title: 'Me déconnecter',
+            subtitle: 'Ton livre reste gardé : tu le retrouves en te reconnectant avec Google',
+            onTap: () => signOut(context, ref),
+          ),
+          _Tile(
+            icon: Icons.devices_other_rounded,
+            title: 'Me déconnecter de tous mes appareils',
+            subtitle: 'Téléphone perdu ou volé : ferme ton compte partout, y compris ici',
+            onTap: () => signOut(context, ref, everywhere: true),
+          ),
           _Tile(
             icon: Icons.delete_sweep_outlined,
             title: 'Effacer toutes mes pages',
@@ -301,16 +308,29 @@ Future<void> renameMe(BuildContext context, WidgetRef ref) async {
   await runBookAction(() => ref.read(bookActionsProvider).rename(values[0], values[1]), successFallback: 'Nom mis à jour.');
 }
 
-/// Se déconnecter de ce téléphone, puis revenir à la page de connexion.
-Future<void> signOut(BuildContext context, WidgetRef ref) async {
+/// Se déconnecter de ce téléphone (ou de tous avec [everywhere]), puis revenir à la page de connexion.
+Future<void> signOut(BuildContext context, WidgetRef ref, {bool everywhere = false}) async {
   final ok = await showBookConfirm(
     context,
-    title: 'Me déconnecter ?',
-    message: 'Ton livre reste gardé avec ton compte Google. Tu le retrouveras en te reconnectant.',
-    confirmLabel: 'Me déconnecter',
+    title: everywhere ? 'Me déconnecter partout ?' : 'Me déconnecter ?',
+    message: everywhere
+        ? 'Ton compte sera fermé sur tous les téléphones où il est ouvert, y compris celui-ci. '
+            'Ton livre reste gardé avec ton compte Google : tu le retrouveras en te reconnectant.'
+        : 'Ton livre reste gardé avec ton compte Google. Tu le retrouveras en te reconnectant.',
+    confirmLabel: everywhere ? 'Tout déconnecter' : 'Me déconnecter',
+    destructive: everywhere,
   );
   if (!ok) return;
-  await ref.read(sessionProvider.notifier).signOut();
+  if (everywhere) {
+    try {
+      await ref.read(sessionProvider.notifier).signOut(everywhere: true);
+    } catch (_) {
+      showBookToast('Impossible pour le moment : vérifie ta connexion internet et réessaie.');
+      return;
+    }
+  } else {
+    await ref.read(sessionProvider.notifier).signOut();
+  }
   await ref.read(localStoreProvider).clearReaderData();
   retryEverything(ref);
   if (context.mounted) context.go(Routes.welcome);
