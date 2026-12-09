@@ -1,0 +1,77 @@
+name: Site web (Cloudflare Pages)
+
+# Compile l'app Flutter pour le navigateur et la met en ligne sur https://rmth.pages.dev
+# à chaque mise à jour de main. La politique de confidentialité (web/confidentialite/) part avec.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "web/**"
+      - "assets/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/web-site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-site
+  cancel-in-progress: true
+
+env:
+  PROJET: rmth
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Secrets Cloudflare
+        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
+        run: |
+          echo "::error::Secrets CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN manquants."
+          exit 1
+
+      # Le projet Cloudflare est créé la première fois. Si le nom rmth.pages.dev existe déjà
+      # (DNS) alors que le projet n'est pas à nous, il est pris : on s'arrête sans rien créer.
+      - name: Projet Cloudflare Pages
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          code=$(curl -s -o projet.json -w '%{http_code}' -H "$auth" "$api/$PROJET")
+          if [ "$code" != "200" ]; then
+            if getent hosts "$PROJET.pages.dev" > /dev/null; then
+              echo "::error::L'adresse $PROJET.pages.dev est déjà prise par quelqu'un d'autre. Rien n'a été créé : choisir un autre nom."
+              exit 1
+            fi
+            echo "Création du projet $PROJET"
+            curl -sf -o projet.json -H "$auth" -H "Content-Type: application/json" \
+              -d "{\"name\":\"$PROJET\",\"production_branch\":\"main\"}" "$api"
+          fi
+          sous_domaine=$(jq -r '.result.subdomain' projet.json)
+          echo "Adresse du site : https://$sous_domaine"
+          if [ "$sous_domaine" != "$PROJET.pages.dev" ]; then
+            echo "::error::Cloudflare a donné l'adresse $sous_domaine au lieu de $PROJET.pages.dev : pas de mise en ligne, prévenir Romain."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Moteur graphique servi par le site lui-même (pas par le CDN de Google).
+      - name: Compilation web
+        run: |
+          flutter pub get
+          flutter build web --release --no-web-resources-cdn
+
+      - name: Mise en ligne
+        run: npx --yes wrangler@4 pages deploy build/web --project-name="$PROJET" --branch=main --commit-dirty=true

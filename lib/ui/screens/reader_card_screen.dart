@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/theme/book_theme.dart';
+import '../../core/web/download.dart';
 import '../../data/models/models.dart';
 import '../../state/providers.dart';
 import '../widgets/book_dialogs.dart';
@@ -69,6 +71,10 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
     try {
       final bytes = await _capture();
       if (bytes == null) throw StateError('capture');
+      if (kIsWeb) {
+        downloadBytes(bytes, name: 'carte-lecteur-${me.readerCode}.png', mimeType: 'image/png');
+        return;
+      }
       if (!await Gal.hasPermission()) await Gal.requestPermission();
       await Gal.putImageBytes(bytes, name: 'carte-lecteur-${me.id}');
       showBookToast('Carte enregistrée dans tes photos.');
@@ -103,6 +109,8 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
               spacing: 10,
               runSpacing: 10,
               children: [
+                // Site web : le partage du navigateur n'existe pas partout, on télécharge la carte.
+                if (!kIsWeb)
                 FilledButton.icon(
                   onPressed: _busy ? null : () => _share(me),
                   icon: const Icon(Icons.ios_share_rounded),
@@ -111,7 +119,7 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
                 OutlinedButton.icon(
                   onPressed: _busy ? null : () => _save(me),
                   icon: const Icon(Icons.download_rounded),
-                  label: const Text('Enregistrer une copie'),
+                  label: Text(kIsWeb ? 'Télécharger la carte' : 'Enregistrer une copie'),
                 ),
                 TextButton.icon(
                   onPressed: () async {

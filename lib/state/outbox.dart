@@ -178,6 +178,12 @@ class Outbox extends ChangeNotifier {
   }
 
   Future<void> _save() async {
+    // Site web : pas de fichiers sur l'appareil. Seul le texte des pages en attente est gardé
+    // (les photos et la voix restent en mémoire tant que l'onglet est ouvert).
+    if (kIsWeb) {
+      await _prefs.setString(_key, jsonEncode([for (final p in _pages) _pageJson(p, const [])]));
+      return;
+    }
     final dir = await _dir();
     final list = <Map<String, Object?>>[];
     final keep = <String>{};
@@ -192,15 +198,7 @@ class Outbox extends ChangeNotifier {
         keep.add(path);
         media.add(m.toJson(path));
       }
-      list.add({
-        'q': p.questionId,
-        'text': p.text,
-        'details': p.details.toJson(),
-        'voice': p.toldAloud,
-        'media': media,
-        'at': p.createdAt.toIso8601String(),
-        if (p.owner != null) 'owner': p.owner,
-      });
+      list.add(_pageJson(p, media));
     }
     await _prefs.setString(_key, jsonEncode(list));
     // Les fichiers déjà partis sont effacés du téléphone.
@@ -212,6 +210,16 @@ class Outbox extends ChangeNotifier {
       }
     }
   }
+
+  static Map<String, Object?> _pageJson(PageToSend p, List<Map<String, Object?>> media) => {
+        'q': p.questionId,
+        'text': p.text,
+        'details': p.details.toJson(),
+        'voice': p.toldAloud,
+        'media': media,
+        'at': p.createdAt.toIso8601String(),
+        if (p.owner != null) 'owner': p.owner,
+      };
 
   /// Met la page de côté (elle remplace une page en attente pour la même question).
   Future<void> add(PageToSend page) async {

@@ -55,8 +55,11 @@ mixin _AccountApi on _ApiCore {
   }
 
   /// Connexion Google : retrouve le livre relié à ce compte, ou en ouvre un neuf.
-  Future<void> signInWithGoogle(String webClientId) async {
-    final token = await _googleIdToken(webClientId);
+  Future<void> signInWithGoogle(String webClientId) => signInWithGoogleToken(webClientId, null);
+
+  /// Même chose avec un jeton déjà obtenu (site web : bouton officiel de Google).
+  Future<void> signInWithGoogleToken(String webClientId, String? idToken) async {
+    final token = idToken ?? await _googleIdToken(webClientId);
     await dropGuestSession();
     await _guard(() => _auth.signInWithIdToken(provider: OAuthProvider.google, idToken: token));
     await clearCache();

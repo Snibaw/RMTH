@@ -4,9 +4,11 @@ import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
@@ -193,8 +195,11 @@ class _StoredImageState extends ConsumerState<StoredImage> {
   }
 
   Future<ImageProvider> _load() async {
-    final kept = await DefaultCacheManager().getFileFromCache(widget.path);
-    if (kept != null) return FileImage(kept.file);
+    // Site web : pas de fichiers sur l'appareil, le navigateur garde lui-même les photos.
+    if (!kIsWeb) {
+      final kept = await DefaultCacheManager().getFileFromCache(widget.path);
+      if (kept != null) return FileImage(kept.file);
+    }
     final url = await ref.read(apiProvider).fileUrl(widget.path);
     return CachedNetworkImageProvider(url, cacheKey: widget.path);
   }
@@ -421,7 +426,8 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer> {
     try {
       final Source source;
       if (widget.localPath != null) {
-        source = DeviceFileSource(widget.localPath!);
+        // Site web : l'enregistrement pas encore envoyé est une adresse « blob: » du navigateur.
+        source = kIsWeb ? UrlSource(widget.localPath!) : DeviceFileSource(widget.localPath!);
       } else {
         source = UrlSource(await ref.read(apiProvider).fileUrl(widget.item!.path));
       }
@@ -604,6 +610,9 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
   bool _paused = false;
   String? _path;
 
+  /// Format de l'enregistrement : M4A (AAC) sur le téléphone et Safari, WebM (Opus) sinon.
+  bool _webm = false;
+
   @override
   void dispose() {
     _ticker?.cancel();
@@ -620,9 +629,19 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
     BookFeedback.play(BookSound.recOn);
     // Le déclic ne doit pas s'entendre dans l'enregistrement.
     await Future.delayed(const Duration(milliseconds: 220));
-    final dir = await getTemporaryDirectory();
-    _path = '${dir.path}/voix_${DateTime.now().millisecondsSinceEpoch}.m4a';
-    await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 48000, sampleRate: 22050, numChannels: 1), path: _path!);
+    if (kIsWeb) {
+      // Navigateur : Opus dans un fichier WebM (l'AAC n'y est pas disponible partout).
+      // Les téléphones Android savent le lire.
+      _webm = await _recorder.isEncoderSupported(AudioEncoder.opus);
+      _path = 'voix_${DateTime.now().millisecondsSinceEpoch}';
+      await _recorder.start(
+          RecordConfig(encoder: _webm ? AudioEncoder.opus : AudioEncoder.aacLc, bitRate: 48000, numChannels: 1),
+          path: _path!);
+    } else {
+      final dir = await getTemporaryDirectory();
+      _path = '${dir.path}/voix_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 48000, sampleRate: 22050, numChannels: 1), path: _path!);
+    }
     _amplitude = _recorder.onAmplitudeChanged(const Duration(milliseconds: 120)).listen((a) {
       if (_paused) return;
       // dBFS (-60 silence … 0 fort) ramené entre 0 et 100.
@@ -665,15 +684,16 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
       Navigator.pop(context);
       return;
     }
-    final bytes = await File(path).readAsBytes();
+    // Site web : [path] est une adresse « blob: » qu'on relit dans le navigateur.
+    final bytes = kIsWeb ? (await http.get(Uri.parse(path))).bodyBytes : await File(path).readAsBytes();
     if (!mounted) return;
     Navigator.pop(
       context,
       PendingMedia(
         bytes: bytes,
         kind: MediaKind.audio,
-        extension: 'm4a',
-        contentType: 'audio/mp4',
+        extension: _webm ? 'webm' : 'm4a',
+        contentType: _webm ? 'audio/webm' : 'audio/mp4',
         durationMs: _watch.elapsedMilliseconds,
         waveform: resampleWave(_levels, math.min(120, math.max(1, _levels.length))),
         localPath: path,

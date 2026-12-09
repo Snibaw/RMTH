@@ -8,8 +8,9 @@ import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
 import 'settings_screen.dart' show sendFeedback;
 
-/// Adresse publique de la politique de confidentialité (demandée par le Play Store et par Google).
-const privacyPolicyUrl = '${RmthApi.supabaseUrl}/functions/v1/confidentialite';
+/// Adresse publique de la politique de confidentialité (demandée par le Play Store et par Google),
+/// sur le site web (source unique : web/confidentialite/index.html).
+const privacyPolicyUrl = '${RmthApi.siteUrl}/confidentialite';
 
 /// « À propos » : confidentialité, conditions d'utilisation et contact.
 class AboutScreen extends ConsumerWidget {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide Family;
 import 'package:go_router/go_router.dart';
@@ -39,7 +40,8 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
 
   /// Inviter : scanner la carte de lecteur d'un proche, ou saisir son code.
   Future<void> _invite(Family family) async {
-    final how = await showModalBottomSheet<String>(
+    // Site web : pas d'appareil photo pour scanner, on saisit directement le code.
+    final how = kIsWeb ? 'type' : await showModalBottomSheet<String>(
       context: context,
       useRootNavigator: true,
       backgroundColor: BookColors.paperLight,

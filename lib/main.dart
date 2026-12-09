@@ -35,8 +35,11 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   await loadAppInfo();
   await RmthApi.init();
-  await Reminders.init();
-  await Push.init();
+  // Le site web n'a pas de notifications (ni rappels, ni réveils Firebase).
+  if (!kIsWeb) {
+    await Reminders.init();
+    await Push.init();
+  }
 
   // Seule la connexion Google ouvre un livre : une ancienne session invitée est fermée.
   final api = RmthApi(Supabase.instance.client);
