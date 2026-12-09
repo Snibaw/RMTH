@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -193,6 +194,26 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
             if (_showCover) LaunchCover(onOpened: () => setState(() => _showCover = false)),
           ],
         );
+        // Site web sur grand écran (1920 px à 100 %) : tout est agrandi jusqu'à 25 %, comme un
+        // zoom du navigateur à 125 %, pour que le livre ne flotte pas au milieu d'un grand vide.
+        final zoom = kIsWeb ? (media.size.width / 1536).clamp(1.0, 1.25) : 1.0;
+        if (zoom > 1.0) {
+          final size = media.size / zoom;
+          return MediaQuery(
+            data: media.copyWith(
+              textScaler: scaler,
+              size: size,
+              padding: media.padding / zoom,
+              viewPadding: media.viewPadding / zoom,
+              viewInsets: media.viewInsets / zoom,
+            ),
+            child: FittedBox(
+              fit: BoxFit.fill,
+              alignment: Alignment.topLeft,
+              child: SizedBox(width: size.width, height: size.height, child: app),
+            ),
+          );
+        }
         return MediaQuery(data: media.copyWith(textScaler: scaler), child: app);
       },
     );
