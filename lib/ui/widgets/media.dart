@@ -14,6 +14,7 @@ import 'package:record/record.dart';
 
 import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
+import '../../core/web/web_mic.dart';
 import '../../data/models/models.dart';
 import '../../state/outbox.dart';
 import '../../state/providers.dart';
@@ -622,7 +623,20 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
   }
 
   Future<void> _start() async {
-    if (!await _recorder.hasPermission()) {
+    if (kIsWeb) {
+      // Site : on demande vraiment le micro au navigateur, et on dit quoi faire s'il est bloqué.
+      switch (await requestWebMic()) {
+        case 'refuse':
+          showBookToast('Le micro est bloqué pour ce site : touche le cadenas à côté de l\'adresse, puis Micro › Autoriser.', error: true);
+          return;
+        case 'absent':
+          showBookToast('Aucun micro trouvé sur cet appareil.', error: true);
+          return;
+        case 'indisponible':
+          showBookToast('Ce navigateur ne donne pas accès au micro. Ouvre le site dans Chrome ou Safari.', error: true);
+          return;
+      }
+    } else if (!await _recorder.hasPermission()) {
       showBookToast('Autorise le micro pour enregistrer ta voix.', error: true);
       return;
     }
