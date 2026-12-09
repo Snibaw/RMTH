@@ -129,7 +129,17 @@ Future<bool> showBookConfirm(
 }
 
 class BookField {
-  const BookField({required this.label, this.initialValue = '', this.hint, this.numeric = false, this.optional = false});
+  const BookField({
+    required this.label,
+    this.initialValue = '',
+    this.hint,
+    this.numeric = false,
+    this.optional = false,
+    this.multiline = false,
+  });
+
+  /// Grand champ sur plusieurs lignes (Entrée passe à la ligne).
+  final bool multiline;
 
   final String label;
   final bool optional;
@@ -198,12 +208,22 @@ class _TextInputDialogState extends State<_TextInputDialog> {
                   controller: _controllers[i],
                   autofocus: i == 0,
                   style: BookText.body(size: 17),
-                  keyboardType: widget.fields[i].numeric ? TextInputType.number : TextInputType.text,
+                  keyboardType: widget.fields[i].numeric
+                      ? TextInputType.number
+                      : (widget.fields[i].multiline ? TextInputType.multiline : TextInputType.text),
+                  minLines: widget.fields[i].multiline ? 6 : 1,
+                  maxLines: widget.fields[i].multiline ? 12 : 1,
                   inputFormatters: widget.fields[i].numeric ? [FilteringTextInputFormatter.digitsOnly] : null,
                   textCapitalization: widget.fields[i].numeric ? TextCapitalization.none : TextCapitalization.sentences,
-                  textInputAction: i == widget.fields.length - 1 ? TextInputAction.done : TextInputAction.next,
-                  onFieldSubmitted: i == widget.fields.length - 1 ? (_) => _submit() : null,
-                  decoration: InputDecoration(labelText: widget.fields[i].label, hintText: widget.fields[i].hint),
+                  textInputAction: widget.fields[i].multiline
+                      ? TextInputAction.newline
+                      : (i == widget.fields.length - 1 ? TextInputAction.done : TextInputAction.next),
+                  onFieldSubmitted: i == widget.fields.length - 1 && !widget.fields[i].multiline ? (_) => _submit() : null,
+                  decoration: InputDecoration(
+                    labelText: widget.fields[i].label,
+                    hintText: widget.fields[i].hint,
+                    alignLabelWithHint: widget.fields[i].multiline,
+                  ),
                   validator: (value) => (!widget.fields[i].optional && (value == null || value.trim().isEmpty))
                       ? 'Ce champ est vide'
                       : null,

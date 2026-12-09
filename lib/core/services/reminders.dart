@@ -46,6 +46,11 @@ abstract final class Reminders {
       // La clochette du livre plutôt que le son du téléphone (nouveau canal : le son d'un canal
       // Android ne peut plus changer une fois créé).
       sound: RawResourceAndroidNotificationSound('chime'),
+      // Petite icône : silhouette de l'arbre (Android n'en garde que la forme) ; grande icône :
+      // le logo en couleurs, visible notification repliée comme dépliée.
+      icon: 'ic_stat_rmth',
+      largeIcon: DrawableResourceAndroidBitmap('notif_large'),
+      color: Color(0xFFD38E68),
     ),
   );
 
@@ -59,6 +64,11 @@ abstract final class Reminders {
       'Pages de mes proches',
       channelDescription: 'Quand quelqu\'un de ta famille écrit une nouvelle page.',
       sound: RawResourceAndroidNotificationSound('chime'),
+      // Petite icône : silhouette de l'arbre (Android n'en garde que la forme) ; grande icône :
+      // le logo en couleurs, visible notification repliée comme dépliée.
+      icon: 'ic_stat_rmth',
+      largeIcon: DrawableResourceAndroidBitmap('notif_large'),
+      color: Color(0xFFD38E68),
     ),
   );
 
@@ -82,7 +92,7 @@ abstract final class Reminders {
       tz.setLocalLocation(tz.getLocation('Europe/Paris'));
     }
     await _plugin.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+      settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_rmth')),
       onDidReceiveNotificationResponse: (response) {
         final route = response.payload;
         if (route != null && route.isNotEmpty) onTap?.call(route);

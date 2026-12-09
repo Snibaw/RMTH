@@ -63,20 +63,29 @@ class _ScanScreenState extends State<ScanScreen> {
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Fermer',
-                    onPressed: () => context.pop(),
-                    icon: const Icon(Icons.close_rounded, color: Colors.white),
-                  ),
-                  Expanded(
-                    child: Text(
-                      'Vise le QR code de sa carte de lecteur',
-                      style: BookText.body(size: 16, color: Colors.white),
-                    ),
-                  ),
-                ],
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: IconButton(
+                  tooltip: 'Fermer',
+                  onPressed: () => context.pop(),
+                  icon: const Icon(Icons.close_rounded, color: Colors.white),
+                ),
+              ),
+            ),
+          ),
+          // La consigne en bas, sous le cadre, pour ne pas cacher ce qu'on vise.
+          SafeArea(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(22)),
+                child: Text(
+                  'Vise le QR code de sa carte de lecteur',
+                  textAlign: TextAlign.center,
+                  style: BookText.body(size: 16, color: Colors.white),
+                ),
               ),
             ),
           ),

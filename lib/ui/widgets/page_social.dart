@@ -312,7 +312,7 @@ class _CommentNote extends ConsumerWidget {
                         Text(comment.text, style: BookText.hand(size: small ? 18 : 20, color: BookColors.ink)),
                         Row(
                           children: [
-                            Text(relativeFrenchDate(comment.createdAt), style: BookText.caption(size: 12)),
+                            Text(formatWrittenOn(comment.createdAt), style: BookText.caption(size: 12)),
                             const SizedBox(width: 10),
                             Text(
                               replyCount == 0 ? 'Répondre' : 'Répondre · $replyCount réponse${replyCount > 1 ? 's' : ''}',

@@ -22,8 +22,6 @@ class _AnswerBlock extends ConsumerStatefulWidget {
 }
 
 class _AnswerBlockState extends ConsumerState<_AnswerBlock> {
-  bool _showFullDate = false;
-
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(localStoreProvider);
@@ -58,13 +56,7 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(author.displayName, style: BookText.body(size: 15.5).copyWith(fontWeight: FontWeight.w600)),
-                      GestureDetector(
-                        onTap: () => setState(() => _showFullDate = !_showFullDate),
-                        child: Text(
-                          _showFullDate ? formatFrenchDate(answer.lastUpdated) : relativeFrenchDate(answer.lastUpdated),
-                          style: BookText.caption(size: 13),
-                        ),
-                      ),
+                      Text(formatWrittenOn(answer.lastUpdated), style: BookText.caption(size: 13)),
                     ],
                   ),
                 ),
@@ -84,12 +76,9 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> {
             padding: const EdgeInsets.only(top: 10),
             child: Align(
               alignment: Alignment.centerRight,
-              child: GestureDetector(
-                onTap: () => setState(() => _showFullDate = !_showFullDate),
-                child: Text(
-                  '— ${library.me.displayName}, ${_showFullDate ? formatFrenchDate(answer.lastUpdated) : relativeFrenchDate(answer.lastUpdated)}',
-                  style: BookText.caption(size: 14.5),
-                ),
+              child: Text(
+                '— ${library.me.displayName}, le ${formatWrittenOn(answer.lastUpdated)}',
+                style: BookText.caption(size: 14.5),
               ),
             ),
           ),

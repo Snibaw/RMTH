@@ -71,11 +71,12 @@ class CrashReport {
 
 /// Une idée ou un souci envoyé depuis l'app (« Une idée, un souci ? »).
 class FeedbackMessage {
-  const FeedbackMessage({required this.id, required this.message, this.createdAt, this.appVersion = '', this.device = '', this.who = ''});
+  const FeedbackMessage({required this.id, required this.message, this.title = '', this.createdAt, this.appVersion = '', this.device = '', this.who = ''});
 
   factory FeedbackMessage.fromJson(Json json) => FeedbackMessage(
         id: asInt(json['id']),
         message: asString(json['message']),
+        title: asString(json['title']),
         createdAt: asDate(json['created_at']),
         appVersion: asString(json['app_version']),
         device: asString(json['device']),
@@ -83,6 +84,7 @@ class FeedbackMessage {
       );
 
   final int id;
+  final String title;
   final String message;
   final DateTime? createdAt;
   final String appVersion;

@@ -43,6 +43,15 @@ String formatFrenchDateTime(DateTime? date) {
   return '${formatFrenchDate(local)} à ${local.hour} h ${local.minute.toString().padLeft(2, '0')}';
 }
 
+/// Date d'une page ou d'un post-it, toujours avec l'heure : « 3 janvier à 18 h 10 »
+/// (l'année seulement si ce n'est pas l'année en cours).
+String formatWrittenOn(DateTime? date, {DateTime? now}) {
+  if (date == null) return '';
+  final local = date.toLocal();
+  final year = local.year == (now ?? DateTime.now()).year ? '' : ' ${local.year}';
+  return '${local.day} ${_frenchMonths[local.month - 1]}$year à ${local.hour} h ${local.minute.toString().padLeft(2, '0')}';
+}
+
 int? daysSince(DateTime? date, {DateTime? now}) {
   if (date == null) return null;
   final days = (now ?? DateTime.now()).toUtc().difference(date.toUtc()).inDays;

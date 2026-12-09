@@ -397,7 +397,11 @@ class _FeedbackTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${message.who} · $when', style: BookText.heading(size: 16)),
+          Text('${message.who} · $when', style: BookText.caption(size: 13.5)),
+          if (message.title.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(message.title, style: BookText.heading(size: 17)),
+          ],
           const SizedBox(height: 6),
           SelectableText(message.message, style: BookText.body(size: 15)),
           if (details.isNotEmpty) ...[

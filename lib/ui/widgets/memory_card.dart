@@ -77,7 +77,7 @@ class MemoryCard extends ConsumerWidget {
                     style: BookText.body(size: 14.5).copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
-                Text(relativeFrenchDate(answer.lastUpdated), style: BookText.caption(size: 13)),
+                Text(formatWrittenOn(answer.lastUpdated), style: BookText.caption(size: 13)),
               ],
             ),
           ],
