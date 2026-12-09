@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+
+import '../web/web_sound.dart';
 import 'package:flutter/services.dart';
 
 /// [page] : une page qui tourne ; [bookOpen] : le livre qu'on ouvre ; [stamp] : le tampon posé sur
@@ -127,6 +129,13 @@ abstract final class BookFeedback {
       for (final sound in BookSound.values)
         if (sound != BookSound.page && sound != BookSound.papy) (_file(sound), 0),
     ];
+    if (kIsWeb) {
+      // Site web : Web Audio (voir web_sound.dart), un tampon par fichier suffit.
+      for (final (file, _) in files.toSet()) {
+        await webSoundPreload(file);
+      }
+      return;
+    }
     for (final (file, slot) in files) {
       try {
         await _player(file, slot);
@@ -144,6 +153,10 @@ abstract final class BookFeedback {
     debugOnPlay?.call(sound);
     if (!sounds) return;
     final file = _file(sound);
+    if (kIsWeb) {
+      webSoundPlay(file, _volume(sound));
+      return;
+    }
     final slot = sound == BookSound.page ? (_pageSlot++ % _pageSlots) : 0;
     try {
       final player = await _player(file, slot);

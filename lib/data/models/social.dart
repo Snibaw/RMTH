@@ -54,6 +54,7 @@ class PageComment {
     required this.userId,
     required this.text,
     this.isVersion = false,
+    this.replyTo,
     this.createdAt,
   });
 
@@ -63,6 +64,7 @@ class PageComment {
         userId: asString(json['user_id']),
         text: asString(json['text']),
         isVersion: json['is_version'] == true,
+        replyTo: json['reply_to'] == null ? null : asInt(json['reply_to']),
         createdAt: asDate(json['created_at']),
       );
 
@@ -71,6 +73,9 @@ class PageComment {
   final UserId userId;
   final String text;
   final bool isVersion;
+
+  /// Post-it auquel celui-ci répond (un seul niveau de réponses).
+  final int? replyTo;
   final DateTime? createdAt;
 
   @override

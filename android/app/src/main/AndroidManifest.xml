@@ -42,6 +42,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="rmth" android:host="app" />
             </intent-filter>
+            <!-- QR code des cartes de lecteur : https://rmth.pages.dev/lecteur/CODE ouvre l'app
+                 (lien vérifié par web/.well-known/assetlinks.json), sinon le site. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="rmth.pages.dev" android:pathPrefix="/lecteur/" />
+            </intent-filter>
         </activity>
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">

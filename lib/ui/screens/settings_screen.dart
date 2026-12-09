@@ -11,6 +11,7 @@ import '../../core/app_info.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/services/reminders.dart';
 import '../../core/theme/book_theme.dart';
+import '../../core/web/download.dart' show reloadAt;
 import '../../core/utils/formatters.dart';
 import '../../data/library.dart';
 import '../../state/daily.dart';
@@ -329,6 +330,11 @@ Future<void> signOut(BuildContext context, WidgetRef ref, {bool everywhere = fal
     await ref.read(sessionProvider.notifier).signOut();
   }
   await ref.read(localStoreProvider).clearReaderData();
+  // Site web : on recharge la page, tout repart de l'accueil (plus rien du livre en mémoire).
+  if (kIsWeb) {
+    reloadAt('/');
+    return;
+  }
   retryEverything(ref);
   if (context.mounted) context.go(Routes.welcome);
 }

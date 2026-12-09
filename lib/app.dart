@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,6 +31,11 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
   /// Au retour dans l'app après ce délai, les données sont rechargées.
   static const _refreshAfter = Duration(minutes: 3);
 
+  /// App ouverte à l'écran : les nouveautés (pages, post-it, invitations) arrivent toutes les 5 minutes.
+  static const _refreshEvery = Duration(minutes: 5);
+  Timer? _refreshTimer;
+  bool _inForeground = true;
+
   bool _offlineDialogOpen = false;
   DateTime? _pausedAt;
   late bool _showCover;
@@ -36,6 +44,10 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _refreshTimer = Timer.periodic(_refreshEvery, (_) {
+      if (!_inForeground || ref.read(offlineProvider) || !ref.read(apiProvider).isSignedIn) return;
+      refreshBook(ref);
+    });
     final store = ref.read(localStoreProvider);
     // La couverture s'ouvre à chaque lancement (sauf si l'on arrive par une notification), et
     // seulement pour un compte connecté : sinon on arrive sur la page de connexion, pas sur le livre.
@@ -54,11 +66,13 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _refreshTimer?.cancel();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _inForeground = state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
     switch (state) {
       case AppLifecycleState.paused:
         _pausedAt = DateTime.now();
@@ -180,6 +194,26 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
             if (_showCover) LaunchCover(onOpened: () => setState(() => _showCover = false)),
           ],
         );
+        // Site web sur grand écran (1920 px à 100 %) : tout est agrandi jusqu'à 25 %, comme un
+        // zoom du navigateur à 125 %, pour que le livre ne flotte pas au milieu d'un grand vide.
+        final zoom = kIsWeb ? (media.size.width / 1536).clamp(1.0, 1.25) : 1.0;
+        if (zoom > 1.0) {
+          final size = media.size / zoom;
+          return MediaQuery(
+            data: media.copyWith(
+              textScaler: scaler,
+              size: size,
+              padding: media.padding / zoom,
+              viewPadding: media.viewPadding / zoom,
+              viewInsets: media.viewInsets / zoom,
+            ),
+            child: FittedBox(
+              fit: BoxFit.fill,
+              alignment: Alignment.topLeft,
+              child: SizedBox(width: size.width, height: size.height, child: app),
+            ),
+          );
+        }
         return MediaQuery(data: media.copyWith(textScaler: scaler), child: app);
       },
     );

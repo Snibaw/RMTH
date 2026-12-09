@@ -55,7 +55,33 @@ class AnswerMeta extends StatelessWidget {
   }
 }
 
-/// Réactions et petits mots sous une page.
+/// Coller un post-it sous une page, ou répondre à un post-it ([replyTo]).
+Future<void> writePostIt(
+  BuildContext context,
+  WidgetRef ref, {
+  required Answer answer,
+  required Library library,
+  PageComment? replyTo,
+}) async {
+  final values = await showBookTextInput(
+    context,
+    title: replyTo == null ? 'Un post-it' : 'Répondre à ${library.person(replyTo.userId).displayName}',
+    message: replyTo == null
+        ? 'Il sera collé sous la page de ${library.person(answer.userId).displayName}, visible par ceux qui peuvent la lire.'
+        : '« ${replyTo.text.length > 80 ? '${replyTo.text.substring(0, 80)}…' : replyTo.text} »',
+    fields: [BookField(label: replyTo == null ? 'Ton mot' : 'Ta réponse')],
+    confirmLabel: replyTo == null ? 'Coller sous la page' : 'Répondre',
+  );
+  final text = values?.first.trim() ?? '';
+  if (text.isEmpty) return;
+  await runBookAction(() async {
+    await ref.read(bookActionsProvider).addComment(answer.id, text, replyTo: replyTo?.id);
+    BookFeedback.play(BookSound.paper);
+    return replyTo == null ? 'Post-it collé.' : 'Réponse collée.';
+  });
+}
+
+/// Réactions et post-it sous une page.
 class PageSocial extends ConsumerWidget {
   const PageSocial({super.key, required this.answer, required this.library});
 
@@ -74,6 +100,13 @@ class PageSocial extends ConsumerWidget {
     for (final r in reactions) {
       (counts[r.kind] ??= []).add(r);
     }
+    // Du plus ancien au plus récent, comme une conversation ; les réponses sous leur post-it.
+    final roots = comments.where((c) => c.replyTo == null || !comments.any((p) => p.id == c.replyTo)).toList();
+    final replies = <int, List<PageComment>>{};
+    for (final c in comments) {
+      if (c.replyTo != null && roots.every((r) => r.id != c.id)) (replies[c.replyTo!] ??= []).add(c);
+    }
+    void showReactors() => _showReactors(context, reactions, library);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -98,62 +131,106 @@ class PageSocial extends ConsumerWidget {
                 )
             else
               for (final entry in counts.entries)
-                Tooltip(
-                  message: entry.value.map((r) => library.person(r.userId).displayName).join(', '),
-                  triggerMode: TooltipTriggerMode.tap,
-                  child: _ReactionChip(kind: entry.key, count: entry.value.length, selected: false, onTap: null),
-                ),
-            if (isAuthor && reactions.isNotEmpty)
-              Text(
-                reactions.map((r) => library.person(r.userId).firstname.isEmpty
-                    ? library.person(r.userId).displayName
-                    : library.person(r.userId).firstname).toSet().join(', '),
-                style: BookText.caption(size: 13),
-              ),
+                _ReactionChip(kind: entry.key, count: entry.value.length, selected: false, onTap: showReactors),
+            if (reactions.isNotEmpty)
+              _Reactors(people: [for (final r in reactions) library.person(r.userId)], onTap: showReactors),
           ],
         ),
-        for (final c in comments) _CommentNote(comment: c, library: library, canDelete: c.userId == me || isAuthor),
+        for (final c in roots) ...[
+          _CommentNote(
+            comment: c,
+            library: library,
+            canDelete: c.userId == me || isAuthor,
+            replyCount: replies[c.id]?.length ?? 0,
+            onTap: () => writePostIt(context, ref, answer: answer, library: library, replyTo: c),
+          ),
+          for (final r in replies[c.id] ?? const <PageComment>[])
+            Padding(
+              padding: const EdgeInsets.only(left: 30),
+              child: _CommentNote(
+                comment: r,
+                library: library,
+                canDelete: r.userId == me || isAuthor,
+                small: true,
+                onTap: () => writePostIt(context, ref, answer: answer, library: library, replyTo: c),
+              ),
+            ),
+        ],
         Align(
           alignment: Alignment.centerLeft,
-          child: Wrap(
-            spacing: 4,
-            children: [
-              TextButton.icon(
-                onPressed: () => _write(context, ref, isVersion: false),
-                icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
-                label: Text(isAuthor ? 'Ajouter un mot' : 'Laisser un petit mot'),
-              ),
-              if (!isAuthor)
-                TextButton.icon(
-                  onPressed: () => _write(context, ref, isVersion: true),
-                  icon: const Icon(Icons.record_voice_over_outlined, size: 18),
-                  label: const Text('Ma version'),
-                ),
-            ],
+          child: TextButton.icon(
+            onPressed: () => writePostIt(context, ref, answer: answer, library: library),
+            icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
+            label: const Text('Laisser un post-it'),
           ),
         ),
       ],
     );
   }
+}
 
-  Future<void> _write(BuildContext context, WidgetRef ref, {required bool isVersion}) async {
-    final author = library.person(answer.userId);
-    final values = await showBookTextInput(
-      context,
-      title: isVersion ? 'Ma version du souvenir' : 'Un petit mot',
-      message: isVersion
-          ? 'Toi aussi tu te souviens de ce moment ? Raconte-le à ta façon, sous la page de ${author.displayName}.'
-          : 'Il sera collé sous la page, visible par ceux qui peuvent la lire.',
-      fields: [BookField(label: isVersion ? 'Moi, je me souviens que…' : 'Ton mot')],
-      confirmLabel: 'Coller sous la page',
+/// La liste de ceux qui ont réagi : photo, nom et réaction.
+void _showReactors(BuildContext context, List<Reaction> reactions, Library library) {
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    backgroundColor: BookColors.paperLight,
+    builder: (context) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            child: Text('Réactions', style: BookText.heading(size: 20)),
+          ),
+          for (final r in reactions)
+            ListTile(
+              leading: PersonAvatar(person: library.person(r.userId), size: 38),
+              title: Text(library.person(r.userId).displayName, style: BookText.body()),
+              trailing: Text(r.kind.emoji, style: const TextStyle(fontSize: 22)),
+              onTap: () {
+                Navigator.pop(context);
+                context.openReader(r.userId);
+              },
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Les photos de ceux qui ont réagi (trois au plus, puis « +N »).
+class _Reactors extends StatelessWidget {
+  const _Reactors({required this.people, required this.onTap});
+
+  final List<Person> people;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final unique = <String, Person>{for (final p in people) p.id: p}.values.toList();
+    final extra = unique.length - 3;
+    return Tooltip(
+      message: 'Voir qui a réagi',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AvatarStack(people: unique.take(3).toList(), max: 3, size: 24),
+              if (extra > 0) ...[
+                const SizedBox(width: 4),
+                Text('+$extra', style: BookText.caption(size: 13)),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
-    final text = values?.first.trim() ?? '';
-    if (text.isEmpty) return;
-    await runBookAction(() async {
-      await ref.read(bookActionsProvider).addComment(answer.id, text, isVersion: isVersion);
-      BookFeedback.play(BookSound.paper);
-      return isVersion ? 'Ta version est sous la page.' : 'Petit mot collé.';
-    });
   }
 }
 
@@ -185,92 +262,109 @@ class _ReactionChip extends StatelessWidget {
   }
 }
 
-/// Un petit mot, façon post-it, ou « sa version » du souvenir.
+/// Un post-it collé sous la page. Le toucher permet d'y répondre.
 class _CommentNote extends ConsumerWidget {
-  const _CommentNote({required this.comment, required this.library, required this.canDelete});
+  const _CommentNote({
+    required this.comment,
+    required this.library,
+    required this.canDelete,
+    required this.onTap,
+    this.replyCount = 0,
+    this.small = false,
+  });
 
   final PageComment comment;
   final Library library;
   final bool canDelete;
+  final VoidCallback onTap;
+  final int replyCount;
+  final bool small;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final author = library.person(comment.userId);
     final isMine = comment.userId == library.me.id;
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: EdgeInsets.only(top: small ? 6 : 10),
       child: Transform.rotate(
-        angle: comment.isVersion ? 0 : (comment.id.isEven ? -0.012 : 0.012),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 10, 4, 8),
-          decoration: BoxDecoration(
-            color: comment.isVersion ? BookColors.paperLight : const Color(0xFFFFF4B8),
-            border: comment.isVersion ? Border(left: BorderSide(color: BookColors.leather.withValues(alpha: 0.6), width: 3)) : null,
-            boxShadow: comment.isVersion ? null : const [BoxShadow(color: Color(0x22000000), blurRadius: 3, offset: Offset(1, 2))],
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              PersonAvatar(person: author, size: 24),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      comment.isVersion ? 'La version de ${author.displayName}' : author.displayName,
-                      style: BookText.label(size: 11, color: BookColors.inkSoft),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      comment.text,
-                      style: comment.isVersion ? BookText.prose(size: 15.5) : BookText.hand(size: 20, color: BookColors.ink),
-                    ),
-                    Text(relativeFrenchDate(comment.createdAt), style: BookText.caption(size: 12)),
-                  ],
-                ),
+        angle: comment.id.isEven ? -0.012 : 0.012,
+        child: Material(
+          color: small ? const Color(0xFFFFF9D9) : const Color(0xFFFFF4B8),
+          elevation: 0,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 4, 6),
+              decoration: const BoxDecoration(
+                boxShadow: [BoxShadow(color: Color(0x1A000000), blurRadius: 3, offset: Offset(1, 2))],
               ),
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert_rounded, size: 18, color: BookColors.inkFaint),
-                onSelected: (choice) async {
-                  if (choice == 'delete') {
-                    await runBookAction(() async {
-                      await ref.read(bookActionsProvider).deleteComment(comment.id);
-                      return 'Mot retiré.';
-                    });
-                  } else if (choice == 'report') {
-                    final values = await showBookTextInput(
-                      context,
-                      title: 'Signaler ce mot',
-                      message: 'L\'équipe sera prévenue. Dis-nous en deux mots ce qui ne va pas.',
-                      fields: const [BookField(label: 'Raison', optional: true)],
-                      confirmLabel: 'Signaler',
-                    );
-                    if (values == null) return;
-                    await runBookAction(() async {
-                      await ref.read(apiProvider).report(commentId: comment.id, text: comment.text, reason: values.first);
-                      // Le mot disparaît aussitôt pour la personne qui l'a signalé.
-                      ref.invalidate(socialProvider);
-                      return 'Merci, c\'est signalé.';
-                    });
-                  } else if (choice == 'copy') {
-                    await Clipboard.setData(ClipboardData(text: comment.text));
-                  }
-                },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(value: 'copy', child: Text('Copier')),
-                  if (canDelete) const PopupMenuItem(value: 'delete', child: Text('Retirer')),
-                  if (!isMine) const PopupMenuItem(value: 'report', child: Text('Signaler')),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PersonAvatar(person: author, size: small ? 20 : 24, onTap: () => context.openReader(author.id)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(author.displayName, style: BookText.label(size: 11, color: BookColors.inkSoft)),
+                        const SizedBox(height: 2),
+                        Text(comment.text, style: BookText.hand(size: small ? 18 : 20, color: BookColors.ink)),
+                        Row(
+                          children: [
+                            Text(relativeFrenchDate(comment.createdAt), style: BookText.caption(size: 12)),
+                            const SizedBox(width: 10),
+                            Text(
+                              replyCount == 0 ? 'Répondre' : 'Répondre · $replyCount réponse${replyCount > 1 ? 's' : ''}',
+                              style: BookText.caption(size: 12, color: BookColors.leather).copyWith(fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert_rounded, size: 18, color: BookColors.inkFaint),
+                    onSelected: (choice) async {
+                      if (choice == 'delete') {
+                        await runBookAction(() async {
+                          await ref.read(bookActionsProvider).deleteComment(comment.id);
+                          return 'Post-it retiré.';
+                        });
+                      } else if (choice == 'report') {
+                        final values = await showBookTextInput(
+                          context,
+                          title: 'Signaler ce post-it',
+                          message: 'L\'équipe sera prévenue. Dis-nous en deux mots ce qui ne va pas.',
+                          fields: const [BookField(label: 'Raison', optional: true)],
+                          confirmLabel: 'Signaler',
+                        );
+                        if (values == null) return;
+                        await runBookAction(() async {
+                          await ref.read(apiProvider).report(commentId: comment.id, text: comment.text, reason: values.first);
+                          // Le post-it disparaît aussitôt pour la personne qui l'a signalé.
+                          ref.invalidate(socialProvider);
+                          return 'Merci, c\'est signalé.';
+                        });
+                      } else if (choice == 'copy') {
+                        await Clipboard.setData(ClipboardData(text: comment.text));
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(value: 'copy', child: Text('Copier')),
+                      if (canDelete) const PopupMenuItem(value: 'delete', child: Text('Retirer')),
+                      if (!isMine) const PopupMenuItem(value: 'report', child: Text('Signaler')),
+                    ],
+                  ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 }
-
 
 /// Affiche les fichiers d'une page à partir du cache social.
 class AnswerMedia extends ConsumerWidget {

@@ -17,5 +17,8 @@ extension BookNavigation on BuildContext {
 
   void openReader(String userId) => push('$_branchRoot/lecteur/$userId');
 
+  /// Tous les souvenirs d'un proche, sur une page à part.
+  void openMemoriesOf(String userId) => push('$_branchRoot/souvenirs/$userId');
+
   Future<void> openWriter(int questionId) => push<void>(Routes.write(questionId));
 }

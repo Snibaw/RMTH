@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -18,6 +19,8 @@ import 'core/utils/app_log.dart';
 import 'core/router/routes.dart';
 
 Future<void> main() async {
+  // Site web : de vraies adresses (rmth.pages.dev/lecteur/CODE) plutôt que des « #/… ».
+  usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
   // Téléphone : en portrait. Tablette : dans tous les sens (double page en paysage).
   final view = PlatformDispatcher.instance.views.first;

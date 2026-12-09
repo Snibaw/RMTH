@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide Family;
 import 'package:go_router/go_router.dart';
@@ -40,8 +39,8 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
 
   /// Inviter : scanner la carte de lecteur d'un proche, ou saisir son code.
   Future<void> _invite(Family family) async {
-    // Site web : pas d'appareil photo pour scanner, on saisit directement le code.
-    final how = kIsWeb ? 'type' : await showModalBottomSheet<String>(
+    // Scanner (aussi sur le site : la caméra du téléphone ou de l'ordinateur) ou taper le code.
+    final how = await showModalBottomSheet<String>(
       context: context,
       useRootNavigator: true,
       backgroundColor: BookColors.paperLight,
@@ -255,7 +254,8 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
               family: family,
               library: library,
               selected: _author,
-              onSelect: (id) => setState(() => _author = _author == id ? null : id),
+              // Toucher le livre d'un proche ouvre son profil (et de là, tous ses souvenirs).
+              onSelect: (id) => context.openReader(id),
               onInvite: () => _invite(family),
             ),
             Align(

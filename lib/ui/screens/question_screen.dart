@@ -2,7 +2,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/navigation.dart';
@@ -58,19 +57,11 @@ class _QuestionContent extends ConsumerStatefulWidget {
 }
 
 class _QuestionContentState extends ConsumerState<_QuestionContent> {
-  final _tts = FlutterTts();
-  int? _speaking;
   int? _familyFilter;
-  UserId? _compareWith;
 
   @override
   void initState() {
     super.initState();
-    _tts.setLanguage('fr-FR');
-    _tts.setSpeechRate(0.45);
-    _tts.setCompletionHandler(() {
-      if (mounted) setState(() => _speaking = null);
-    });
     // Les pages de la famille ouvertes ici ne sont plus « nouvelles ».
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Une capsule qui s'ouvre sous nos yeux : le sceau de cire craque.
@@ -83,27 +74,6 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
         for (final a in widget.library.othersAnswersFor(widget.question.id)) (a.id, a.lastUpdated),
       ]);
     });
-  }
-
-  @override
-  void dispose() {
-    _tts.stop();
-    super.dispose();
-  }
-
-  Future<void> _speak(Answer answer) async {
-    if (_speaking == answer.id) {
-      await _tts.stop();
-      setState(() => _speaking = null);
-      return;
-    }
-    await _tts.stop();
-    setState(() => _speaking = answer.id);
-    final result = await _tts.speak(answer.text);
-    if (result != 1 && mounted) {
-      setState(() => _speaking = null);
-      showBookToast('La lecture à voix haute n\'est pas disponible.', error: true);
-    }
   }
 
   void _goTo(Question? target, {required bool back}) {
@@ -128,7 +98,6 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
     final index = library.questions.indexWhere((q) => q.id == question.id);
     final previous = index > 0 ? library.questions[index - 1] : null;
     final next = index >= 0 && index < library.questions.length - 1 ? library.questions[index + 1] : null;
-    final compared = _compareWith == null ? null : others.where((a) => a.userId == _compareWith).firstOrNull;
 
     final waiting = ref.watch(outboxProvider).pendingFor(question.id);
     final turner = PageTurnerBar(
@@ -195,17 +164,8 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
         ],
         const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 22)),
         if (waiting != null) _WaitingPage(page: waiting, color: color),
-        if (compared != null && mine != null)
-          _SideBySide(mine: mine, other: compared, library: library, color: color, onClose: () => setState(() => _compareWith = null))
-        else if (mine != null)
-          _AnswerBlock(
-            answer: mine,
-            library: library,
-            color: color,
-            mine: true,
-            speaking: _speaking == mine.id,
-            onSpeak: () => _speak(mine),
-          )
+        if (mine != null)
+          _AnswerBlock(answer: mine, library: library, color: color, mine: true)
         else if (waiting == null)
           _BlankPage(questionId: question.id, color: color, library: library),
     ];
@@ -228,15 +188,7 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
             ),
           if (others.isEmpty) const EmptyNote('Personne de cette famille n\'a encore écrit cette page.'),
           for (final answer in others)
-            _AnswerBlock(
-              answer: answer,
-              library: library,
-              color: color,
-              mine: false,
-              speaking: _speaking == answer.id,
-              onSpeak: () => _speak(answer),
-              onCompare: mine == null ? null : () => setState(() => _compareWith = answer.userId),
-            ),
+            _AnswerBlock(answer: answer, library: library, color: color, mine: false),
         ] else
           const Padding(
             padding: EdgeInsets.only(top: 18),

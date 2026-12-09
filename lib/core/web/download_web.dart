@@ -20,3 +20,8 @@ void downloadBytes(Uint8List bytes, {required String name, required String mimeT
 void openInNewTab(String url) {
   web.window.open(url, '_blank', 'noopener');
 }
+
+/// Recharge le site sur [path] (après une déconnexion : tout repart de zéro).
+void reloadAt(String path) {
+  web.window.location.assign(path);
+}

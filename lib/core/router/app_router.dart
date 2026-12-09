@@ -10,6 +10,7 @@ import '../../ui/screens/families_screen.dart';
 import '../../ui/screens/family_reader_screen.dart';
 import '../../ui/screens/family_detail_screen.dart';
 import '../../ui/screens/home_screen.dart';
+import '../../ui/screens/invite_reader_screen.dart';
 import '../../ui/screens/profile_screen.dart';
 import '../../ui/screens/onboarding_screen.dart';
 import '../../ui/screens/question_screen.dart';
@@ -46,6 +47,10 @@ List<RouteBase> _detailRoutes() => [
         path: 'lecteur/:userId',
         pageBuilder: (context, state) => pageTurnPage(state, ProfileScreen(userId: state.pathParameters['userId'])),
       ),
+      GoRoute(
+        path: 'souvenirs/:userId',
+        pageBuilder: (context, state) => pageTurnPage(state, PersonMemoriesScreen(userId: state.pathParameters['userId'] ?? '')),
+      ),
     ];
 
 StatefulShellBranch _branch(String path, GoRouterWidgetBuilder builder) => StatefulShellBranch(
@@ -58,6 +63,9 @@ StatefulShellBranch _branch(String path, GoRouterWidgetBuilder builder) => State
       ],
     );
 
+/// Lien ouvert sans être connecté (QR d'une carte de lecteur) : repris juste après la connexion.
+String? pendingLink;
+
 /// Créé dans main.dart : la première ouverture commence par l'accueil de bienvenue.
 late final GoRouter appRouter;
 
@@ -68,7 +76,9 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
   redirect: (context, state) {
     final user = Supabase.instance.client.auth.currentUser;
     final signedIn = user != null && !user.isAnonymous;
-    return signedIn || state.matchedLocation == '/bienvenue' ? null : '/bienvenue';
+    if (signedIn || state.matchedLocation == Routes.welcome) return null;
+    if (state.matchedLocation.startsWith('/lecteur/')) pendingLink = state.uri.toString();
+    return Routes.welcome;
   },
   routes: [
     GoRoute(
@@ -104,6 +114,11 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       path: Routes.scanner,
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const ScanScreen(),
+    ),
+    GoRoute(
+      path: '/lecteur/:code',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => pageTurnPage(state, InviteReaderScreen(code: state.pathParameters['code'] ?? '')),
     ),
     GoRoute(
       path: '/livre/:familyId',

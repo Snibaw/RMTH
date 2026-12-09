@@ -23,8 +23,9 @@ mixin _SocialApi on _ApiCore {
         (json) => asJsonList(json).map(PageComment.fromJson).toList(),
       );
 
-  Future<void> addComment(int answerId, String text, {bool isVersion = false}) =>
-      _guard(() => _db.from('comments').insert({'answer_id': answerId, 'text': text.trim(), 'is_version': isVersion}));
+  Future<void> addComment(int answerId, String text, {int? replyTo}) => _guard(() => _db
+      .from('comments')
+      .insert({'answer_id': answerId, 'text': text.trim(), if (replyTo != null) 'reply_to': replyTo}));
 
   Future<void> deleteComment(int commentId) => _guard(() => _db.from('comments').delete().eq('id', commentId));
 

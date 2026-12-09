@@ -1,73 +1,28 @@
 part of '../question_screen.dart';
 
-// Une page de réponse, son déchirement, la lettrine et les vues côte à côte.
+// Une page de réponse et sa lettrine.
 
-/// Une réponse : lettrine, signature, et les petites actions (écouter, signet, note, partager…).
+/// Une réponse. Toucher sa propre page ouvre la réécriture (où l'on peut aussi l'arracher) ;
+/// toucher la page d'un proche y colle un post-it ; toucher son nom ouvre son profil.
 class _AnswerBlock extends ConsumerStatefulWidget {
   const _AnswerBlock({
     required this.answer,
     required this.library,
     required this.color,
     required this.mine,
-    required this.speaking,
-    required this.onSpeak,
-    this.onCompare,
   });
 
   final Answer answer;
   final Library library;
   final Color color;
   final bool mine;
-  final bool speaking;
-  final VoidCallback onSpeak;
-  final VoidCallback? onCompare;
 
   @override
   ConsumerState<_AnswerBlock> createState() => _AnswerBlockState();
 }
 
-class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerProviderStateMixin {
+class _AnswerBlockState extends ConsumerState<_AnswerBlock> {
   bool _showFullDate = false;
-
-  /// La page qu'on arrache se déchire et tombe hors de l'écran.
-  late final AnimationController _tear = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
-
-  @override
-  void dispose() {
-    _tear.dispose();
-    super.dispose();
-  }
-
-  Future<void> _delete() async {
-    final confirmed = await showBookConfirm(
-      context,
-      title: 'Arracher cette page ?',
-      message: 'Ton souvenir sera définitivement effacé du livre.',
-      confirmLabel: 'Arracher',
-      destructive: true,
-    );
-    if (!confirmed) return;
-    // Un bruit de papier qu'on déchire donne du poids au geste.
-    BookFeedback.play(BookSound.tear);
-    if (BookMotion.full) await _tear.forward();
-    final ok = await runBookAction(
-      () => ref.read(bookActionsProvider).deleteAnswer(widget.answer.id),
-      successFallback: 'Page arrachée.',
-    );
-    if (!ok && mounted) _tear.value = 0;
-  }
-
-  Future<void> _note(LocalStore store) async {
-    final values = await showBookTextInput(
-      context,
-      title: 'Note de marge',
-      message: 'Une note privée, gardée sur ce téléphone (« à lui demander à Noël »…).',
-      fields: [BookField(label: 'Ta note', initialValue: store.marginNote(widget.answer.id) ?? '', optional: true)],
-      confirmLabel: 'Garder',
-    );
-    if (values == null) return;
-    store.setMarginNote(widget.answer.id, values.first);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,148 +30,105 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> with SingleTickerPro
     final answer = widget.answer;
     final library = widget.library;
     final author = library.person(answer.userId);
-    final note = store.marginNote(answer.id);
-    final question = library.question(answer.questionId);
+    final mine = widget.mine;
+    final ink = BookColors.deepen(widget.color, 0.3);
 
-    final sheet = Container(
-        color: widget.mine ? null : Colors.transparent,
-        padding: const EdgeInsets.only(top: 4, bottom: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (widget.mine)
-              SectionLabel('Ta page', color: BookColors.deepen(widget.color, 0.3))
-            else
-              InkWell(
-                borderRadius: BorderRadius.circular(30),
-                onTap: () => context.openReader(author.id),
-                child: Row(
-                  children: [
-                    PersonAvatar(person: author, size: 38),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(author.displayName, style: BookText.body(size: 16).copyWith(fontWeight: FontWeight.w600)),
-                          GestureDetector(
-                            onTap: () => setState(() => _showFullDate = !_showFullDate),
-                            child: Text(
-                              _showFullDate ? formatFrenchDate(answer.lastUpdated) : relativeFrenchDate(answer.lastUpdated),
-                              style: BookText.caption(size: 13),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (isNewAnswer(answer, store)) const NewRibbon(),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 12),
-            if (answer.isVoiceOnly)
-              _ToldAloudLabel(color: widget.color)
-            else
-              IlluminatedDropCap(text: answer.text, style: BookText.prose(size: widget.mine ? 17.5 : 16.5), color: widget.color),
-            AnswerMeta(answer: answer, library: library),
-            AnswerMedia(answerId: answer.id),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (widget.mine)
-                  GestureDetector(
-                    onTap: () => setState(() => _showFullDate = !_showFullDate),
-                    child: Text(
-                      '— ${library.me.displayName}, ${_showFullDate ? formatFrenchDate(answer.lastUpdated) : relativeFrenchDate(answer.lastUpdated)}',
-                      style: BookText.caption(size: 14.5),
-                    ),
-                  ),
-              ],
-            ),
-            if (question != null && !widget.mine) const SizedBox(height: 2),
-          ],
-        ),
-    );
-
-    final body = Column(
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        sheet,
-        if (note != null)
+        if (mine)
+          Row(
+            children: [
+              Expanded(child: SectionLabel('Ta page', color: ink)),
+              Icon(Icons.edit_outlined, size: 18, color: ink),
+              const SizedBox(width: 4),
+              Text('Toucher pour réécrire', style: BookText.caption(size: 12.5, color: ink)),
+            ],
+          )
+        else
+          InkWell(
+            borderRadius: BorderRadius.circular(30),
+            onTap: () => context.openReader(author.id),
+            child: Row(
+              children: [
+                PersonAvatar(person: author, size: 34),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(author.displayName, style: BookText.body(size: 15.5).copyWith(fontWeight: FontWeight.w600)),
+                      GestureDetector(
+                        onTap: () => setState(() => _showFullDate = !_showFullDate),
+                        child: Text(
+                          _showFullDate ? formatFrenchDate(answer.lastUpdated) : relativeFrenchDate(answer.lastUpdated),
+                          style: BookText.caption(size: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (isNewAnswer(answer, store)) const NewRibbon(),
+              ],
+            ),
+          ),
+        SizedBox(height: mine ? 10 : 10),
+        if (answer.isVoiceOnly)
+          _ToldAloudLabel(color: widget.color)
+        else
+          IlluminatedDropCap(text: answer.text, style: BookText.prose(size: mine ? 18 : 16), color: widget.color),
+        AnswerMeta(answer: answer, library: library),
+        AnswerMedia(answerId: answer.id),
+        if (mine)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: GestureDetector(
-              onTap: () => _note(store),
-              child: Transform.rotate(
-                angle: -0.01,
-                child: Text('✎ $note', style: BookText.hand(size: 20, color: BookColors.slate)),
+            padding: const EdgeInsets.only(top: 10),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: GestureDetector(
+                onTap: () => setState(() => _showFullDate = !_showFullDate),
+                child: Text(
+                  '— ${library.me.displayName}, ${_showFullDate ? formatFrenchDate(answer.lastUpdated) : relativeFrenchDate(answer.lastUpdated)}',
+                  style: BookText.caption(size: 14.5),
+                ),
               ),
             ),
           ),
-        const SizedBox(height: 6),
-        Wrap(
-          alignment: WrapAlignment.end,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 2,
-          children: [
-            if (!answer.isVoiceOnly)
-            IconButton(
-              tooltip: widget.speaking ? 'Arrêter la lecture' : 'Écouter la page',
-              onPressed: widget.onSpeak,
-              icon: Icon(widget.speaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined, size: 21),
-              color: BookColors.inkSoft,
-            ),
-            if (!widget.mine)
-              IconButton(
-                tooltip: 'Note de marge',
-                onPressed: () => _note(store),
-                icon: const Icon(Icons.sticky_note_2_outlined, size: 21),
-                color: BookColors.inkSoft,
-              ),
-            if (widget.onCompare != null)
-              IconButton(
-                tooltip: 'Comparer avec ma page',
-                onPressed: widget.onCompare,
-                icon: const Icon(Icons.compare_outlined, size: 21),
-                color: BookColors.inkSoft,
-              ),
-            if (widget.mine) ...[
-              TextButton.icon(
-                onPressed: _delete,
-                icon: const Icon(Icons.delete_outline_rounded, size: 19),
-                label: const Text('Arracher'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => context.openWriter(answer.questionId),
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('Réécrire'),
-              ),
-            ],
-          ],
-        ),
-        PageSocial(answer: answer, library: library),
       ],
     );
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: widget.mine ? 0 : 26),
-      child: AnimatedBuilder(
-        animation: _tear,
-        child: body,
-        builder: (context, child) {
-          final t = Curves.easeIn.transform(_tear.value);
-          if (t == 0) return child!;
-          return ClipPath(
-            clipper: _TornEdgeClipper(t),
-            child: Transform(
-              transform: Matrix4.identity()
-                ..translateByDouble(0.0, t * 500, 0, 1)
-                ..rotateZ(t * 0.25),
-              child: Opacity(opacity: (1 - t).clamp(0, 1), child: child),
+    // Sa propre page ressort : papier clair, liseré de la couleur du chapitre, légère ombre.
+    // Celles des proches restent à plat, sur la page.
+    final sheet = mine
+        ? Container(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            decoration: BoxDecoration(
+              color: BookColors.paperLight,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: widget.color.withValues(alpha: 0.75), width: 1.8),
+              boxShadow: [BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 4))],
             ),
-          );
-        },
+            child: content,
+          )
+        : Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: content);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: mine ? 0 : 26),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: mine
+                  ? () => context.openWriter(answer.questionId)
+                  : () => writePostIt(context, ref, answer: answer, library: library),
+              child: sheet,
+            ),
+          ),
+          const SizedBox(height: 8),
+          PageSocial(answer: answer, library: library),
+        ],
       ),
     );
   }
@@ -296,31 +208,6 @@ class _WaitingPage extends ConsumerWidget {
   }
 }
 
-/// Bord dentelé de la page qu'on arrache.
-class _TornEdgeClipper extends CustomClipper<Path> {
-  _TornEdgeClipper(this.t);
-
-  final double t;
-
-  @override
-  Path getClip(Size size) {
-    final path = Path()..moveTo(0, 0);
-    const teeth = 18;
-    for (var i = 0; i <= teeth; i++) {
-      path.lineTo(size.width * i / teeth, (i.isEven ? 0 : 8) * t);
-    }
-    path
-      ..lineTo(size.width, size.height * 2)
-      ..lineTo(0, size.height * 2)
-      ..close();
-    return path;
-  }
-
-  @override
-  bool shouldReclip(_TornEdgeClipper oldClipper) => oldClipper.t != t;
-}
-
-/// Coin de page : replié quand la page est en signet.
 /// Lettrine enluminée : un petit cadre décoré dans la couleur du chapitre.
 class IlluminatedDropCap extends StatelessWidget {
   const IlluminatedDropCap({super.key, required this.text, required this.style, required this.color});
@@ -368,62 +255,6 @@ class _IlluminationPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_IlluminationPainter oldDelegate) => oldDelegate.color != color || oldDelegate.lineHeight != lineHeight;
-}
-
-/// Même question, deux regards : sa page et celle d'un proche côte à côte.
-class _SideBySide extends StatelessWidget {
-  const _SideBySide({required this.mine, required this.other, required this.library, required this.color, required this.onClose});
-
-  final Answer mine;
-  final Answer other;
-  final Library library;
-  final Color color;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget column(Answer a, String who) => Expanded(
-          child: PaperSheet(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    PersonAvatar(person: library.person(a.userId), size: 26),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(who, style: BookText.body(size: 14.5).copyWith(fontWeight: FontWeight.w600))),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(a.text, style: BookText.prose(size: 15)),
-              ],
-            ),
-          ),
-        );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(child: SectionLabel('Deux regards', color: BookColors.deepen(color, 0.3))),
-            TextButton.icon(onPressed: onClose, icon: const Icon(Icons.close_rounded, size: 18), label: const Text('Fermer')),
-          ],
-        ),
-        const SizedBox(height: 8),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              column(mine, 'Toi'),
-              const SizedBox(width: 10),
-              column(other, library.person(other.userId).displayName),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 /// Page vierge réglée qui invite à écrire.

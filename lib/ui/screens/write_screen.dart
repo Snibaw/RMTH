@@ -217,6 +217,30 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     });
   }
 
+  /// Arracher sa page (depuis la page d'écriture : plus de bouton sous la page dans le livre).
+  Future<void> _tearOut(Answer existing) async {
+    final confirmed = await showBookConfirm(
+      context,
+      title: 'Arracher cette page ?',
+      message: 'Ton souvenir sera définitivement effacé du livre.',
+      confirmLabel: 'Arracher',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    BookFeedback.play(BookSound.tear);
+    setState(() => _saving = true);
+    final ok = await runBookAction(
+      () => ref.read(bookActionsProvider).deleteAnswer(existing.id),
+      successFallback: 'Page arrachée.',
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (ok) {
+      _clearDrafts();
+      _leave();
+    }
+  }
+
   Future<void> _close() async {
     if (!_dirty && _pendingMedia.isEmpty && _newVoice == null) {
       _clearDrafts();
@@ -685,6 +709,17 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                   onChanged: (d) => setState(() => _details = d),
                                 ),
                               ),
+                              if (existing != null) ...[
+                                const SizedBox(height: 18),
+                                Center(
+                                  child: TextButton.icon(
+                                    onPressed: _saving ? null : () => _tearOut(existing),
+                                    style: TextButton.styleFrom(foregroundColor: BookColors.terracotta),
+                                    icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                                    label: const Text('Arracher cette page'),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

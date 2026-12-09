@@ -427,8 +427,8 @@ class BookActions {
     _ref.invalidate(socialProvider);
   }
 
-  Future<void> addComment(int answerId, String text, {bool isVersion = false}) async {
-    await _api.addComment(answerId, text, isVersion: isVersion);
+  Future<void> addComment(int answerId, String text, {int? replyTo}) async {
+    await _api.addComment(answerId, text, replyTo: replyTo);
     _ref.invalidate(socialProvider);
   }
 

@@ -9,9 +9,12 @@ import '../../core/theme/book_theme.dart';
 /// Papy, le guide de l'app : un grand-père dessiné, qui respire, cligne des yeux
 /// et remue la moustache quand il parle.
 class Papy extends StatefulWidget {
-  const Papy({super.key, this.size = 160, this.talking = false});
+  const Papy({super.key, this.size = 160, this.talking = false, this.animated = true});
 
   final double size;
+
+  /// Faux : Papy reste immobile (pas de respiration ni de clignement).
+  final bool animated;
 
   /// Bouche qui s'ouvre et se ferme, pendant qu'il raconte.
   final bool talking;
@@ -28,7 +31,7 @@ class _PapyState extends State<Papy> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     _ticker = createTicker((d) => setState(() => _elapsed = d));
-    if (!BookMotion.none) _ticker.start();
+    if (!BookMotion.none && widget.animated) _ticker.start();
   }
 
   @override
