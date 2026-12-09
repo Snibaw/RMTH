@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'core/app_info.dart';
 import 'core/router/app_router.dart';
+import 'core/services/push.dart';
 import 'core/services/reminders.dart';
 import 'data/rmth_api.dart';
 import 'state/providers.dart';
@@ -35,6 +36,7 @@ Future<void> main() async {
   await loadAppInfo();
   await RmthApi.init();
   await Reminders.init();
+  await Push.init();
 
   // Seule la connexion Google ouvre un livre : une ancienne session invitée est fermée.
   final api = RmthApi(Supabase.instance.client);

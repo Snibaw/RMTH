@@ -4,7 +4,8 @@ name: Supabase - appliquer le schéma
 # et les réglages d'authentification (supabase/scripts/configure_auth.py).
 # Secrets requis : SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD.
 # Secrets facultatifs : GOOGLE_WEB_CLIENT_ID + GOOGLE_WEB_CLIENT_SECRET (connexion Google),
-# ADMIN_EMAIL (compte Google de l'administrateur : page « Signalements » dans Réglages).
+# ADMIN_EMAIL (compte Google de l'administrateur : page « Signalements » dans Réglages),
+# FIREBASE_SERVICE_ACCOUNT (JSON du compte de service Firebase : notifications instantanées).
 on:
   push:
     branches: [main]
@@ -14,6 +15,7 @@ on:
       - 'supabase/functions/**'
       - 'supabase/config.toml'
       - 'supabase/scripts/remove_bucket.py'
+      - 'supabase/scripts/configure_push.py'
       - '.github/workflows/supabase-deploy.yml'
   workflow_dispatch:
 
@@ -29,6 +31,7 @@ jobs:
       GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
       GOOGLE_WEB_CLIENT_SECRET: ${{ secrets.GOOGLE_WEB_CLIENT_SECRET }}
       ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
@@ -38,6 +41,8 @@ jobs:
       - run: supabase db push --remote --include-all --yes
       - run: python3 supabase/scripts/configure_auth.py
       - run: python3 supabase/scripts/set_admin.py
+      - id: push
+        run: python3 supabase/scripts/configure_push.py
       # Banc d'essai des sons retiré (9 décembre) : tous les sons sont dans l'app.
       - run: python3 supabase/scripts/remove_bucket.py sounds
       - name: Déployer les Edge Functions
@@ -47,3 +52,7 @@ jobs:
           # Lien d'invitation retiré (invitation seulement depuis l'app).
           supabase functions delete invitation --project-ref "$SUPABASE_PROJECT_REF" --yes || true
           supabase functions deploy confidentialite --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
+          # Réveil des téléphones (notifications instantanées), si Firebase est configuré.
+          if [ "${{ steps.push.outputs.configured }}" = "true" ]; then
+            supabase functions deploy push --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --yes
+          fi

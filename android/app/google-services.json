@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "363913469959",
+    "project_id": "rmth-b0636",
+    "storage_bucket": "rmth-b0636.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:363913469959:android:8b882885a44a83b7fd8aa2",
+        "android_client_info": {
+          "package_name": "fr.rmth.raconte_moi_ton_histoire"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCpqNzgCTKO4iCMPb5c54E6XMZE9uebzWs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

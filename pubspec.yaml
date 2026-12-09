@@ -1,7 +1,7 @@
 name: raconte_moi_ton_histoire
 description: "Raconte Moi Ton Histoire : le livre de souvenirs de la famille."
 publish_to: 'none'
-version: 0.6.8+1
+version: 0.6.9+1
 
 environment:
   sdk: ^3.5.0
@@ -35,6 +35,8 @@ dependencies:
   flutter_cache_manager: ^3.6.0
   flutter_svg: ^2.5.1
   image: ^4.13.1
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:

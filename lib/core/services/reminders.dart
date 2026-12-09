@@ -17,7 +17,8 @@ import '../utils/app_log.dart';
 /// Notifications locales :
 /// - le rappel quotidien, une fois par jour à l'heure choisie, tant que le souvenir du jour n'est pas écrit ;
 /// - « mes proches ont écrit » : une tâche de fond regarde de temps en temps si de nouvelles pages
-///   de la famille sont arrivées (il n'y a pas d'envoi de notifications côté serveur).
+///   de la famille sont arrivées. Le serveur réveille aussi le téléphone dès qu'il se passe quelque
+///   chose (voir push.dart) : la même vérification tourne alors tout de suite.
 /// Toucher une notification ouvre directement la bonne page (lien direct dans le `payload`).
 abstract final class Reminders {
   static final _plugin = FlutterLocalNotificationsPlugin();
@@ -167,7 +168,9 @@ abstract final class Reminders {
 
   /// Exécuté en arrière-plan : nouvelles pages, questions, réactions, petits mots, capsules,
   /// invitations ; résumé du lundi ; anniversaires des proches.
-  static Future<void> checkFamilyPages() async {
+  /// [fromPush] : réveil envoyé par le serveur, il y a du nouveau. On prévient même si l'app
+  /// vient d'être ouverte (mais toujours pas la nuit, sauf alertes de l'administrateur).
+  static Future<void> checkFamilyPages({bool fromPush = false}) async {
     final prefs = await SharedPreferences.getInstance();
     final settingsRaw = prefs.getString('settings');
     final settings = settingsRaw == null
@@ -180,7 +183,7 @@ abstract final class Reminders {
     final lastVisit = prefs.getInt('lastVisit');
     final quiet = now.hour >= 22 ||
         now.hour < 8 ||
-        (lastVisit != null && now.millisecondsSinceEpoch - lastVisit < const Duration(minutes: 45).inMilliseconds);
+        (!fromPush && lastVisit != null && now.millisecondsSinceEpoch - lastVisit < const Duration(minutes: 45).inMilliseconds);
 
     // La session Supabase gardée par l'app est relue au démarrage du client.
     await RmthApi.init();

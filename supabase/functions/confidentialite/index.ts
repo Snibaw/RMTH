@@ -4,7 +4,7 @@
 // C'est la seule version de la politique : la modifier ici (et la date).
 
 const TEXTE = `RACONTE MOI TON HISTOIRE : POLITIQUE DE CONFIDENTIALITÉ
-Dernière mise à jour : 8 décembre 2026
+Dernière mise à jour : 9 décembre 2026
 
 Raconte Moi Ton Histoire est un livre de souvenirs que l'on écrit en famille. Cette page explique quelles données l'application garde, pourquoi, qui y a accès et comment les effacer.
 
@@ -29,7 +29,7 @@ QUI Y A ACCÈS
 
 HÉBERGEMENT ET PRESTATAIRES
 - Supabase (base de données et fichiers), serveurs en Europe.
-- Google : connexion avec le compte Google (Google ne reçoit pas le contenu du livre) ; les polices de caractères peuvent être téléchargées depuis Google au premier lancement.
+- Google : connexion avec le compte Google (Google ne reçoit pas le contenu du livre) ; les polices de caractères peuvent être téléchargées depuis Google au premier lancement ; Firebase Cloud Messaging (Google) transmet aux téléphones un signal vide pour les notifications : il ne contient ni texte ni nom, seulement l'identifiant technique du téléphone.
 - GitHub : une sauvegarde chiffrée de la base et des fichiers est faite chaque nuit et gardée 90 jours.
 
 DURÉE DE CONSERVATION
