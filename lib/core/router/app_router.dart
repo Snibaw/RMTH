@@ -3,7 +3,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../ui/screens/about_screen.dart';
 import '../../ui/screens/admin_screen.dart';
-import '../../ui/screens/sound_bench_screen.dart';
 import '../../ui/screens/archives_screen.dart';
 import '../../ui/screens/chapter_screen.dart';
 import '../../ui/screens/extra_screens.dart';
@@ -85,11 +84,6 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       path: Routes.reports,
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, const AdminScreen()),
-    ),
-    GoRoute(
-      path: Routes.soundBench,
-      parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) => pageTurnPage(state, const SoundBenchScreen()),
     ),
     GoRoute(
       path: Routes.about,

@@ -13,8 +13,7 @@ on:
       - 'supabase/scripts/configure_auth.py'
       - 'supabase/functions/**'
       - 'supabase/config.toml'
-      - 'supabase/sounds/**'
-      - 'supabase/scripts/upload_storage.py'
+      - 'supabase/scripts/remove_bucket.py'
       - '.github/workflows/supabase-deploy.yml'
   workflow_dispatch:
 
@@ -39,8 +38,8 @@ jobs:
       - run: supabase db push --remote --include-all --yes
       - run: python3 supabase/scripts/configure_auth.py
       - run: python3 supabase/scripts/set_admin.py
-      # Sons du banc d'essai : dépose dans le bucket « sounds » ceux qui n'y sont pas encore.
-      - run: python3 supabase/scripts/upload_storage.py sounds supabase/sounds
+      # Banc d'essai des sons retiré (9 décembre) : tous les sons sont dans l'app.
+      - run: python3 supabase/scripts/remove_bucket.py sounds
       - name: Déployer les Edge Functions
         run: |
           # Ancienne fonction de demande de place par e-mail, remplacée par request_media_space (SQL).

@@ -42,39 +42,6 @@ mixin _AdminApi on _ApiCore {
   // Administration (signalements, plantages, place utilisée) : réservé à l'administrateur
   // ---------------------------------------------------------------------------
 
-  // Banc d'essai des sons (bucket public « sounds », rangé par emplacement : page/…, papy/…).
-
-  Future<List<String>> listSounds(String slot) => _guard(() async {
-        final files = await _db.storage.from('sounds').list(path: slot);
-        return [
-          for (final f in files)
-            if (f.id != null && !f.name.startsWith('.')) '$slot/${f.name}',
-        ]..sort();
-      });
-
-  /// Dépose un son ; renvoie son chemin. Un nom déjà pris reçoit un suffixe (les téléphones
-  /// gardent les sons par nom : remplacer un fichier ne serait pas vu).
-  Future<String> uploadSound(String slot, String fileName, Uint8List bytes) async {
-    final clean = fileName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9._-]+'), '-');
-    final dot = clean.lastIndexOf('.');
-    final base = dot > 0 ? clean.substring(0, dot) : clean;
-    final ext = dot > 0 ? clean.substring(dot + 1) : 'wav';
-    final existing = await listSounds(slot);
-    var path = '$slot/$base.$ext';
-    for (var i = 2; existing.contains(path); i++) {
-      path = '$slot/$base-$i.$ext';
-    }
-    final type =
-        switch (ext) { 'mp3' => 'audio/mpeg', 'ogg' => 'audio/ogg', 'm4a' || 'aac' => 'audio/mp4', _ => 'audio/wav' };
-    await _guard(
-        () => _db.storage.from('sounds').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: type)));
-    return path;
-  }
-
-  /// Choix des sons pour tout le monde (réservé à l'administrateur).
-  Future<void> setSounds(Map<String, dynamic> choice) =>
-      _guard(() => _db.rpc('admin_set_sounds', params: {'choice': choice}));
-
   Future<bool> isAppAdmin() async {
     try {
       return await _db.rpc('is_app_admin') == true;

@@ -12,20 +12,6 @@ import 'package:flutter/services.dart';
 /// Sons extérieurs : uniquement Kenney (CC0), voir assets/SONS.md.
 enum BookSound { page, bookOpen, stamp, envelope, chime, eraser, tear, wax, paper, papy, recOn, recOff }
 
-/// Comment le papy parle (réglé dans le banc d'essai des sons).
-enum PapyVoice {
-  babble('Babillage', 'Une syllabe à chaque mouvement de bouche'),
-  once('Un petit son au début', 'Un seul son quand il commence à parler'),
-  none('Silencieux', 'La bulle seule, sans voix');
-
-  const PapyVoice(this.label, this.detail);
-
-  final String label;
-  final String detail;
-
-  static PapyVoice fromName(String? name) => values.firstWhere((v) => v.name == name, orElse: () => PapyVoice.babble);
-}
-
 /// Petits bruits (page, cachet, enveloppe…) et vibrations légères, selon les réglages.
 abstract final class BookFeedback {
   static bool sounds = false;
@@ -38,53 +24,28 @@ abstract final class BookFeedback {
   static final _random = math.Random();
   static int _lastPapy = -1;
 
-  /// Sons choisis dans le banc d'essai (fichiers téléchargés sur le téléphone), par emplacement.
-  /// Plusieurs fichiers = des variantes tirées au hasard. Un emplacement absent garde le son livré.
-  static final Map<BookSound, List<String>> _remote = {};
-  static final Map<BookSound, int> _lastVariant = {};
+  /// Son de page : « séries réels 1 » et cinq variantes très proches, tirées au hasard pour que
+  /// l'oreille ne repère pas la répétition (jamais deux fois la même d'affilée).
+  static const _pageFiles = [
+    'sounds/page1.wav', 'sounds/page2.wav', 'sounds/page3.wav', //
+    'sounds/page4.wav', 'sounds/page5.wav', 'sounds/page6.wav',
+  ];
+  static int _lastPage = -1;
 
-  /// Voix du papy : [PapyVoice.babble] une syllabe par mouvement de bouche, [PapyVoice.once] un
-  /// seul petit son quand il commence à parler, [PapyVoice.none] rien.
-  static PapyVoice papyVoice = PapyVoice.babble;
-
-  /// Remplace les sons choisis (chemins de fichiers sur le téléphone).
-  static Future<void> useRemote(Map<BookSound, List<String>> files) async {
-    _remote
-      ..clear()
-      ..addAll({
-        for (final e in files.entries)
-          if (e.value.isNotEmpty) e.key: e.value,
-      });
-    _lastVariant.clear();
-    for (final p in _players.values) {
-      try {
-        (await p).dispose();
-      } catch (_) {}
-    }
-    _players.clear();
-    if (sounds) await preload();
+  static String _pick(List<String> files, int last, void Function(int) remember) {
+    var i = _random.nextInt(files.length);
+    if (i == last) i = (i + 1) % files.length;
+    remember(i);
+    return files[i];
   }
 
-  /// Fichier joué pour [sound] : `file:` + chemin sur le téléphone, ou un son livré avec l'app.
+  /// Son joué pour [sound] (chemin d'asset).
   static String _file(BookSound sound) {
-    final remote = _remote[sound];
-    if (remote != null) {
-      var i = _random.nextInt(remote.length);
-      if (remote.length > 1 && i == _lastVariant[sound]) i = (i + 1) % remote.length;
-      _lastVariant[sound] = i;
-      return 'file:${remote[i]}';
-    }
-    return bundledFile(sound);
-  }
-
-  /// Son livré avec l'app pour [sound] (chemin d'asset).
-  static String bundledFile(BookSound sound) {
     switch (sound) {
       case BookSound.papy:
-        var i = _random.nextInt(_papyFiles.length);
-        if (i == _lastPapy) i = (i + 1) % _papyFiles.length;
-        _lastPapy = i;
-        return _papyFiles[i];
+        return _pick(_papyFiles, _lastPapy, (i) => _lastPapy = i);
+      case BookSound.page:
+        return _pick(_pageFiles, _lastPage, (i) => _lastPage = i);
       case BookSound.tear:
         // Enregistrement choisi par Romain.
         return 'sounds/tear.mp3';
@@ -130,16 +91,10 @@ abstract final class BookFeedback {
 
   /// Le papy parle : une petite syllabe par mouvement de bouche (pas plus de 6 par seconde).
   static void papySyllable() {
-    if (papyVoice != PapyVoice.babble) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     if (now - _lastPapyAt < 160) return;
     _lastPapyAt = now;
     play(BookSound.papy);
-  }
-
-  /// Le papy commence à parler : un seul petit son (mode [PapyVoice.once]).
-  static void papyStarts() {
-    if (papyVoice == PapyVoice.once) play(BookSound.papy);
   }
 
   /// Un lecteur par fichier, chargé à l'avance : en mode « faible latence », Android charge le
@@ -158,38 +113,25 @@ abstract final class BookFeedback {
         await player.setPlayerMode(PlayerMode.lowLatency);
         await player.setAudioContext(_context);
         await player.setReleaseMode(ReleaseMode.stop);
-        await player.setSource(file.startsWith('file:') ? DeviceFileSource(file.substring(5)) : AssetSource(file));
+        await player.setSource(AssetSource(file));
         return player;
       }();
-
-  static Iterable<String> get _allFiles => {
-        if (!_remote.containsKey(BookSound.papy)) ..._papyFiles,
-        for (final sound in BookSound.values)
-          if (_remote[sound] case final remote?)
-            for (final f in remote) 'file:$f'
-          else if (sound != BookSound.papy)
-            _file(sound),
-      };
 
   /// Charge tous les petits bruits (appelé au démarrage quand les sons sont activés).
   static Future<void> preload() async {
     // Le son de page d'abord : c'est le premier entendu, à l'ouverture du livre.
-    final pages = [for (final f in _remote[BookSound.page] ?? const <String>[]) 'file:$f'];
-    if (pages.isEmpty) pages.add(_file(BookSound.page));
-    for (final page in pages) {
-      for (var slot = 0; slot < _pageSlots; slot++) {
-        try {
-          await _player(page, slot);
-        } catch (_) {
-          _players.remove('$page#$slot');
-        }
-      }
-    }
-    for (final file in _allFiles) {
+    final files = [
+      for (final page in _pageFiles)
+        for (var slot = 0; slot < _pageSlots; slot++) (page, slot),
+      for (final papy in _papyFiles) (papy, 0),
+      for (final sound in BookSound.values)
+        if (sound != BookSound.page && sound != BookSound.papy) (_file(sound), 0),
+    ];
+    for (final (file, slot) in files) {
       try {
-        await _player(file);
+        await _player(file, slot);
       } catch (_) {
-        _players.remove('$file#0');
+        _players.remove('$file#$slot');
       }
     }
   }
