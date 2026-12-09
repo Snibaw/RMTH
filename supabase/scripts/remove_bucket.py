@@ -9,6 +9,7 @@ par l'API de gestion : elle n'est ni stockée ni affichée.
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -29,22 +30,45 @@ def service_key():
     sys.exit("Clé de service introuvable.")
 
 
-def storage(key, path, method):
+def storage(key, path, method, body=None):
     req = urllib.request.Request(
         f"{BASE}/storage/v1/{path}",
-        data=b"{}",
+        data=json.dumps(body or {}).encode(),
         headers={"Authorization": "Bearer " + key, "apikey": key, "Content-Type": "application/json"},
         method=method,
     )
     with urllib.request.urlopen(req, timeout=120) as resp:
-        return resp.status
+        return json.load(resp)
+
+
+def files(key, bucket, prefix=""):
+    """Tous les fichiers du bucket (les dossiers sont parcourus)."""
+    found = []
+    for item in storage(key, f"object/list/{bucket}", "POST", {"prefix": prefix, "limit": 1000}):
+        path = f"{prefix}/{item['name']}" if prefix else item["name"]
+        if item.get("id"):
+            found.append(path)
+        else:
+            found += files(key, bucket, path)
+    return found
 
 
 def main(bucket):
     key = service_key()
     try:
-        storage(key, f"bucket/{bucket}/empty", "POST")
-        storage(key, f"bucket/{bucket}", "DELETE")
+        paths = files(key, bucket)
+        for i in range(0, len(paths), 100):
+            storage(key, f"object/{bucket}", "DELETE", {"prefixes": paths[i:i + 100]})
+        print("Fichiers effacés :", len(paths))
+        for attempt in range(5):
+            try:
+                storage(key, f"bucket/{bucket}", "DELETE")
+                break
+            except urllib.error.HTTPError as e:
+                body = e.read().decode(errors="replace")
+                if "ResourceNotEmpty" not in body or attempt == 4:
+                    sys.exit(f"Refus de Supabase : {e.code} {body}")
+                time.sleep(5)
         print("Bucket supprimé :", bucket)
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")
