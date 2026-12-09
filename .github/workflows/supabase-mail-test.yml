@@ -1,0 +1,22 @@
+name: Supabase - essai des alertes e-mail
+
+# Diagnostic des alertes e-mail de l'administrateur ; avec « essai », envoie un faux message
+# d'aide et une fausse alerte de blocage (effacés ensuite) pour recevoir les deux e-mails.
+on:
+  workflow_dispatch:
+    inputs:
+      essai:
+        description: "Envoyer les deux e-mails d'essai"
+        type: boolean
+        default: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: paqejdxlfjlnfszfxbem
+      MAIL_TEST: ${{ inputs.essai }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 supabase/scripts/mail_test.py
