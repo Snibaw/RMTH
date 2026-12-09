@@ -51,6 +51,7 @@ abstract final class Reminders {
 
   static const _alertsKey = 'admin_alerts_checked';
   static const _feedbackKey = 'admin_feedback_checked';
+  static const _quotaKey = 'admin_quota_checked';
 
   static const _familyDetails = NotificationDetails(
     android: AndroidNotificationDetails(
@@ -228,6 +229,26 @@ abstract final class Reminders {
       }
     } catch (e) {
       AppLog.warn('Idées et soucis', e);
+    }
+    // Administrateur : comptes arrivés à leur limite de photos et voix.
+    try {
+      final since = DateTime.tryParse(prefs.getString(_quotaKey) ?? '') ?? now.subtract(const Duration(hours: 2));
+      final rows = asJsonList(await db.rpc('admin_new_quota_hits', params: {'p_since': since.toUtc().toIso8601String()}));
+      await prefs.setString(_quotaKey, now.toIso8601String());
+      if (rows.isNotEmpty) {
+        final names = rows.map((r) => asString(r['who'])).toSet().toList();
+        await _plugin.show(
+          id: 9102,
+          title: 'Limite atteinte',
+          body: names.length == 1
+              ? '${names.first} a atteint sa limite de photos et voix. À voir dans Signalements.'
+              : '${names.length} comptes ont atteint leur limite de photos et voix. À voir dans Signalements.',
+          notificationDetails: _familyDetails,
+          payload: '/signalements',
+        );
+      }
+    } catch (e) {
+      AppLog.warn('Limites atteintes', e);
     }
     if (quiet) return;
 
