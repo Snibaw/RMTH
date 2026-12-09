@@ -291,3 +291,122 @@ class _PageEdgePainter extends CustomPainter {
   @override
   bool shouldRepaint(_PageEdgePainter oldDelegate) => oldDelegate.color != color || oldDelegate.inset != inset;
 }
+
+/// Grand écran (site web sur ordinateur) : les marque-pages dépassent du livre sur la gauche,
+/// l'un sous l'autre. Celui de l'onglet ouvert sort un peu plus.
+class BookSideTabs extends StatelessWidget {
+  const BookSideTabs({super.key, required this.currentIndex, required this.onSelected, this.shakeTick = 0});
+
+  final int currentIndex;
+  final ValueChanged<int> onSelected;
+  final int shakeTick;
+
+  static const width = 118.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      color: BookTabs.background,
+      child: SafeArea(
+        right: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            const SizedBox(height: 40),
+            for (final (i, item) in BookTabs.items.indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _SideTab(
+                  item: item,
+                  selected: i == currentIndex,
+                  shakeTick: i == currentIndex ? shakeTick : 0,
+                  onTap: () => onSelected(i),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SideTab extends StatelessWidget {
+  const _SideTab({required this.item, required this.selected, required this.shakeTick, required this.onTap});
+
+  final _TabItem item;
+  final bool selected;
+  final int shakeTick;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? item.color : Color.lerp(item.color, const Color(0xFFE8DCC4), 0.2)!;
+    final foreground = Colors.white.withValues(alpha: selected ? 1 : 0.9);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: TweenAnimationBuilder<double>(
+            key: ValueKey(shakeTick),
+            tween: Tween(begin: shakeTick == 0 ? 1 : 0, end: 1),
+            duration: const Duration(milliseconds: 420),
+            builder: (context, t, child) => Transform.rotate(
+              angle: BookMotion.full ? math.sin(t * math.pi * 4) * (1 - t) * 0.05 : 0,
+              alignment: Alignment.centerRight,
+              child: child,
+            ),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              width: selected ? 106 : 92,
+              height: 78,
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
+                gradient: LinearGradient(
+                  begin: Alignment.centerRight,
+                  end: Alignment.centerLeft,
+                  colors: [Color.lerp(color, Colors.black, 0.10)!, color, Color.lerp(color, Colors.white, 0.05)!],
+                  stops: const [0, 0.3, 1],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: BookColors.leatherDark.withValues(alpha: selected ? 0.30 : 0.16),
+                    blurRadius: selected ? 7 : 4,
+                    offset: const Offset(-2, 1),
+                  ),
+                ],
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(item.icon, size: 22, color: foreground),
+                  const SizedBox(height: 3),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      item.label.toUpperCase(),
+                      maxLines: 1,
+                      textScaler: TextScaler.noScaling,
+                      style: GoogleFonts.nunito(
+                        fontSize: 12.5,
+                        fontWeight: selected ? FontWeight.w900 : FontWeight.w800,
+                        letterSpacing: 0.4,
+                        color: foreground,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

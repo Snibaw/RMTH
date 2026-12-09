@@ -214,6 +214,7 @@ abstract final class BookTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
         backgroundColor: BookColors.paperLight,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(

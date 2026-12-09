@@ -63,6 +63,8 @@ class _BookDialog extends StatelessWidget {
     // Une fiche cartonnée posée légèrement de travers, avec sa ligne rouge en tête.
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      // Grand écran : la fiche garde sa taille au lieu de traverser l'écran.
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 520),
       backgroundColor: Colors.transparent,
       elevation: 0,
       child: Transform.rotate(

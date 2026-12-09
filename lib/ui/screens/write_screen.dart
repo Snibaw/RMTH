@@ -25,6 +25,7 @@ import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
+import '../widgets/wide_layout.dart';
 import '../../core/utils/app_log.dart';
 import '../../core/limits.dart';
 
@@ -88,7 +89,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   late final AnimationController _seal = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
   /// Coup de gomme qui balaie la page quand on efface tout.
-  late final AnimationController _eraser = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000));
+  late final AnimationController _eraser =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1000));
 
   @override
   void initState() {
@@ -184,7 +186,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
         }
       }
       if (!_voice) {
-        _controller.value = TextEditingValue(text: waiting.text, selection: TextSelection.collapsed(offset: waiting.text.length));
+        _controller.value =
+            TextEditingValue(text: waiting.text, selection: TextSelection.collapsed(offset: waiting.text.length));
       }
       _dirty = true;
       return;
@@ -453,7 +456,10 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     if (source == null) return;
     try {
       final file = await ImagePicker().pickImage(
-          source: source, maxWidth: Limits.photoMaxSide, maxHeight: Limits.photoMaxSide, imageQuality: Limits.photoQuality);
+          source: source,
+          maxWidth: Limits.photoMaxSide,
+          maxHeight: Limits.photoMaxSide,
+          imageQuality: Limits.photoQuality);
       if (file == null) return;
       final bytes = await file.readAsBytes();
       final photo = PendingMedia(bytes: bytes, kind: MediaKind.photo, extension: 'jpg', contentType: 'image/jpeg');
@@ -532,166 +538,171 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
           child: Stack(
             children: [
               SafeArea(
-                child: Column(
-                  children: [
-                    _TopBar(
-                      label: 'CHAPITRE ${toRoman(chapter)}  ·  PAGE ${library.pageNumber(question.id)}',
-                      color: color,
-                      saving: _saving,
-                      onClose: _saving ? null : _close,
-                      onSave: _saving ? null : () => _save(library),
-                    ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(24, 8, 20, 30),
-                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(question.fullTitle, style: BookText.display(size: 28)),
-                            ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                question.isCustom && question.askerId != library.me.id
-                                    ? 'Question de ${library.person(question.askerId!).displayName}'
-                                    : '${library.me.displayName}, le ${formatFrenchDate(DateTime.now())}',
-                                style: BookText.caption(size: 14),
-                              ),
-                              if (_restoredDraft)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 10),
-                                  child: Row(
-                                    children: [
-                                      const Icon(Icons.history_edu_rounded, size: 18, color: BookColors.sage),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          'Brouillon retrouvé : tu reprends là où tu t\'étais arrêté.',
-                                          style: BookText.caption(size: 14, color: BookColors.deepen(BookColors.sage, 0.3)),
-                                        ),
-                                      ),
-                                      TextButton(
-                                        onPressed: () {
-                                          _controller.text = _initialText;
-                                          _store.clearDraft(widget.questionId);
-                                          setState(() => _restoredDraft = false);
-                                        },
-                                        child: const Text('Revenir à ma page'),
-                                      ),
-                                    ],
-                                  ),
+                child: ReadableWidth(
+                  child: Column(
+                    children: [
+                      _TopBar(
+                        label: 'CHAPITRE ${toRoman(chapter)}  ·  PAGE ${library.pageNumber(question.id)}',
+                        color: color,
+                        saving: _saving,
+                        onClose: _saving ? null : _close,
+                        onSave: _saving ? null : () => _save(library),
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(24, 8, 20, 30),
+                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(question.fullTitle, style: BookText.display(size: 28)),
+                              ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  question.isCustom && question.askerId != library.me.id
+                                      ? 'Question de ${library.person(question.askerId!).displayName}'
+                                      : '${library.me.displayName}, le ${formatFrenchDate(DateTime.now())}',
+                                  style: BookText.caption(size: 14),
                                 ),
-                              const SizedBox(height: 8),
-                              _Foldable(
-                                open: _showPrompts,
-                                onToggle: () => setState(() => _showPrompts = !_showPrompts),
-                                icon: Icons.tips_and_updates_outlined,
-                                title: 'Pistes pour écrire',
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    for (final p in prompts)
-                                      Padding(
-                                        padding: const EdgeInsets.only(bottom: 4),
-                                        child: Text('· $p', style: BookText.hand(size: 20, color: BookColors.inkSoft)),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              if (family.isNotEmpty)
-                                _Foldable(
-                                  open: _showFamily,
-                                  onToggle: () => setState(() => _showFamily = !_showFamily),
-                                  icon: Icons.people_outline_rounded,
-                                  title: 'Ce que la famille a écrit (${family.length})',
-                                  child: Column(
-                                    children: [
-                                      for (final a in family)
-                                        Padding(
-                                          padding: const EdgeInsets.only(bottom: 10),
-                                          child: Row(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              PersonAvatar(person: library.person(a.userId), size: 24),
-                                              const SizedBox(width: 8),
-                                              Expanded(
-                                                child: Text(a.text, style: BookText.prose(size: 14.5, color: BookColors.inkSoft)),
-                                              ),
-                                            ],
+                                if (_restoredDraft)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 10),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.history_edu_rounded, size: 18, color: BookColors.sage),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            'Brouillon retrouvé : tu reprends là où tu t\'étais arrêté.',
+                                            style: BookText.caption(
+                                                size: 14, color: BookColors.deepen(BookColors.sage, 0.3)),
                                           ),
                                         ),
+                                        TextButton(
+                                          onPressed: () {
+                                            _controller.text = _initialText;
+                                            _store.clearDraft(widget.questionId);
+                                            setState(() => _restoredDraft = false);
+                                          },
+                                          child: const Text('Revenir à ma page'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                const SizedBox(height: 8),
+                                _Foldable(
+                                  open: _showPrompts,
+                                  onToggle: () => setState(() => _showPrompts = !_showPrompts),
+                                  icon: Icons.tips_and_updates_outlined,
+                                  title: 'Pistes pour écrire',
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      for (final p in prompts)
+                                        Padding(
+                                          padding: const EdgeInsets.only(bottom: 4),
+                                          child:
+                                              Text('· $p', style: BookText.hand(size: 20, color: BookColors.inkSoft)),
+                                        ),
                                     ],
                                   ),
                                 ),
+                                if (family.isNotEmpty)
+                                  _Foldable(
+                                    open: _showFamily,
+                                    onToggle: () => setState(() => _showFamily = !_showFamily),
+                                    icon: Icons.people_outline_rounded,
+                                    title: 'Ce que la famille a écrit (${family.length})',
+                                    child: Column(
+                                      children: [
+                                        for (final a in family)
+                                          Padding(
+                                            padding: const EdgeInsets.only(bottom: 10),
+                                            child: Row(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                PersonAvatar(person: library.person(a.userId), size: 24),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Text(a.text,
+                                                      style: BookText.prose(size: 14.5, color: BookColors.inkSoft)),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                              const SizedBox(height: 14),
+                              _ModeSwitch(voice: _voice, color: color, onChanged: _saving ? null : _setVoice),
+                              const SizedBox(height: 16),
+                              if (_voice)
+                                _VoicePanel(
+                                  color: color,
+                                  newVoice: _newVoice,
+                                  saved: savedMedia.where((m) => m.kind == MediaKind.audio).firstOrNull,
+                                  onRecord: _saving ? null : _record,
+                                  onDiscard: _newVoice == null ? null : () => setState(() => _newVoice = null),
+                                )
+                              else
+                                AnimatedBuilder(
+                                  animation: _eraser,
+                                  builder: (context, child) => CustomPaint(
+                                    foregroundPainter: _EraserPainter(_eraser.value),
+                                    child: Opacity(opacity: 1 - _eraser.value * 0.9, child: child),
+                                  ),
+                                  child: _RuledEditor(
+                                    controller: _controller,
+                                    undoController: _undo,
+                                    color: color,
+                                    fill: (words / 250).clamp(0.0, 1.0),
+                                    fontSize: _fontSize,
+                                    lineFactor: _lineFactor,
+                                    enabled: !_saving,
+                                  ),
+                                ),
+                              MediaStrip(
+                                saved: savedMedia,
+                                pending: _pendingMedia,
+                                onRemovePending: (m) => setState(() => _pendingMedia.remove(m)),
+                                onRemoveSaved: (m) => runBookAction(() async {
+                                  await ref.read(bookActionsProvider).deleteMedia(m);
+                                  return 'Photo retirée.';
+                                }),
+                                onEditPending: _editPending,
+                                onEditSaved: _editSaved,
+                              ),
+                              const SizedBox(height: 12),
+                              _Foldable(
+                                open: _showDetails,
+                                onToggle: () => setState(() => _showDetails = !_showDetails),
+                                icon: Icons.tune_rounded,
+                                title: 'Détails de la page${_details.summary.isEmpty ? '' : ' · ${_details.summary}'}',
+                                child: PageDetailsEditor(
+                                  details: _details,
+                                  library: library,
+                                  onChanged: (d) => setState(() => _details = d),
+                                ),
+                              ),
                             ],
-                            const SizedBox(height: 14),
-                            _ModeSwitch(voice: _voice, color: color, onChanged: _saving ? null : _setVoice),
-                            const SizedBox(height: 16),
-                            if (_voice)
-                              _VoicePanel(
-                                color: color,
-                                newVoice: _newVoice,
-                                saved: savedMedia.where((m) => m.kind == MediaKind.audio).firstOrNull,
-                                onRecord: _saving ? null : _record,
-                                onDiscard: _newVoice == null ? null : () => setState(() => _newVoice = null),
-                              )
-                            else
-                            AnimatedBuilder(
-                              animation: _eraser,
-                              builder: (context, child) => CustomPaint(
-                                foregroundPainter: _EraserPainter(_eraser.value),
-                                child: Opacity(opacity: 1 - _eraser.value * 0.9, child: child),
-                              ),
-                              child: _RuledEditor(
-                                controller: _controller,
-                                undoController: _undo,
-                                color: color,
-                                fill: (words / 250).clamp(0.0, 1.0),
-                                fontSize: _fontSize,
-                                lineFactor: _lineFactor,
-                                enabled: !_saving,
-                              ),
-                            ),
-                            MediaStrip(
-                              saved: savedMedia,
-                              pending: _pendingMedia,
-                              onRemovePending: (m) => setState(() => _pendingMedia.remove(m)),
-                              onRemoveSaved: (m) => runBookAction(() async {
-                                await ref.read(bookActionsProvider).deleteMedia(m);
-                                return 'Photo retirée.';
-                              }),
-                              onEditPending: _editPending,
-                              onEditSaved: _editSaved,
-                            ),
-                            const SizedBox(height: 12),
-                            _Foldable(
-                              open: _showDetails,
-                              onToggle: () => setState(() => _showDetails = !_showDetails),
-                              icon: Icons.tune_rounded,
-                              title: 'Détails de la page${_details.summary.isEmpty ? '' : ' · ${_details.summary}'}',
-                              child: PageDetailsEditor(
-                                details: _details,
-                                library: library,
-                                onChanged: (d) => setState(() => _details = d),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                    _BottomBar(
-                      words: words,
-                      voice: _voice,
-                      undo: _undo,
-                      onErase: _saving || _voice ? null : _eraseAll,
-                      // Une seule photo par page : le bouton s'éteint dès qu'elle est posée.
-                      onPhoto: _saving ||
-                              savedMedia.any((m) => m.kind == MediaKind.photo) ||
-                              _pendingMedia.any((m) => m.kind == MediaKind.photo)
-                          ? null
-                          : _addPhoto,
-                    ),
-                  ],
+                      _BottomBar(
+                        words: words,
+                        voice: _voice,
+                        undo: _undo,
+                        onErase: _saving || _voice ? null : _eraseAll,
+                        // Une seule photo par page : le bouton s'éteint dès qu'elle est posée.
+                        onPhoto: _saving ||
+                                savedMedia.any((m) => m.kind == MediaKind.photo) ||
+                                _pendingMedia.any((m) => m.kind == MediaKind.photo)
+                            ? null
+                            : _addPhoto,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               Positioned.fill(child: IgnorePointer(child: _SealStamp(animation: _seal, color: color))),
