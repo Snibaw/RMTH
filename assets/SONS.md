@@ -4,7 +4,7 @@ Les sons extérieurs viennent uniquement de [Kenney](https://kenney.nl) (licence
 
 | Fichier | Origine | Licence |
 |---|---|---|
-| `sounds/page.wav` (page qui tourne, le même à l'ouverture du livre et partout ailleurs) | Kenney, « RPG Audio » (bookFlip2), adouci (passe-haut, passe-bas, fondus) | CC0 |
+| `sounds/page1.wav` … `page6.wav` (page qui tourne, tirée au hasard à chaque page) | `page1` : « séries réels 1 », choisi par Romain le 9 décembre 2026 (enregistrement Kenney, CC0) ; `page2` à `page6` : variantes très proches (hauteur ±1,5 à 5 %, léger filtrage, volume ±1,5 dB) | CC0 |
 | `sounds/book_open.ogg` (livre ouvert) | Kenney, « RPG Audio » (bookOpen) | CC0 |
 | `sounds/stamp.ogg` (tampon) | Kenney, « RPG Audio » (bookPlace1) | CC0 |
 | `sounds/eraser.wav` (gomme, 1 s comme l'effacement) | enregistrement fourni par Romain, recoupé avec fondus | libre de droits |
@@ -17,6 +17,5 @@ Les sons extérieurs viennent uniquement de [Kenney](https://kenney.nl) (licence
 
 Pas de son pendant l'écriture (retiré à la demande de Romain).
 
-Depuis le 8 décembre 2026, ces fichiers ne sont que les sons de secours : les sons choisis dans
-Réglages › Banc d'essai des sons (bucket Supabase `sounds`, voir `supabase/sounds/LISEZMOI.md`)
-les remplacent sans nouvelle version de l'app.
+Depuis le 9 décembre 2026, tous les sons sont livrés avec l'app (le banc d'essai des sons et le
+bucket Supabase `sounds` ont été retirés). Pour changer un son : remplacer le fichier ici et publier une build.

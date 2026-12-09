@@ -12,7 +12,6 @@ class AppConfig {
     this.googleWebClientId = defaultGoogleWebClientId,
     this.features = const {},
     this.catalogVersion = '',
-    this.sounds = const {},
   });
 
   factory AppConfig.fromRows(List<Json> rows) {
@@ -26,7 +25,6 @@ class AppConfig {
       googleWebClientId: asString(map['google_web_client_id'], defaultGoogleWebClientId),
       features: features is Map ? {for (final e in features.entries) e.key.toString(): e.value == true} : const {},
       catalogVersion: asString(map['catalog_version']),
-      sounds: map['sounds'] is Map ? Map<String, dynamic>.from(map['sounds'] as Map) : const {},
     );
   }
 
@@ -36,9 +34,6 @@ class AppConfig {
   final String googleWebClientId;
   final Map<String, bool> features;
   final String catalogVersion;
-
-  /// Sons choisis par l'administrateur (banc d'essai) : {"page": ["page/a.wav"], "papy_mode": "babble"}.
-  final Map<String, dynamic> sounds;
 
   bool feature(String name) => features[name] ?? false;
 }

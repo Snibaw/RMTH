@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/router/app_router.dart';
 import 'core/router/keys.dart';
 import 'core/services/reminders.dart';
-import 'core/services/sound_bank.dart';
 import 'core/theme/book_theme.dart';
 import 'state/daily.dart';
 import 'state/local_store.dart';
@@ -155,7 +154,6 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
     ref.listen(configProvider, (previous, next) {
       final config = next.valueOrNull;
       if (config == null) return;
-      SoundBank.apply(config.sounds);
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkMinVersion(config));
     });
 

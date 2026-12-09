@@ -29,13 +29,11 @@ class _PapyState extends State<Papy> with SingleTickerProviderStateMixin {
     super.initState();
     _ticker = createTicker((d) => setState(() => _elapsed = d));
     if (!BookMotion.none) _ticker.start();
-    if (widget.talking) BookFeedback.papyStarts();
   }
 
   @override
   void didUpdateWidget(Papy old) {
     super.didUpdateWidget(old);
-    if (widget.talking && !old.talking) BookFeedback.papyStarts();
   }
 
   @override
