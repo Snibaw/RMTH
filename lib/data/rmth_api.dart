@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show VoidCallback, compute;
+import 'package:flutter/foundation.dart' show VoidCallback, compute, kIsWeb;
 import 'package:flutter/services.dart' show Uint8List;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:google_sign_in/google_sign_in.dart';

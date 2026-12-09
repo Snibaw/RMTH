@@ -72,6 +72,8 @@ jobs:
         run: |
           flutter pub get
           flutter build web --release --no-web-resources-cdn
+          # Lien vérifié Android (QR des cartes de lecteur) : le dossier caché doit partir avec le site.
+          cp -r web/.well-known build/web/
 
       - name: Mise en ligne
         run: npx --yes wrangler@4 pages deploy build/web --project-name="$PROJET" --branch=main --commit-dirty=true

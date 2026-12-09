@@ -12,13 +12,16 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/theme/book_theme.dart';
 import '../../core/web/download.dart';
 import '../../data/models/models.dart';
+import '../../data/rmth_api.dart' show RmthApi;
 import '../../state/providers.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
 
-/// Contenu du QR code d'une carte de lecteur. Le scanner accepte aussi un code seul.
-String readerQrData(String readerCode) => 'rmth:lecteur:$readerCode';
+/// Contenu du QR code d'une carte de lecteur : un lien que l'appareil photo sait ouvrir
+/// (l'app si elle est installée, sinon le site). Le scanner accepte aussi un code seul
+/// et les anciennes cartes « rmth:lecteur:CODE ».
+String readerQrData(String readerCode) => '${RmthApi.siteUrl}/lecteur/$readerCode';
 
 /// Code lecteur lu dans un QR code (6 caractères, lettres et chiffres).
 String? parseReaderQr(String? raw) {
@@ -55,7 +58,7 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
       await SharePlus.instance.share(
         ShareParams(
           text: 'Mon code lecteur dans « Raconte Moi Ton Histoire » : ${me.readerCode}. '
-              'Invite-moi dans ta famille avec ce code !',
+              'Invite-moi dans ta famille avec ce code, ou par ce lien : ${readerQrData(me.readerCode)}',
           files: bytes == null ? null : [XFile.fromData(bytes, mimeType: 'image/png', name: 'carte-lecteur-${me.readerCode}.png')],
         ),
       );
@@ -98,8 +101,8 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
             Center(child: RepaintBoundary(key: _cardKey, child: ReaderCard(person: me))),
             const SizedBox(height: 22),
             Text(
-              'Donne ce code à tes proches, ou fais-leur scanner le QR code : ils pourront t\'inviter dans leur famille. '
-              'Pour ne jamais perdre ton livre, relie ton compte Google (Réglages › Sauvegarder mon livre).',
+              'Donne ce code à tes proches, ou fais-leur scanner le QR code (avec l\'appareil photo de leur téléphone '
+              'ou depuis l\'app) : ils pourront t\'inviter dans leur famille.',
               textAlign: TextAlign.center,
               style: BookText.caption(size: 15),
             ),

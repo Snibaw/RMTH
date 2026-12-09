@@ -73,13 +73,17 @@ mixin _AccountApi on _ApiCore {
     // D'abord les autres téléphones (ce téléphone reste ouvert si le serveur ne répond pas),
     // puis celui-ci.
     if (everywhere) await _guard(() => _auth.signOut(scope: SignOutScope.others));
-    await Push.unregister();
+    // Site web : ni notifications ni GoogleSignIn (le bouton Google du site s'en passe), et
+    // les attendre pouvait bloquer la déconnexion.
+    if (!kIsWeb) await Push.unregister();
     try {
       await _auth.signOut(scope: SignOutScope.local);
     } catch (_) {}
-    try {
-      await GoogleSignIn.instance.signOut();
-    } catch (_) {}
+    if (!kIsWeb) {
+      try {
+        await GoogleSignIn.instance.signOut().timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
     await clearCache();
   }
 

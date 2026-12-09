@@ -5,3 +5,6 @@ void downloadBytes(Uint8List bytes, {required String name, required String mimeT
 
 /// Hors navigateur : rien à faire.
 void openInNewTab(String url) {}
+
+/// Hors navigateur : rien à faire.
+void reloadAt(String path) {}

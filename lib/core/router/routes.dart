@@ -12,6 +12,9 @@ abstract final class Routes {
   static const scanner = '/scanner';
   static const familyActivity = '/familles/activite';
 
+  /// Lien du QR code d'une carte de lecteur : choisir la famille où inviter ce lecteur.
+  static String inviteReader(String code) => '/lecteur/$code';
+
   static String familyBook(int familyId) => '/livre/$familyId';
   static String write(int questionId) => '/ecrire/$questionId';
   static String familyInTab(int familyId) => '/familles/famille/$familyId';
