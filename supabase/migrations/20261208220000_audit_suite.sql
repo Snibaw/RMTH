@@ -1,4 +1,4 @@
--- Suite de l'audit du 8 décembre (réponses de Romain).
+-- Suite de l'audit du 8 décembre (réponses de Snibaw).
 -- Photos et voix : 10 Mo par compte au total, au-delà un simple message (plus de suspension).
 -- La suspension 24 h est réservée aux activités suspectes : plus de 10 Mo envoyés en une journée,
 -- plus de 50 fichiers en 10 minutes, rafales d'actions (robot, aspiration de données).

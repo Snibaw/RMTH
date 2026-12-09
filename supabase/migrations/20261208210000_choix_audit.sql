@@ -1,4 +1,4 @@
--- Choix de Romain sur l'audit du 8 décembre.
+-- Choix de Snibaw sur l'audit du 8 décembre.
 -- 1. Un membre retiré ne revient plus avec le code de famille : il faut l'inviter.
 -- 2. Photos et voix : 10 Mo par livre ; au-delà, le compte est suspendu et une alerte
 --    arrive dans Signalements (plus d'e-mail). « Débloquer » accorde 10 Mo de plus.

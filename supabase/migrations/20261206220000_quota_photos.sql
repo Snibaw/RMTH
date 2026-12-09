@@ -1,6 +1,6 @@
 -- Quota photos et voix par livre (dossier <id du livre>/ du bucket media).
 -- Au-delà de media_quota_mb, l'envoi est refusé ; l'app demande alors plus de place
--- (Edge Function media-quota) et Romain reçoit un e-mail pour accepter ou refuser.
+-- (Edge Function media-quota) et Snibaw reçoit un e-mail pour accepter ou refuser.
 -- Chaque accord ajoute une nouvelle tranche de media_quota_mb.
 
 insert into public.app_config (key, value) values ('media_quota_mb', '100'::jsonb)

@@ -1,7 +1,7 @@
 /// Réglages chiffrés de l'app, réunis ici pour ne pas les chercher dans tout le code.
 /// Côté serveur, la place par livre est dans `app_config.media_quota_mb` (100 Mo).
 abstract final class Limits {
-  /// Une seule photo par page (choix de Romain, 8 décembre).
+  /// Une seule photo par page (choix de Snibaw, 8 décembre).
   static const photosPerPage = 1;
 
   /// Photos de page : plus grand côté et qualité JPEG à l'envoi.
