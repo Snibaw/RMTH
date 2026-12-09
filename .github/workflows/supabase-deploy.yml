@@ -6,7 +6,7 @@ name: Supabase - appliquer le schéma
 # Secrets facultatifs : GOOGLE_WEB_CLIENT_ID + GOOGLE_WEB_CLIENT_SECRET (connexion Google),
 # ADMIN_EMAIL (compte Google de l'administrateur : page « Signalements » dans Réglages),
 # FIREBASE_SERVICE_ACCOUNT (JSON du compte de service Firebase : notifications instantanées),
-# GMAIL_SMTP_USER + GMAIL_APP_PASSWORD (alertes de l'administrateur par e-mail, envoyées à ADMIN_EMAIL).
+# GMAIL_SMTP_USER + GMAIL_APP_PASSWORD (alertes de l'administrateur par e-mail, envoyées à GMAIL_SMTP_USER).
 on:
   push:
     branches: [main]

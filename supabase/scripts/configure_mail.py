@@ -2,7 +2,8 @@
 
 Variables : SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF,
 GMAIL_SMTP_USER (adresse Gmail de l'app, qui envoie), GMAIL_APP_PASSWORD (mot de passe
-d'application Google de cette adresse), ADMIN_EMAIL (qui reçoit ; à défaut, GMAIL_SMTP_USER).
+d'application Google de cette adresse). Les alertes sont envoyées à cette même adresse
+(choix de Snibaw : snibawdev@gmail.com, pas le compte Google administrateur).
 
 - secrets de l'Edge Function admin-mail ;
 - MAIL_HOOK_SECRET aussi dans private.settings, pour que la base puisse appeler la fonction.
@@ -52,7 +53,7 @@ def main():
         print("GMAIL_SMTP_USER ou GMAIL_APP_PASSWORD absent : alertes par e-mail non activées.")
         output(configured="false", first="false")
         return
-    to = os.environ.get("ADMIN_EMAIL", "").strip() or user
+    to = user
     secret = hashlib.sha256(("rmth-mail:" + user + ":" + password + ":" + to).encode()).hexdigest()
     rows = call("database/query", {"query": "select value from private.settings where key = 'mail_hook_secret';"})
     first = not rows or rows[0].get("value") != secret
