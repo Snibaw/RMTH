@@ -6,7 +6,7 @@
 // Secrets de la fonction (posés par le workflow supabase-deploy, script configure_mail.py) :
 //   GMAIL_SMTP_USER : adresse Gmail qui envoie (snibawdev@gmail.com) ;
 //   GMAIL_APP_PASSWORD : mot de passe d'application de cette adresse ;
-//   ADMIN_ALERT_TO : adresse qui reçoit les alertes ;
+//   ADMIN_ALERT_TO : adresse qui reçoit les alertes (la même : snibawdev@gmail.com) ;
 //   MAIL_HOOK_SECRET : secret partagé avec la base.
 
 import nodemailer from "npm:nodemailer@6.9.16";
