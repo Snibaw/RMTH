@@ -1,12 +1,12 @@
 {
     "name": "Raconte Moi Ton Histoire",
-    "short_name": "Raconte Moi Ton Histoire",
+    "short_name": "Raconte Moi",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#FBE9D1",
+    "theme_color": "#FBE9D1",
+    "description": "Le livre de souvenirs de la famille : chacun raconte sa vie, page après page, et ses proches la lisent.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
@@ -31,5 +31,6 @@
             "type": "image/png",
             "purpose": "maskable"
         }
-    ]
+    ],
+    "lang": "fr"
 }

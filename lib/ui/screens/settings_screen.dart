@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -108,6 +108,8 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: (v) => set((s) => s.copyWith(readingFont: v)),
           ),
 
+          // Pas de notifications sur le site web (choix de Romain).
+          if (!kIsWeb) ...[
           const _Section('Notifications'),
           _Switch(
             title: 'Rappel quotidien',
@@ -152,6 +154,7 @@ class SettingsScreen extends ConsumerWidget {
               await Reminders.watchFamily(ref.read(settingsProvider).wantsBackgroundChecks);
             },
           ),
+          ],
 
           const _Section('Sons et vibrations'),
           _Switch(
@@ -373,7 +376,7 @@ Future<void> sendFeedback(BuildContext context, WidgetRef ref) async {
     await ref.read(apiProvider).sendFeedback(
           text,
           appVersion: appVersion,
-          device: '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+          device: deviceLabel,
         );
     return 'Merci, ton message est bien parti !';
   });

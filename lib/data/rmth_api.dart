@@ -43,6 +43,8 @@ class RmthApi extends _ApiCore with _AccountApi, _AdminApi, _CatalogApi, _PagesA
   }) : super(db, cache: cache, onNetworkError: onNetworkError, onOffline: onOffline, onOnline: onOnline);
 
   static const supabaseUrl = 'https://paqejdxlfjlnfszfxbem.supabase.co';
+  /// Site web (Cloudflare Pages) : la même app, plus la politique de confidentialité.
+  static const siteUrl = 'https://rmth.pages.dev';
   static const supabaseKey = 'sb_publishable_uCfI_MauhaXvgqo_9Pe1EA_3ZoGj_RK';
 
   /// À appeler une fois au démarrage (et dans la tâche de fond) avant tout accès.

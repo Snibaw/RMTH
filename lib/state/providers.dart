@@ -65,9 +65,10 @@ class SessionNotifier extends AsyncNotifier<Person> {
   }
 
   /// Connexion Google : ce téléphone ouvre le livre relié au compte (neuf s'il n'existe pas encore).
-  Future<Person> signInWithGoogle() async {
+  /// [idToken] : jeton déjà obtenu par le bouton Google du site web.
+  Future<Person> signInWithGoogle({String? idToken}) async {
     final config = await ref.read(configProvider.future);
-    await ref.read(apiProvider).signInWithGoogle(config.googleWebClientId);
+    await ref.read(apiProvider).signInWithGoogleToken(config.googleWebClientId, idToken);
     ref.invalidateSelf();
     return future;
   }

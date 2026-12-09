@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +7,10 @@ import '../../core/api/api_exception.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/services/reminders.dart';
 import '../../core/theme/book_theme.dart';
+import '../../core/web/download.dart';
+import '../../core/web/google_button.dart';
+import '../../data/models/models.dart' show defaultGoogleWebClientId;
+import 'about_screen.dart' show privacyPolicyUrl;
 import '../../state/local_store.dart';
 import '../../state/providers.dart';
 import '../../state/settings.dart';
@@ -74,10 +79,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   /// Connexion Google : livre retrouvé (on entre directement) ou livre neuf (on complète le nom).
-  Future<void> _signIn() async {
+  /// [idToken] : jeton déjà obtenu par le bouton Google du site web.
+  Future<void> _signIn({String? idToken}) async {
     setState(() => _saving = true);
     try {
-      final me = await ref.read(sessionProvider.notifier).signInWithGoogle();
+      final me = await ref.read(sessionProvider.notifier).signInWithGoogle(idToken: idToken);
       await ref.read(localStoreProvider).clearReaderData();
       if (me.firstname.trim().isNotEmpty) {
         showBookToast('Bon retour, ${me.displayName} !');
@@ -137,6 +143,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _first.text = me.firstname.isNotEmpty ? me.firstname : gFirst;
       _last.text = me.firstname.isNotEmpty ? me.lastname : gLast;
     }
+    if (kIsWeb) return _webWelcome();
     final onLast = _index >= _intro.length;
     final total = _intro.length + 1;
 
@@ -196,6 +203,182 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+extension on _OnboardingScreenState {
+  /// Site web : une seule page de connexion qui explique l'app, puis le prénom pour un livre neuf.
+  Widget _webWelcome() {
+    return Scaffold(
+      body: PaperBackground(
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 36),
+            children: [
+              Center(child: Image.asset('assets/images/logo.png', height: 140, semanticLabel: 'Arbre de famille')),
+              const SizedBox(height: 10),
+              Text('Raconte Moi Ton Histoire', textAlign: TextAlign.center, style: BookText.display(size: 32)),
+              const SizedBox(height: 4),
+              Text('Le livre de souvenirs de la famille', textAlign: TextAlign.center, style: BookText.caption(size: 16)),
+              const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 16, horizontal: 60)),
+              if (_signedIn) ..._webName() else ..._webSignIn(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _webSignIn() {
+    return [
+      const Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Papy(size: 82),
+          SizedBox(width: 10),
+          Expanded(
+            child: _MiniBubble(
+              'Bonjour, moi c\'est Papy ! Ici, chacun écrit le livre de sa vie, et sa famille le lit.',
+            ),
+          ),
+        ],
+      ),
+      for (final (icon, title, text, color) in _OnboardingScreenState._intro)
+        _WebPoint(icon: icon, title: title, text: text, color: color),
+      const OrnamentDivider(label: 'Comment ça marche', padding: EdgeInsets.only(top: 18, bottom: 6)),
+      const _WebStep(1, 'Connecte-toi avec ton compte Google. Ton livre t\'attend, sur ordinateur comme sur téléphone.'),
+      const _WebStep(2, 'Réponds à une question par jour : quelques lignes, une photo, ou ta voix.'),
+      const _WebStep(3, 'Invite tes proches dans ta famille avec leur code lecteur, et lisez-vous.'),
+      const SizedBox(height: 24),
+      Text('Ouvrir mon livre', textAlign: TextAlign.center, style: BookText.display(size: 28)),
+      const SizedBox(height: 6),
+      Text(
+        'Si tu as déjà un livre, tu le retrouves. Sinon, on t\'en ouvre un tout neuf.',
+        textAlign: TextAlign.center,
+        style: BookText.caption(size: 15),
+      ),
+      const SizedBox(height: 16),
+      Center(
+        child: _saving
+            ? const SizedBox(height: 44, child: Center(child: CircularProgressIndicator()))
+            : GoogleWebButton(
+                clientId: defaultGoogleWebClientId,
+                onToken: (token) => _signIn(idToken: token),
+                onError: (_) => showBookToast('La connexion Google n\'a pas abouti.', error: true),
+              ),
+      ),
+      const SizedBox(height: 14),
+      Center(
+        child: OutlinedButton.icon(
+          // Lien à venir (Play Store) : pour l'instant le bouton ne fait rien (choix de Romain).
+          onPressed: () {},
+          icon: const Icon(Icons.android_rounded),
+          label: const Text('Télécharger l\'app Android'),
+        ),
+      ),
+      const SizedBox(height: 26),
+      Center(
+        child: TextButton(
+          onPressed: () => openInNewTab(privacyPolicyUrl),
+          child: const Text('Politique de confidentialité'),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _webName() {
+    return [
+      const Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Papy(size: 82),
+          SizedBox(width: 10),
+          Expanded(child: _MiniBubble('Bienvenue ! Vérifie ton prénom, et ton livre est prêt.')),
+        ],
+      ),
+      Text('Ce livre appartient à…', textAlign: TextAlign.center, style: BookText.display(size: 28)),
+      const SizedBox(height: 14),
+      TextField(
+        controller: _first,
+        textCapitalization: TextCapitalization.words,
+        style: BookText.hand(size: 30),
+        textAlign: TextAlign.center,
+        decoration: const InputDecoration(labelText: 'Ton prénom'),
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _last,
+        textCapitalization: TextCapitalization.words,
+        style: BookText.hand(size: 26),
+        textAlign: TextAlign.center,
+        decoration: const InputDecoration(labelText: 'Ton nom (facultatif)'),
+        onSubmitted: (_) => _saving ? null : _finish(),
+      ),
+      const SizedBox(height: 22),
+      Center(
+        child: FilledButton(
+          onPressed: _saving ? null : _finish,
+          child: const Text('Ouvrir mon livre'),
+        ),
+      ),
+    ];
+  }
+}
+
+/// Site web : un des trois points de présentation (icône, titre, texte de Papy).
+class _WebPoint extends StatelessWidget {
+  const _WebPoint({required this.icon, required this.title, required this.text, required this.color});
+
+  final IconData icon;
+  final String title;
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          WaxSeal(size: 40, color: color, child: Icon(icon, color: Colors.white, size: 20)),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: BookText.heading(size: 20)),
+                const SizedBox(height: 4),
+                Text(text, style: BookText.body(size: 15.5, color: BookColors.ink)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Site web : une étape numérotée de « Comment ça marche ».
+class _WebStep extends StatelessWidget {
+  const _WebStep(this.number, this.text);
+
+  final int number;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('$number.', style: BookText.number(size: 20, color: BookColors.terracotta)),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: BookText.body(size: 15.5, color: BookColors.ink))),
+        ],
       ),
     );
   }
