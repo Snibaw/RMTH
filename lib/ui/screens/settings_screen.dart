@@ -373,14 +373,24 @@ Future<void> sendFeedback(BuildContext context, WidgetRef ref) async {
     context,
     title: 'Une idée, un souci ?',
     message: 'Ton message arrive directement à l\'équipe, avec la version de l\'app et le modèle de téléphone.',
-    fields: const [BookField(label: 'Ton message', hint: 'Il serait bien de…')],
+    fields: const [
+      BookField(label: 'Titre', hint: 'Ex. : la photo ne s\'envoie pas'),
+      BookField(
+        label: 'Ton message',
+        hint: 'Raconte en détail : ce que tu faisais, ce qui s\'est passé, ce que tu attendais…',
+        multiline: true,
+      ),
+    ],
     confirmLabel: 'Envoyer',
   );
-  final text = values?.first.trim() ?? '';
+  if (values == null) return;
+  final title = values[0].trim();
+  final text = values[1].trim();
   if (text.isEmpty) return;
   await runBookAction(() async {
     await ref.read(apiProvider).sendFeedback(
           text,
+          title: title,
           appVersion: appVersion,
           device: deviceLabel,
         );

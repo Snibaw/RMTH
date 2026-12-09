@@ -70,8 +70,13 @@ mixin _AdminApi on _ApiCore {
     return rows.isEmpty ? const AdminStats() : AdminStats.fromJson(rows.first);
   }
 
-  Future<void> sendFeedback(String message, {required String appVersion, required String device}) => _guard(
-      () => _db.from('feedback').insert({'message': message.trim(), 'app_version': appVersion, 'device': device}));
+  Future<void> sendFeedback(String message, {String title = '', required String appVersion, required String device}) =>
+      _guard(() => _db.from('feedback').insert({
+            'title': title.trim().length > 150 ? title.trim().substring(0, 150) : title.trim(),
+            'message': message.trim(),
+            'app_version': appVersion,
+            'device': device,
+          }));
 
   Future<List<FeedbackMessage>> adminFeedback() async {
     final rows = asJsonList(await _guard(() => _db.rpc('admin_feedback')));
