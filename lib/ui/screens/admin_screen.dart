@@ -257,7 +257,7 @@ class _ReportCard extends ConsumerWidget {
             [
               if (report.author.isNotEmpty) 'Écrit par ${report.author}',
               if (report.reporter.isNotEmpty) 'signalé par ${report.reporter}',
-              relativeFrenchDate(report.createdAt),
+              formatFrenchDateTime(report.createdAt),
             ].join(' · '),
             style: BookText.caption(size: 13.5),
           ),
@@ -313,7 +313,7 @@ class _CrashTile extends StatelessWidget {
             children: [
               Text(crash.error, maxLines: 3, overflow: TextOverflow.ellipsis, style: BookText.body(size: 14.5)),
               Text(
-                '${relativeFrenchDate(crash.createdAt)} · version ${crash.appVersion} · ${crash.device}',
+                '${formatFrenchDateTime(crash.createdAt)} · version ${crash.appVersion} · ${crash.device}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: BookText.caption(size: 12.5),
@@ -334,7 +334,7 @@ class _AlertTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final when = alert.createdAt == null ? '' : relativeFrenchDate(alert.createdAt);
+    final when = alert.createdAt == null ? '' : formatFrenchDateTime(alert.createdAt);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -381,7 +381,7 @@ class _FeedbackTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final when = message.createdAt == null ? '' : relativeFrenchDate(message.createdAt);
+    final when = message.createdAt == null ? '' : formatFrenchDateTime(message.createdAt);
     final details = [
       if (message.appVersion.isNotEmpty) 'version ${message.appVersion}',
       if (message.device.isNotEmpty) message.device,
