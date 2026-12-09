@@ -31,7 +31,6 @@ class MemoryCard extends ConsumerWidget {
     final author = library.person(answer.userId);
     final mine = answer.userId == library.me.id;
     final isNew = !mine && isNewAnswer(answer, store);
-    final note = store.marginNote(answer.id);
 
     final card = Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -65,10 +64,6 @@ class MemoryCard extends ConsumerWidget {
               maxLines: 3,
               style: BookText.prose(size: 15.5, color: BookColors.inkSoft),
             ),
-            if (note != null) ...[
-              const SizedBox(height: 8),
-              Text('✎ $note', maxLines: 2, overflow: TextOverflow.ellipsis, style: BookText.hand(size: 18, color: BookColors.slate)),
-            ],
             const SizedBox(height: 12),
             Row(
               children: [
