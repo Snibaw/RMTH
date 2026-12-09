@@ -46,8 +46,10 @@ Deno.serve(async (req) => {
       text: text + "\n\n--\nAlerte automatique de Raconte Moi Ton Histoire. Détails dans l'app : Réglages › Signalements.",
     });
   } catch (e) {
-    console.error("Envoi Gmail refusé :", String(e).slice(0, 500));
-    return new Response("Envoi refusé", { status: 502 });
+    // Le détail de l'erreur (sans mot de passe) est renvoyé à la base : lisible dans net._http_response.
+    const detail = String(e).replace(pass, "***").slice(0, 500);
+    console.error("Envoi Gmail refusé :", detail);
+    return new Response("Envoi refusé : " + detail, { status: 502 });
   }
   return new Response("Envoyé");
 });
