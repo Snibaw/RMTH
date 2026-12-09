@@ -66,6 +66,9 @@ def main(bucket):
                 break
             except urllib.error.HTTPError as e:
                 body = e.read().decode(errors="replace")
+                if "NoSuchBucket" in body or "not found" in body.lower():
+                    print("Bucket déjà absent :", bucket)
+                    return
                 if "ResourceNotEmpty" not in body or attempt == 4:
                     sys.exit(f"Refus de Supabase : {e.code} {body}")
                 time.sleep(5)
