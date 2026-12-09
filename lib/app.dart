@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
 import 'core/router/keys.dart';
+import 'core/services/push.dart';
 import 'core/services/reminders.dart';
 import 'core/theme/book_theme.dart';
 import 'state/daily.dart';
@@ -42,6 +43,7 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
     final settings = ref.read(settingsProvider);
     Reminders.watchFamily(settings.wantsBackgroundChecks);
     ref.read(apiProvider).touchMe();
+    Push.register();
     // Pages écrites sans réseau lors d'une séance précédente : elles partent dès que possible.
     WidgetsBinding.instance.addPostFrameCallback((_) => _flushOutbox());
     if (store.onboardingDone && settings.reminderEnabled) {

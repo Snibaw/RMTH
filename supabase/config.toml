@@ -4,3 +4,7 @@ project_id = "rmth"
 # Politique de confidentialité, lisible par tous.
 [functions.confidentialite]
 verify_jwt = false
+
+# Réveil des téléphones (notifications) : appelée par la base avec un secret partagé.
+[functions.push]
+verify_jwt = false

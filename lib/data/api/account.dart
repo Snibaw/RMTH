@@ -60,6 +60,7 @@ mixin _AccountApi on _ApiCore {
     await dropGuestSession();
     await _guard(() => _auth.signInWithIdToken(provider: OAuthProvider.google, idToken: token));
     await clearCache();
+    unawaited(Push.register());
   }
 
   /// Déconnexion : le livre reste sur le serveur, on le retrouve en se reconnectant avec Google.
@@ -69,6 +70,7 @@ mixin _AccountApi on _ApiCore {
     // D'abord les autres téléphones (ce téléphone reste ouvert si le serveur ne répond pas),
     // puis celui-ci.
     if (everywhere) await _guard(() => _auth.signOut(scope: SignOutScope.others));
+    await Push.unregister();
     try {
       await _auth.signOut(scope: SignOutScope.local);
     } catch (_) {}
