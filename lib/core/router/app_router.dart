@@ -47,6 +47,10 @@ List<RouteBase> _detailRoutes() => [
         path: 'lecteur/:userId',
         pageBuilder: (context, state) => pageTurnPage(state, ProfileScreen(userId: state.pathParameters['userId'])),
       ),
+      GoRoute(
+        path: 'souvenirs/:userId',
+        pageBuilder: (context, state) => pageTurnPage(state, PersonMemoriesScreen(userId: state.pathParameters['userId'] ?? '')),
+      ),
     ];
 
 StatefulShellBranch _branch(String path, GoRouterWidgetBuilder builder) => StatefulShellBranch(

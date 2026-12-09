@@ -254,7 +254,8 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
               family: family,
               library: library,
               selected: _author,
-              onSelect: (id) => setState(() => _author = _author == id ? null : id),
+              // Toucher le livre d'un proche ouvre son profil (et de là, tous ses souvenirs).
+              onSelect: (id) => context.openReader(id),
               onInvite: () => _invite(family),
             ),
             Align(

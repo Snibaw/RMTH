@@ -92,13 +92,22 @@ class ProfileScreen extends ConsumerWidget {
               const OrnamentDivider(label: 'Carnet de timbres', padding: EdgeInsets.only(top: 22, bottom: 12)),
               StampBook(library: library),
             ],
-            OrnamentDivider(
-              label: isMe ? 'Tes derniers souvenirs' : 'Ses derniers souvenirs',
-              padding: const EdgeInsets.only(top: 28, bottom: 18),
-            ),
-            if (memories.isEmpty)
-              EmptyNote(isMe ? 'Tu n\'as encore écrit aucune page.' : 'Aucune page écrite pour l\'instant.'),
-            for (final answer in memories) MemoryCard(answer: answer, library: library),
+            if (isMe) ...[
+              const OrnamentDivider(label: 'Tes derniers souvenirs', padding: EdgeInsets.only(top: 28, bottom: 18)),
+              if (memories.isEmpty) const EmptyNote('Tu n\'as encore écrit aucune page.'),
+              for (final answer in memories) MemoryCard(answer: answer, library: library),
+            ] else ...[
+              const SizedBox(height: 22),
+              Center(
+                child: FilledButton.icon(
+                  onPressed: library.pagesWrittenBy(person.id) == 0 ? null : () => context.openMemoriesOf(person.id),
+                  icon: const Icon(Icons.auto_stories_rounded),
+                  label: Text(library.pagesWrittenBy(person.id) == 0
+                      ? 'Aucun souvenir écrit pour l\'instant'
+                      : 'Lire ses souvenirs (${library.pagesWrittenBy(person.id)})'),
+                ),
+              ),
+            ],
           ],
         );
       },
@@ -208,7 +217,7 @@ class _ExLibris extends StatelessWidget {
                         ),
                 ),
                 Expanded(
-                  child: Text('EX  LIBRIS', textAlign: TextAlign.center, style: BookText.label(size: 12.5).copyWith(letterSpacing: 6)),
+                  child: Text('CE LIVRE APPARTIENT À', textAlign: TextAlign.center, style: BookText.label(size: 12).copyWith(letterSpacing: 2.5)),
                 ),
                 SizedBox(
                   width: 44,
@@ -290,6 +299,51 @@ class _ExLibris extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Tous les souvenirs d'un proche, dans l'ordre du livre (chapitre puis page).
+class PersonMemoriesScreen extends ConsumerWidget {
+  const PersonMemoriesScreen({super.key, required this.userId});
+
+  final String userId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return AsyncBook<Library>(
+      value: ref.watch(libraryProvider),
+      backLabel: 'Retour',
+      builder: (library) {
+        final person = library.person(userId);
+        final order = {for (final (i, q) in library.questions.indexed) q.id: i};
+        final answers = library.answersBy(userId)
+          ..sort((a, b) => (order[a.questionId] ?? 1 << 30).compareTo(order[b.questionId] ?? 1 << 30));
+        return BookPage(
+          backLabel: 'Retour',
+          onRefresh: () => refreshBook(ref),
+          children: [
+            Row(
+              children: [
+                PersonAvatar(person: person, size: 52, onTap: () => context.pop()),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Les souvenirs de', style: BookText.caption(size: 14)),
+                      Text(person.displayName, style: BookText.display(size: 28)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 18, horizontal: 40)),
+            if (answers.isEmpty) const EmptyNote('Aucune page écrite pour l\'instant.'),
+            for (final answer in answers) MemoryCard(answer: answer, library: library),
+          ],
+        );
+      },
     );
   }
 }

@@ -17,7 +17,6 @@ class _DailyNoteState extends ConsumerState<_DailyNote> with TickerProviderState
   static const _noteColor = Color(0xFFFCEFC7);
   static const _handInk = Color(0xFF5B4636);
 
-  bool _expanded = false;
   Timer? _ticker;
 
   /// Soulèvement du coin quand on touche le post-it.
@@ -53,7 +52,7 @@ class _DailyNoteState extends ConsumerState<_DailyNote> with TickerProviderState
     final next = action();
     if (next == null) showBookToast(failure);
     if (mounted) {
-      setState(() => _expanded = false);
+      setState(() {});
       _tear.value = 0;
     }
   }
@@ -86,7 +85,8 @@ class _DailyNoteState extends ConsumerState<_DailyNote> with TickerProviderState
     final written = pick.written;
     final family = library.othersAnswersFor(question.id);
     final category = library.categoryOf(question);
-    final collapsed = written && !_expanded;
+    // Déjà écrit : le post-it reste plié ; le toucher ouvre directement la page.
+    final collapsed = written;
     final actions = ref.read(dailyActionsProvider);
 
     final now = DateTime.now();
@@ -104,7 +104,7 @@ class _DailyNoteState extends ConsumerState<_DailyNote> with TickerProviderState
         ),
         if (written) ...[
           Text('prochain dans $countdown', style: BookText.hand(size: 17, color: _handInk.withValues(alpha: 0.5))),
-          Icon(collapsed ? Icons.expand_more_rounded : Icons.expand_less_rounded, color: _handInk.withValues(alpha: 0.6)),
+          Icon(Icons.chevron_right_rounded, color: _handInk.withValues(alpha: 0.6)),
         ] else if (category != null)
           Flexible(
             child: Text(
@@ -201,7 +201,7 @@ class _DailyNoteState extends ConsumerState<_DailyNote> with TickerProviderState
             behavior: HitTestBehavior.opaque,
             onTap: () {
               _wiggle();
-              if (written) setState(() => _expanded = !_expanded);
+              if (written) context.openQuestion(question.id);
             },
             child: AnimatedSize(
               duration: BookMotion.scaled(const Duration(milliseconds: 260)),
