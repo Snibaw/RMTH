@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/router/page_turn.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
+import '../../state/providers.dart';
 import '../widgets/book_page.dart' show scrollToTopRequest;
 import '../widgets/book_tabs.dart';
 import '../widgets/wide_layout.dart';
@@ -83,6 +84,11 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
   Future<void> _select(int index) async {
     final shell = widget.navigationShell;
     final current = shell.currentIndex;
+    // Onglet Famille : les invitations (et les familles) sont rechargées à chaque visite.
+    if (index == 2) {
+      ref.invalidate(invitationsProvider);
+      ref.invalidate(familiesProvider);
+    }
     final left = _leftAt[index];
     final reset = left != null && _deepVisits > left;
     if (index != current) _leftAt[current] = _deepVisits;
