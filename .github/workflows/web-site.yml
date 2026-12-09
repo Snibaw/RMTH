@@ -68,12 +68,15 @@ jobs:
           cache: true
 
       # Moteur graphique servi par le site lui-même (pas par le CDN de Google).
+      # --wasm : WebAssembly (skwasm) pour les navigateurs récents, plus rapide à démarrer et plus
+      # fluide au défilement ; les autres reçoivent automatiquement la version JavaScript.
       - name: Compilation web
         run: |
           flutter pub get
-          flutter build web --release --no-web-resources-cdn
+          flutter build web --release --wasm --no-web-resources-cdn
           # Lien vérifié Android (QR des cartes de lecteur) : le dossier caché doit partir avec le site.
-          cp -r web/.well-known build/web/
+          mkdir -p build/web/.well-known
+          cp -r web/.well-known/. build/web/.well-known/
 
       - name: Mise en ligne
         run: npx --yes wrangler@4 pages deploy build/web --project-name="$PROJET" --branch=main --commit-dirty=true

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -13,15 +14,33 @@ class PaperBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Le papier ne bouge pas : il est peint une fois, à part de la page qui défile au-dessus
+    // (sinon chaque image du défilement repeignait tout le grain).
     return CustomPaint(
       painter: _PaperPainter(tint),
-      child: child,
+      isComplex: true,
+      child: RepaintBoundary(child: child),
     );
   }
 }
 
 class _PaperPainter extends CustomPainter {
   _PaperPainter(this.tint);
+
+  /// Tuile de grain (déterministe pour ne pas scintiller), créée au premier dessin.
+  static final ui.Image _grainTile = () {
+    const side = 180.0;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final random = math.Random(42);
+    final grain = Paint();
+    for (var i = 0; i < 40; i++) {
+      grain.color = (random.nextBool() ? BookColors.inkSoft : Colors.white)
+          .withValues(alpha: 0.025 + random.nextDouble() * 0.035);
+      canvas.drawCircle(Offset(random.nextDouble() * side, random.nextDouble() * side), 0.4 + random.nextDouble() * 0.8, grain);
+    }
+    return recorder.endRecording().toImageSync(side.toInt(), side.toInt());
+  }();
 
   final Color? tint;
 
@@ -43,19 +62,12 @@ class _PaperPainter extends CustomPainter {
         ).createShader(rect),
     );
 
-    // Grain du papier (déterministe pour ne pas scintiller).
-    final random = math.Random(42);
-    final grain = Paint();
-    final count = (size.width * size.height / 900).clamp(200, 1400).toInt();
-    for (var i = 0; i < count; i++) {
-      grain.color = (random.nextBool() ? BookColors.inkSoft : Colors.white)
-          .withValues(alpha: 0.025 + random.nextDouble() * 0.035);
-      canvas.drawCircle(
-        Offset(random.nextDouble() * size.width, random.nextDouble() * size.height),
-        0.4 + random.nextDouble() * 0.8,
-        grain,
-      );
-    }
+    // Grain du papier : une petite tuile dessinée une seule fois, répétée sur toute la page
+    // (un seul dessin au lieu de centaines de points à chaque image).
+    canvas.drawRect(
+      rect,
+      Paint()..shader = ImageShader(_grainTile, TileMode.repeated, TileMode.repeated, Matrix4.identity().storage),
+    );
 
     // Ombre de la reliure.
     const spine = 22.0;
