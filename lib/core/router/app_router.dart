@@ -22,6 +22,7 @@ import '../../ui/screens/write_screen.dart';
 import 'keys.dart';
 import 'page_turn.dart';
 import 'routes.dart';
+import '../../ui/screens/account/create_account_screen.dart';
 
 int _id(GoRouterState state, String key) => int.tryParse(state.pathParameters[key] ?? '') ?? -1;
 
@@ -72,10 +73,9 @@ late final GoRouter appRouter;
 GoRouter createRouter({required String initialLocation}) => GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: initialLocation,
-  // Sans compte Google connecté, tout ramène à l'accueil de bienvenue (page de connexion).
+  // Sans livre ouvert (Google, e-mail ou démo), tout ramène à l'accueil de bienvenue (connexion).
   redirect: (context, state) {
-    final user = Supabase.instance.client.auth.currentUser;
-    final signedIn = user != null && !user.isAnonymous;
+    final signedIn = Supabase.instance.client.auth.currentUser != null;
     if (signedIn || state.matchedLocation == Routes.welcome) return null;
     if (state.matchedLocation.startsWith('/lecteur/')) pendingLink = state.uri.toString();
     return Routes.welcome;
@@ -94,6 +94,11 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       path: Routes.reports,
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, const AdminScreen()),
+    ),
+    GoRoute(
+      path: Routes.createAccount,
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => pageTurnPage(state, const CreateAccountScreen()),
     ),
     GoRoute(
       path: Routes.about,

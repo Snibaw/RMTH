@@ -12,6 +12,7 @@ class AppConfig {
     this.googleWebClientId = defaultGoogleWebClientId,
     this.features = const {},
     this.catalogVersion = '',
+    this.turnstileSiteKey = '',
   });
 
   factory AppConfig.fromRows(List<Json> rows) {
@@ -25,6 +26,7 @@ class AppConfig {
       googleWebClientId: asString(map['google_web_client_id'], defaultGoogleWebClientId),
       features: features is Map ? {for (final e in features.entries) e.key.toString(): e.value == true} : const {},
       catalogVersion: asString(map['catalog_version']),
+      turnstileSiteKey: asString(map['turnstile_site_key']),
     );
   }
 
@@ -34,6 +36,9 @@ class AppConfig {
   final String googleWebClientId;
   final Map<String, bool> features;
   final String catalogVersion;
+
+  /// Clé de site Cloudflare Turnstile (publique) ; vide = pas de captcha demandé par le serveur.
+  final String turnstileSiteKey;
 
   bool feature(String name) => features[name] ?? false;
 }

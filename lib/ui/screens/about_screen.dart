@@ -41,7 +41,7 @@ class AboutScreen extends ConsumerWidget {
 
           const OrnamentDivider(label: 'Confidentialité', padding: EdgeInsets.only(top: 16, bottom: 4)),
           title('Ce que l\'app garde'),
-          para('Ton prénom, ton nom et l\'adresse de ton compte Google ; tes pages, tes photos, tes enregistrements '
+          para('Ton prénom, ton nom et l\'adresse de ton compte (Google ou e-mail ; aucune en mode démo) ; tes pages, tes photos, tes enregistrements '
               'de voix, tes petits mots et réactions ; les familles dont tu fais partie. Si l\'app plante, '
               'un rapport technique (l\'erreur, la version de l\'app et du téléphone) est envoyé, sans le contenu de tes pages.'),
           title('Qui peut lire tes pages'),
@@ -50,7 +50,7 @@ class AboutScreen extends ConsumerWidget {
               'Rien n\'est public, rien n\'est vendu, il n\'y a pas de publicité.'),
           title('Où sont les données'),
           para('Sur les serveurs de Supabase (base de données et fichiers), accessibles uniquement par l\'app avec ton compte. '
-              'La connexion passe par Google, qui ne reçoit pas le contenu de ton livre.'),
+              'La connexion passe par Google ou par ton e-mail ; Google ne reçoit pas le contenu de ton livre.'),
           title('Tes droits'),
           para('Dans Réglages, tu peux effacer tes pages ou supprimer ton compte : tout ce qu\'il contient est alors effacé. '
               'Pour obtenir une copie de tes données, ou pour toute question, écris-nous (ci-dessous).'),

@@ -33,7 +33,7 @@
 <p>L&#x27;application est éditée et gérée par Snibaw, à titre personnel, pour sa famille et ses proches. Pour le joindre : Réglages › « Une idée, un souci ? » dans l&#x27;application, ou par e-mail à <a href="mailto:snibawdev@gmail.com">snibawdev@gmail.com</a>.</p>
 <h2>Données gardées</h2>
 <ul>
-<li>Compte : prénom, nom et adresse e-mail du compte Google utilisé pour se connecter.</li>
+<li>Compte : prénom, nom et adresse e-mail du compte utilisé pour se connecter (compte Google, ou adresse e-mail et mot de passe ; le mot de passe est gardé chiffré, personne ne peut le lire). En mode démo (essai sans compte), aucune adresse n&#x27;est gardée ; un livre d&#x27;essai sans visite pendant 30 jours est effacé.</li>
 <li>Profil : photo de profil, date de naissance (si tu la donnes), date de ta dernière visite, ton code lecteur.</li>
 <li>Contenu du livre : pages écrites, enregistrements de voix, photos (avec leur légende et leur année ; la position GPS et les autres informations techniques des photos sont retirées avant l&#x27;envoi), petits mots, réactions, questions posées, liens de parenté indiqués, familles rejointes.</li>
 <li>Brouillons : gardés sur l&#x27;appareil (téléphone ou navigateur) et sur le serveur pour les retrouver sur un autre appareil.</li>
@@ -52,8 +52,8 @@
 <h2>Hébergement et prestataires</h2>
 <ul>
 <li>Supabase (base de données et fichiers), serveurs en Europe.</li>
-<li>Google : connexion avec le compte Google (Google ne reçoit pas le contenu du livre) ; les polices de caractères peuvent être téléchargées depuis Google au premier lancement ; Firebase Cloud Messaging (Google) transmet aux téléphones un signal vide pour les notifications : il ne contient ni texte ni nom, seulement l&#x27;identifiant technique du téléphone ; Gmail (Google) envoie à l&#x27;administrateur un e-mail d&#x27;alerte quand un message « Une idée, un souci ? », un signalement ou une alerte de sécurité arrive : il contient le nom du compte concerné, le message envoyé ou le motif du signalement, mais jamais le contenu des pages.</li>
-<li>Cloudflare : héberge le site web rmth.pages.dev. Il voit passer l&#x27;adresse IP des visiteurs pour servir les pages, mais pas le contenu du livre (il circule directement entre le navigateur et Supabase).</li>
+<li>Google : connexion avec le compte Google (Google ne reçoit pas le contenu du livre) ; Gmail (Google) envoie les codes de confirmation des comptes par e-mail (l&#x27;e-mail contient seulement le code) ; les polices de caractères peuvent être téléchargées depuis Google au premier lancement ; Firebase Cloud Messaging (Google) transmet aux téléphones un signal vide pour les notifications : il ne contient ni texte ni nom, seulement l&#x27;identifiant technique du téléphone ; Gmail (Google) envoie à l&#x27;administrateur un e-mail d&#x27;alerte quand un message « Une idée, un souci ? », un signalement ou une alerte de sécurité arrive : il contient le nom du compte concerné, le message envoyé ou le motif du signalement, mais jamais le contenu des pages.</li>
+<li>Cloudflare : héberge le site web rmth.pages.dev, et fait une petite vérification anti-robot (Turnstile) à l&#x27;inscription, à l&#x27;essai sans compte et à la connexion par mot de passe. Il voit passer l&#x27;adresse IP des visiteurs pour servir les pages, mais pas le contenu du livre (il circule directement entre le navigateur et Supabase).</li>
 <li>GitHub : une sauvegarde chiffrée de la base et des fichiers est faite chaque nuit et gardée 90 jours.</li>
 </ul>
 <h2>Durée de conservation</h2>

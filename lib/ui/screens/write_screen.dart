@@ -27,6 +27,7 @@ import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
 import '../widgets/wide_layout.dart';
+import 'account/create_account_screen.dart' show requireAccount;
 import '../../core/utils/app_log.dart';
 import '../../core/limits.dart';
 
@@ -502,6 +503,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   }
 
   Future<void> _addPhoto() async {
+    if (!await requireAccount(context, ref, 'Ajouter une photo')) return;
+    if (!mounted) return;
     final source = await showBookChoice<ImageSource>(
       context,
       title: 'Ajouter une photo',
@@ -549,6 +552,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
 
   Future<void> _record() async {
     FocusScope.of(context).unfocus();
+    if (!await requireAccount(context, ref, 'Enregistrer ta voix')) return;
+    if (!mounted) return;
     final result = await showDialog<PendingMedia>(
       context: context,
       barrierDismissible: false,

@@ -44,9 +44,8 @@ Future<void> main() async {
     await Push.init();
   }
 
-  // Seule la connexion Google ouvre un livre : une ancienne session invitée est fermée.
+  // Une session ouverte (Google, e-mail ou mode démo) retrouve son livre.
   final api = RmthApi(Supabase.instance.client);
-  await api.dropGuestSession();
   _reportCrashes(api);
   final onboarded = (prefs.getBool('onboardingDone') ?? false) && api.isSignedIn;
   appRouter = createRouter(initialLocation: onboarded ? '/accueil' : '/bienvenue');
