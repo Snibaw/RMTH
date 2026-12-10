@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/router/navigation.dart';
-import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/library.dart';
@@ -16,7 +15,6 @@ import '../../state/providers.dart';
 import '../widgets/chapter_icon.dart';
 import '../widgets/ambiance.dart';
 import '../widgets/avatars.dart';
-import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/family_features.dart';
 import '../widgets/memory_card.dart';

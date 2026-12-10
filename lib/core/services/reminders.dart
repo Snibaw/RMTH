@@ -42,7 +42,7 @@ abstract final class Reminders {
     android: AndroidNotificationDetails(
       'souvenir_du_jour_clochette',
       'Rappel quotidien',
-      channelDescription: 'Le petit rappel pour écrire le souvenir du jour.',
+      channelDescription: 'Le petit rappel pour écrire la question de la semaine.',
       // La clochette du livre plutôt que le son du téléphone (nouveau canal : le son d'un canal
       // Android ne peut plus changer une fois créé).
       sound: RawResourceAndroidNotificationSound('chime'),
@@ -115,13 +115,14 @@ abstract final class Reminders {
   }
 
   /// Rappel quotidien : une notification par jour pour les prochains jours, à l'heure choisie.
-  /// Celle d'aujourd'hui est sautée si le souvenir du jour est déjà écrit. Reprogrammé à chaque
-  /// ouverture et à chaque page écrite, donc on ne reçoit jamais de rappel inutile.
+  /// Une fois la question de la semaine écrite, plus de rappel jusqu'à la suivante ([nextWeek]).
+  /// Reprogrammé à chaque ouverture et à chaque page écrite, donc on ne reçoit jamais de rappel inutile.
   static Future<void> scheduleDaily(
     AppSettings settings, {
     required bool todayWritten,
     String? question,
     DateTime? lastWritten,
+    DateTime? nextWeek,
   }) async {
     if (!_ready) return;
     for (var i = 0; i < _daysAhead; i++) {
@@ -133,14 +134,16 @@ abstract final class Reminders {
       final day = now.add(Duration(days: i));
       final at = tz.TZDateTime(tz.local, day.year, day.month, day.day, settings.reminderHour, settings.reminderMinute);
       if (!at.isAfter(now)) continue;
-      if (i == 0 && todayWritten) continue;
+      if (todayWritten && (i == 0 || (nextWeek != null && at.isBefore(nextWeek)))) continue;
+      final thisWeek = nextWeek == null || at.isBefore(nextWeek);
       await _plugin.zonedSchedule(
         id: _dailyBase + i,
         scheduledDate: at,
         notificationDetails: _dailyDetails,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        title: 'Ton souvenir du jour t\'attend',
-        body: (i == 0 ? question : null) ?? 'Une petite question t\'attend sur ton post-it. Quelques lignes suffisent.',
+        title: thisWeek && !todayWritten ? 'La question de la semaine t\'attend' : 'Une nouvelle question t\'attend',
+        body: (thisWeek && !todayWritten ? question : null) ??
+            'La question de la semaine t\'attend sur ton post-it. Quelques lignes suffisent.',
         payload: '/accueil',
       );
     }

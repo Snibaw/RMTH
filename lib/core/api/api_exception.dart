@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 enum ApiErrorKind { network, server, rejected, cancelled }
 
 class ApiException implements Exception {
@@ -39,3 +41,9 @@ class ApiException implements Exception {
 
 String describeError(Object error) =>
     error is ApiException ? error.userMessage : 'Une erreur inattendue est survenue.';
+
+/// Message renvoyé par le serveur à un compte banni (voir la migration « semaine_propositions_bannis »).
+const bannedMarker = 'COMPTE_BANNI';
+
+/// Passe à vrai dès qu'une requête est refusée parce que le compte est banni.
+final accountBanned = ValueNotifier<bool>(false);

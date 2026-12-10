@@ -2,10 +2,9 @@ part of '../home_screen.dart';
 
 // Le petit mot du jour qu'on décolle, et sa pliure.
 
-/// La question du jour, sur un post-it jaune pâle scotché en haut, écrit à la main.
-/// Il se soulève quand on le touche ; une fois la page écrite, il se replie en bandeau, avec un
-/// compte à rebours jusqu'au prochain souvenir et ce que la famille a répondu.
-/// On peut en tirer un autre (quelques fois par jour) ou le passer (« pas aujourd'hui »).
+/// La question de la semaine (la même pour tout le monde), sur un post-it jaune pâle scotché en
+/// haut, écrit à la main. Il se soulève quand on le touche ; une fois la page écrite, il se replie
+/// en bandeau, avec le temps restant jusqu'à la prochaine et ce que la famille a répondu.
 class _DailyNote extends ConsumerStatefulWidget {
   const _DailyNote();
 
@@ -22,8 +21,6 @@ class _DailyNoteState extends ConsumerState<_DailyNote> with TickerProviderState
   /// Soulèvement du coin quand on touche le post-it.
   late final AnimationController _peel = AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
 
-  /// Post-it qu'on arrache quand on tire une autre question.
-  late final AnimationController _tear = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
 
   @override
   void initState() {
@@ -37,7 +34,6 @@ class _DailyNoteState extends ConsumerState<_DailyNote> with TickerProviderState
   void dispose() {
     _ticker?.cancel();
     _peel.dispose();
-    _tear.dispose();
     super.dispose();
   }
 
@@ -46,40 +42,13 @@ class _DailyNoteState extends ConsumerState<_DailyNote> with TickerProviderState
     _peel.forward(from: 0).then((_) => _peel.reverse());
   }
 
-  Future<void> _replace(Question? Function() action, {required String failure}) async {
-    BookFeedback.play(BookSound.page);
-    if (BookMotion.full) await _tear.forward(from: 0);
-    final next = action();
-    if (next == null) showBookToast(failure);
-    if (mounted) {
-      setState(() {});
-      _tear.value = 0;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final library = ref.watch(libraryProvider).valueOrNull;
     final pick = ref.watch(dailyPickProvider).valueOrNull;
     if (library == null) return const SizedBox.shrink();
 
-    if (pick == null) {
-      return PaperSheet(
-        child: Column(
-          children: [
-            const WaxSeal(size: 44, child: Icon(Icons.auto_awesome, color: BookColors.paperLight)),
-            const SizedBox(height: 10),
-            Text('Ton livre est complet', style: BookText.heading()),
-            const SizedBox(height: 4),
-            Text(
-              'Tu as répondu à toutes les questions. Il ne reste qu\'à relire les pages de ta famille.',
-              textAlign: TextAlign.center,
-              style: BookText.caption(size: 15),
-            ),
-          ],
-        ),
-      );
-    }
+    if (pick == null) return const SizedBox.shrink();
 
     final question = pick.question;
     final written = pick.written;
@@ -87,23 +56,25 @@ class _DailyNoteState extends ConsumerState<_DailyNote> with TickerProviderState
     final category = library.categoryOf(question);
     // Déjà écrit : le post-it reste plié ; le toucher ouvre directement la page.
     final collapsed = written;
-    final actions = ref.read(dailyActionsProvider);
 
     final now = DateTime.now();
-    final midnight = DateTime(now.year, now.month, now.day + 1);
-    final left = midnight.difference(now);
-    final countdown = left.inHours >= 1 ? '${left.inHours} h' : '${left.inMinutes.clamp(1, 59)} min';
+    final left = pick.nextWeek.difference(now);
+    final countdown = left.inDays >= 1
+        ? '${left.inDays} j'
+        : left.inHours >= 1
+            ? '${left.inHours} h'
+            : '${left.inMinutes.clamp(1, 59)} min';
 
     final header = Row(
       children: [
         Expanded(
           child: Text(
-            written ? 'Souvenir du jour  ·  écrit' : 'Souvenir du jour',
+            written ? 'Question de la semaine  ·  écrite' : 'Question de la semaine',
             style: BookText.hand(size: 20, color: _handInk.withValues(alpha: 0.75)),
           ),
         ),
         if (written) ...[
-          Text('prochain dans $countdown', style: BookText.hand(size: 17, color: _handInk.withValues(alpha: 0.5))),
+          Text('prochaine dans $countdown', style: BookText.hand(size: 17, color: _handInk.withValues(alpha: 0.5))),
           Icon(Icons.chevron_right_rounded, color: _handInk.withValues(alpha: 0.6)),
         ] else if (category != null)
           Flexible(
@@ -156,42 +127,20 @@ class _DailyNoteState extends ConsumerState<_DailyNote> with TickerProviderState
                     ),
                 ],
               ),
-              if (!written)
-                Wrap(
-                  spacing: 4,
-                  children: [
-                    TextButton.icon(
-                      onPressed: pick.drawsLeft > 0
-                          ? () => _replace(actions.drawAnother, failure: 'Plus d\'autre question pour aujourd\'hui.')
-                          : null,
-                      style: smallButton,
-                      icon: const Icon(Icons.casino_outlined, size: 16),
-                      label: Text(pick.drawsLeft > 0 ? 'Une autre (${pick.drawsLeft})' : 'Plus de tirage aujourd\'hui'),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _replace(actions.skipToday, failure: 'Aucune autre question à proposer.'),
-                      style: smallButton,
-                      icon: const Icon(Icons.bedtime_outlined, size: 16),
-                      label: const Text('Pas aujourd\'hui'),
-                    ),
-                  ],
-                ),
             ],
           );
 
     final note = AnimatedBuilder(
-      animation: Listenable.merge([_peel, _tear]),
+      animation: _peel,
       builder: (context, child) {
         final peel = Curves.easeOut.transform(_peel.value);
-        final tear = Curves.easeInCubic.transform(_tear.value);
         return Transform(
           alignment: Alignment.topCenter,
           transform: Matrix4.identity()
             ..setEntry(3, 2, 0.0015)
-            ..translateByDouble(tear * 60, tear * -40, 0, 1)
-            ..rotateZ(-0.012 + tear * 0.35)
+            ..rotateZ(-0.012)
             ..rotateX(-peel * 0.18),
-          child: Opacity(opacity: 1 - tear, child: child),
+          child: child,
         );
       },
       child: Stack(

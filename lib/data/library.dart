@@ -3,7 +3,7 @@ import 'dart:ui' show Color;
 import 'models/models.dart';
 
 /// Vue agrégée du « livre » : catalogue, réponses visibles, familles et lecteur courant.
-/// Toutes les règles métier (pages, progression, question du jour…) sont ici.
+/// Toutes les règles métier (pages, progression…) sont ici.
 class Library {
   Library({
     required List<Category> categories,
@@ -14,19 +14,19 @@ class Library {
     List<Question> customQuestions = const [],
     this.skipped = const {},
   })  : _allCategories = categories,
-        _customQuestions = customQuestions,
-        categories = List.unmodifiable([
-          // Toutes les questions pour tout le monde : plus de packs ni de profil de questions.
-          ...categories,
-          if (customQuestions.any((q) => q.targetId == me.id))
-            const Category(id: Category.customId, title: 'Questions sur mesure', color: Color(0xFFB0643C)),
-        ]) {
+        _customQuestions = customQuestions {
+    final allCategories = [
+      // Toutes les questions pour tout le monde : plus de packs ni de profil de questions.
+      ...categories,
+      if (customQuestions.any((q) => q.targetId == me.id))
+        const Category(id: Category.customId, title: 'Questions sur mesure', color: Color(0xFFB0643C)),
+    ];
     for (final category in _allCategories) {
       _categoriesById[category.id] = category;
     }
     _categoriesById[Category.customId] =
         const Category(id: Category.customId, title: 'Questions sur mesure', color: Color(0xFFB0643C));
-    for (final category in this.categories) {
+    for (final category in allCategories) {
       _questionsByCategory[category.id] = [];
     }
     for (final question in [...questions, ...customQuestions]) {
@@ -34,8 +34,15 @@ class Library {
       if (!question.isCustom && !_categoriesById.containsKey(question.categoryId)) continue;
       _questionsById[question.id] = question;
       if (question.isCustom && question.targetId != me.id) continue;
+      // La question de la semaine ne rejoint son chapitre que le lendemain de sa publication.
+      if (!question.isListed) continue;
       _questionsByCategory[question.categoryId]?.add(question);
     }
+    // Un chapitre sans question (« Questions de la semaine » au début) n'apparaît pas.
+    this.categories = List.unmodifiable([
+      for (final c in allCategories)
+        if (_questionsByCategory[c.id]!.isNotEmpty) c,
+    ]);
     // L'ordre des pages suit l'ordre des chapitres, puis celui des questions.
     this.questions = [for (final c in this.categories) ..._questionsByCategory[c.id]!];
     for (var i = 0; i < this.questions.length; i++) {
@@ -99,15 +106,6 @@ class Library {
     return map;
   }
 
-  /// Une question du catalogue choisie pour la semaine, la même pour toute la famille.
-  Question? weeklyQuestion(int familyId, DateTime now) {
-    final pool = questions.where((q) => !q.isCustom).toList();
-    if (pool.isEmpty) return null;
-    final monday = DateTime.utc(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
-    final week = monday.millisecondsSinceEpoch ~/ (Duration.millisecondsPerDay * 7);
-    return pool[(week * 7919 + familyId * 104729) % pool.length];
-  }
-
   /// Anniversaires des proches dans les [days] prochains jours : (personne, date, jours restants).
   List<(Person, DateTime, int)> upcomingBirthdays(DateTime now, {int days = 30}) {
     final today = DateTime(now.year, now.month, now.day);
@@ -124,7 +122,7 @@ class Library {
     return result;
   }
 
-  final List<Category> categories;
+  late final List<Category> categories;
   late final List<Question> questions;
   late final List<Answer> answers;
   final List<Family> families;
@@ -190,14 +188,6 @@ class Library {
       for (final a in answersFor(questionId))
         if (seen.add(a.userId)) person(a.userId),
     ];
-  }
-
-  /// Une question non écrite par le lecteur, stable pour toute la journée.
-  Question? dailyQuestion(DateTime now) {
-    final unwritten = questions.where((q) => !isDoneByMe(q.id)).toList();
-    if (unwritten.isEmpty) return null;
-    final day = DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
-    return unwritten[day % unwritten.length];
   }
 
   List<Answer> latestAnswers({UserId? userId, int? familyId, int limit = 20}) {
