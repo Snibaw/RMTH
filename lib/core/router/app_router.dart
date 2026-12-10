@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -19,6 +20,7 @@ import '../../ui/screens/scan_screen.dart';
 import '../../ui/screens/settings_screen.dart';
 import '../../ui/screens/shell_screen.dart';
 import '../../ui/screens/write_screen.dart';
+import '../../ui/widgets/gamification.dart' show ScrollRoll;
 import 'keys.dart';
 import 'page_turn.dart';
 import 'routes.dart';
@@ -145,8 +147,11 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       pageBuilder: (context, state) => pageTurnPage(
         state,
         WriteScreen(questionId: _id(state, 'questionId')),
-        // On quitte l'écriture (et son bilan) d'une page tournée plus vive.
-        reverseMs: 420,
+        // Depuis le bilan, l'écriture (et son bilan) s'enroule vers le haut comme un parchemin.
+        reverseMs: 480,
+        reverseOverride: (animation, child) => WriteScreen.rollOut
+            ? ScrollRoll(progress: Curves.easeInOut.transform(animation.value), child: child)
+            : PageTurnSound(animation: animation, child: PageTurnTransition(animation: animation, child: child)),
       ),
     ),
   ],

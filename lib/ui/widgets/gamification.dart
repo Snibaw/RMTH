@@ -186,7 +186,8 @@ class _PostItTipState extends ConsumerState<PostItTip> {
           decoration: BoxDecoration(
             color: const Color(0xFFF8E3A3),
             boxShadow: [
-              BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.22), blurRadius: 10, offset: const Offset(0, 5)),
+              BoxShadow(
+                  color: BookColors.leatherDark.withValues(alpha: 0.22), blurRadius: 10, offset: const Offset(0, 5)),
             ],
           ),
           child: Column(
@@ -386,8 +387,7 @@ class _WeekMarks extends StatelessWidget {
                       _letters[i],
                       textAlign: TextAlign.center,
                       textScaler: TextScaler.noScaling,
-                      style: BookText.label(
-                          size: 9.5, color: written || saved ? Colors.white : BookColors.inkFaint),
+                      style: BookText.label(size: 9.5, color: written || saved ? Colors.white : BookColors.inkFaint),
                     ),
                   ),
                 ),
@@ -480,13 +480,15 @@ class _CandlePainter extends CustomPainter {
     canvas.drawRect(
       body,
       Paint()
-        ..shader = const LinearGradient(colors: [Color(0xFFF6ECD8), Color(0xFFFBF7EE), Color(0xFFE2D3B6)])
-            .createShader(body),
+        ..shader =
+            const LinearGradient(colors: [Color(0xFFF6ECD8), Color(0xFFFBF7EE), Color(0xFFE2D3B6)]).createShader(body),
     );
     canvas.drawOval(Rect.fromCenter(center: Offset(cx, bodyTop), width: bodyW, height: h * 0.04),
         Paint()..color = const Color(0xFFFFF8EA));
     // Mèche
-    canvas.drawLine(Offset(cx, bodyTop), Offset(cx, bodyTop - h * 0.05),
+    canvas.drawLine(
+        Offset(cx, bodyTop),
+        Offset(cx, bodyTop - h * 0.05),
         Paint()
           ..color = BookColors.ink
           ..strokeWidth = 1.6);
@@ -507,7 +509,8 @@ class _CandlePainter extends CustomPainter {
       return Path()
         ..moveTo(base.dx + sway, base.dy - fh)
         ..cubicTo(base.dx + fw * 0.6, base.dy - fh * 0.55, base.dx + fw, base.dy - fh * 0.2, base.dx, base.dy)
-        ..cubicTo(base.dx - fw, base.dy - fh * 0.2, base.dx - fw * 0.6, base.dy - fh * 0.55, base.dx + sway, base.dy - fh);
+        ..cubicTo(
+            base.dx - fw, base.dy - fh * 0.2, base.dx - fw * 0.6, base.dy - fh * 0.55, base.dx + sway, base.dy - fh);
     }
 
     canvas.drawPath(drop(1), Paint()..color = const Color(0xFFF4A77E));
@@ -557,6 +560,82 @@ class SaveSummaryData {
   final int lengthRank;
   final bool newPage;
   final List<StampInfo> newStamps;
+}
+
+/// Le parchemin qui se déroule vers le bas ([progress] de 0 à 1), avec son rouleau de bois au bord.
+/// À l'envers, il s'enroule vers le haut.
+class ScrollRoll extends StatelessWidget {
+  const ScrollRoll({super.key, required this.progress, required this.child});
+
+  final double progress;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = progress.clamp(0.0, 1.0);
+    // Toujours le même arbre (le contenu garde son état) : déroulé, le rouleau disparaît.
+    final rolled = p < 0.999;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final h = constraints.maxHeight;
+        const roller = 26.0;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ClipRect(
+              child: Align(alignment: Alignment.topCenter, heightFactor: math.max(p, 0.0001), child: child),
+            ),
+            if (rolled) ...[
+              // Ombre portée du papier sur la page du dessous.
+              Positioned(
+                left: 0,
+                right: 0,
+                top: h * p,
+                height: 18,
+                child: const IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x40000000), Color(0x00000000)],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // Le rouleau : il grossit un peu tant qu'il reste du papier enroulé.
+              Positioned(
+                left: -4,
+                right: -4,
+                top: h * p - roller / 2,
+                height: roller + 10 * (1 - p),
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(roller),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFE9DCC2), Color(0xFFFBF7EE), Color(0xFFD9C8A8), Color(0xFFB59B76)],
+                        stops: [0, 0.35, 0.75, 1],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                            color: BookColors.leatherDark.withValues(alpha: 0.3),
+                            blurRadius: 6,
+                            offset: const Offset(0, 3)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
 }
 
 /// Le bilan, posé par-dessus la page d'écriture : un cachet de la poste tamponne les mots,
@@ -701,10 +780,8 @@ class _SaveSummaryState extends State<SaveSummaryView> with SingleTickerProvider
                           trailing: next == null ? '${d.pagesAfter} pages' : '${d.pagesAfter} / ${next.$1} pages',
                           value: next == null
                               ? 1
-                              : _lerp(
-                                  rankUp ? 0 : WriterRank.progressFor(d.pagesBefore),
-                                  WriterRank.progressFor(d.pagesAfter),
-                                  gauge2),
+                              : _lerp(rankUp ? 0 : WriterRank.progressFor(d.pagesBefore),
+                                  WriterRank.progressFor(d.pagesAfter), gauge2),
                           color: const Color(0xFF86BDEB),
                           note: rankUp
                               ? 'Nouveau rang : une dorure de plus sur ton livre !'
@@ -718,9 +795,8 @@ class _SaveSummaryState extends State<SaveSummaryView> with SingleTickerProvider
                           t: row3,
                           child: Wrap(
                             children: [
-                              _Chip(d.lengthRank == 1
-                                  ? 'Ta plus longue page !'
-                                  : 'Ta ${d.lengthRank}e plus longue page'),
+                              _Chip(
+                                  d.lengthRank == 1 ? 'Ta plus longue page !' : 'Ta ${d.lengthRank}e plus longue page'),
                             ],
                           ),
                         ),
@@ -971,7 +1047,20 @@ class Postmark extends StatelessWidget {
   final double size;
 
   static const ink = Color(0xFF6F92B8);
-  static const _months = ['JANV.', 'FÉVR.', 'MARS', 'AVR.', 'MAI', 'JUIN', 'JUIL.', 'AOÛT', 'SEPT.', 'OCT.', 'NOV.', 'DÉC.'];
+  static const _months = [
+    'JANV.',
+    'FÉVR.',
+    'MARS',
+    'AVR.',
+    'MAI',
+    'JUIN',
+    'JUIL.',
+    'AOÛT',
+    'SEPT.',
+    'OCT.',
+    'NOV.',
+    'DÉC.'
+  ];
 
   @override
   Widget build(BuildContext context) {

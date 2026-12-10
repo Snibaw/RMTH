@@ -17,7 +17,6 @@ import '../../data/rmth_api.dart' show MediaSpace;
 import '../../data/models/models.dart';
 import '../widgets/book_rows.dart';
 import '../widgets/gamification.dart';
-import '../../core/router/page_turn.dart' show PageTurnTransition;
 import '../widgets/stamps.dart';
 import '../widgets/media.dart';
 import '../widgets/page_details.dart';
@@ -56,6 +55,10 @@ class WriteScreen extends ConsumerStatefulWidget {
   const WriteScreen({super.key, required this.questionId});
 
   final int questionId;
+
+  /// Vrai quand on quitte l'écriture depuis le bilan : la page s'enroule vers le haut
+  /// (lu par la transition de la route, voir app_router.dart).
+  static bool rollOut = false;
 
   @override
   ConsumerState<WriteScreen> createState() => _WriteScreenState();
@@ -97,9 +100,11 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   (int, StreakInfo)? _candle;
   Completer<void>? _candleDone;
   late final AnimationController _summaryIn =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
-  late final AnimationController _candleIn =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+
+  /// Le bilan s'enroule vers le haut pour découvrir la bougie (1 → 0).
+  late final AnimationController _summaryOut =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 450), value: 1);
 
   /// Cachet de cire qui descend sur la page à l'enregistrement.
   late final AnimationController _seal = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
@@ -114,6 +119,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   @override
   void initState() {
     super.initState();
+    WriteScreen.rollOut = false;
     _controller.addListener(_onChanged);
   }
 
@@ -127,7 +133,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     _eraser.dispose();
     _tear.dispose();
     _summaryIn.dispose();
-    _candleIn.dispose();
+    _summaryOut.dispose();
     super.dispose();
   }
 
@@ -440,18 +446,22 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
         FocusScope.of(context).unfocus();
         _summaryDone = Completer<void>();
         setState(() => _summary = _summaryOf(library, after, text, voice, existing == null));
-        BookFeedback.pageTurn();
+        BookFeedback.play(BookSound.paper);
         await _summaryIn.forward(from: 0);
         await _summaryDone!.future;
         if (!mounted) return;
         if (_candle != null) {
+          // Le bilan s'enroule et découvre la bougie, déjà posée dessous.
           _candleDone = Completer<void>();
           setState(() {});
-          BookFeedback.pageTurn();
-          await _candleIn.forward(from: 0);
+          BookFeedback.play(BookSound.paper);
+          await _summaryOut.reverse(from: 1);
           await _candleDone!.future;
           if (!mounted) return;
         }
+        // Et on quitte l'écriture : tout s'enroule vers le haut d'un seul geste.
+        WriteScreen.rollOut = true;
+        BookFeedback.play(BookSound.paper);
       } else if (!deleting && !BookMotion.none) {
         BookFeedback.play(BookSound.stamp);
         _seal.forward(from: 0);
@@ -515,12 +525,6 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
 
   static void _complete(Completer<void>? c) {
     if (c != null && !c.isCompleted) c.complete();
-  }
-
-  /// La page d'écriture se tourne (vite) pour découvrir le bilan, puis la bougie.
-  Widget _turnIn(AnimationController animation, Widget child) {
-    if (BookMotion.full) return PageTurnTransition(animation: animation, child: child);
-    return FadeTransition(opacity: animation, child: child);
   }
 
   /// Une page en attente d'envoi est remplacée par celle qu'on vient d'enregistrer (ou effacée).
@@ -913,18 +917,25 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                 ),
               ),
               Positioned.fill(child: IgnorePointer(child: _SealStamp(animation: _seal, color: color))),
-              if (_summary != null)
-                Positioned.fill(
-                  child: _turnIn(
-                    _summaryIn,
-                    SaveSummaryView(data: _summary!, onDone: () => _complete(_summaryDone)),
-                  ),
-                ),
               if (_candle != null && _candleDone != null)
                 Positioned.fill(
-                  child: _turnIn(
-                    _candleIn,
-                    CandleGrowthView(from: _candle!.$1, info: _candle!.$2, onDone: () => _complete(_candleDone)),
+                  child: CandleGrowthView(from: _candle!.$1, info: _candle!.$2, onDone: () => _complete(_candleDone)),
+                ),
+              if (_summary != null)
+                Positioned.fill(
+                  child: AnimatedBuilder(
+                    animation: Listenable.merge([_summaryIn, _summaryOut]),
+                    builder: (context, child) => Offstage(
+                      offstage: _summaryOut.value <= 0.001,
+                      child: ScrollRoll(
+                            progress: BookMotion.none
+                                ? 1
+                                : Curves.easeOutCubic.transform(_summaryIn.value) *
+                                    Curves.easeInOut.transform(_summaryOut.value),
+                            child: child!,
+                          ),
+                    ),
+                    child: SaveSummaryView(data: _summary!, onDone: () => _complete(_summaryDone)),
                   ),
                 ),
             ],
