@@ -19,6 +19,7 @@ import '../widgets/book_page.dart';
 import '../widgets/family_features.dart';
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
+import '../widgets/gamification.dart';
 import '../../core/router/routes.dart';
 
 part 'family_detail_screen/family_parts.dart';
@@ -33,6 +34,18 @@ class FamilyDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
+  int? _shelfFrom;
+
+  /// Pages de son volume au dernier passage : le livre s'épaissit sous nos yeux s'il a grandi depuis.
+  int _myShelfFrom(Library library) {
+    if (_shelfFrom != null) return _shelfFrom!;
+    final store = ref.read(localStoreProvider);
+    final mine = library.myPagesCount;
+    final last = store.shelfPagesShown;
+    store.shelfPagesShown = mine;
+    return _shelfFrom = last < 0 ? mine : math.min(last, mine);
+  }
+
   /// Auteur dont on affiche les souvenirs (null = toute la famille).
   UserId? _author;
   int _limit = 20;
@@ -253,10 +266,16 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
             _AuthorsStrip(
               family: family,
               library: library,
+              myPagesFrom: _myShelfFrom(library),
               selected: _author,
               // Toucher le livre d'un proche ouvre son profil (et de là, tous ses souvenirs).
               onSelect: (id) => context.openReader(id),
               onInvite: () => _invite(family),
+            ),
+            const PostItTip(
+              id: 'shelf',
+              text: 'Plus tu écris de pages, plus ton livre s\'épaissit sur l\'étagère. '
+                  'Chaque dorure sur la tranche, c\'est un nouveau rang d\'écrivain.',
             ),
             Align(
               alignment: Alignment.centerRight,

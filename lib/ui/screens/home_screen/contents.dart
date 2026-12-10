@@ -136,6 +136,8 @@ class TableOfContentsEntry extends StatelessWidget {
               children: [
                 card,
                 Positioned(top: -3, right: 70, child: Transform.rotate(angle: 0, child: const _GoldRibbon())),
+                // Le sceau doré du chapitre terminé, posé sur le bord de la carte.
+                const Positioned(left: -10, top: -10, child: GoldChapterSeal(size: 32)),
               ],
             )
           : card,
