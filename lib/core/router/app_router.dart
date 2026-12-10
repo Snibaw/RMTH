@@ -145,6 +145,8 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       pageBuilder: (context, state) => pageTurnPage(
         state,
         WriteScreen(questionId: _id(state, 'questionId')),
+        // On quitte l'écriture (et son bilan) d'une page tournée plus vive.
+        reverseMs: 420,
       ),
     ),
   ],

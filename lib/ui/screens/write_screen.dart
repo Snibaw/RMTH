@@ -17,6 +17,7 @@ import '../../data/rmth_api.dart' show MediaSpace;
 import '../../data/models/models.dart';
 import '../widgets/book_rows.dart';
 import '../widgets/gamification.dart';
+import '../../core/router/page_turn.dart' show PageTurnTransition;
 import '../widgets/stamps.dart';
 import '../widgets/media.dart';
 import '../widgets/page_details.dart';
@@ -89,6 +90,17 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   bool _showDetails = false;
   final List<PendingMedia> _pendingMedia = [];
 
+  /// Le bilan (puis la bougie, à la première page du jour) tourne par-dessus la page d'écriture ;
+  /// on quitte ensuite l'écriture d'une seule page tournée.
+  SaveSummaryData? _summary;
+  Completer<void>? _summaryDone;
+  (int, StreakInfo)? _candle;
+  Completer<void>? _candleDone;
+  late final AnimationController _summaryIn =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
+  late final AnimationController _candleIn =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
+
   /// Cachet de cire qui descend sur la page à l'enregistrement.
   late final AnimationController _seal = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
@@ -114,6 +126,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     _seal.dispose();
     _eraser.dispose();
     _tear.dispose();
+    _summaryIn.dispose();
+    _candleIn.dispose();
     super.dispose();
   }
 
@@ -421,8 +435,23 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       if (!deleting && !queued) {
         // Le bilan de la page : cachet de la poste, chapitre, rang d'écrivain, nouveau timbre.
         final after = ref.read(libraryProvider).valueOrNull ?? library;
-        await showSaveSummary(context, _summaryOf(library, after, text, voice, existing == null));
+        _candle = _candleGrowth(library, after);
+        if (_candle != null) ref.read(localStoreProvider).candleShown = _candle!.$2.days;
+        FocusScope.of(context).unfocus();
+        _summaryDone = Completer<void>();
+        setState(() => _summary = _summaryOf(library, after, text, voice, existing == null));
+        BookFeedback.pageTurn();
+        await _summaryIn.forward(from: 0);
+        await _summaryDone!.future;
         if (!mounted) return;
+        if (_candle != null) {
+          _candleDone = Completer<void>();
+          setState(() {});
+          BookFeedback.pageTurn();
+          await _candleIn.forward(from: 0);
+          await _candleDone!.future;
+          if (!mounted) return;
+        }
       } else if (!deleting && !BookMotion.none) {
         BookFeedback.play(BookSound.stamp);
         _seal.forward(from: 0);
@@ -435,6 +464,18 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     } else {
       setState(() => _saving = false);
     }
+  }
+
+  /// Première page du jour : la série a grandi. Renvoie (jours avant, série après), sinon null.
+  (int, StreakInfo)? _candleGrowth(Library before, Library after) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final was = before.streakInfoOf(before.me.id, now);
+    if (was.written.contains(today)) return null;
+    var info = after.streakInfoOf(after.me.id, now);
+    // Bibliothèque pas encore rechargée : on ajoute nous-mêmes la page d'aujourd'hui.
+    if (!info.written.contains(today)) info = StreakInfo(was.days + 1, was.saved, {...was.written, today});
+    return info.days > was.days ? (was.days, info) : null;
   }
 
   SaveSummaryData _summaryOf(Library before, Library after, String text, bool voice, bool newPage) {
@@ -470,6 +511,16 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       newPage: newPage,
       newStamps: stamps,
     );
+  }
+
+  static void _complete(Completer<void>? c) {
+    if (c != null && !c.isCompleted) c.complete();
+  }
+
+  /// La page d'écriture se tourne (vite) pour découvrir le bilan, puis la bougie.
+  Widget _turnIn(AnimationController animation, Widget child) {
+    if (BookMotion.full) return PageTurnTransition(animation: animation, child: child);
+    return FadeTransition(opacity: animation, child: child);
   }
 
   /// Une page en attente d'envoi est remplacée par celle qu'on vient d'enregistrer (ou effacée).
@@ -637,7 +688,11 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     return PopScope(
       canPop: _allowPop || (!_dirty && !_saving),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_saving) _close();
+        if (didPop) return;
+        // Retour pendant le bilan ou la bougie : comme « Continuer ».
+        if (_candleDone != null && !_candleDone!.isCompleted) return _complete(_candleDone);
+        if (_summaryDone != null && !_summaryDone!.isCompleted) return _complete(_summaryDone);
+        if (!_saving) _close();
       },
       child: Scaffold(
         backgroundColor: BookColors.paper,
@@ -858,6 +913,20 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                 ),
               ),
               Positioned.fill(child: IgnorePointer(child: _SealStamp(animation: _seal, color: color))),
+              if (_summary != null)
+                Positioned.fill(
+                  child: _turnIn(
+                    _summaryIn,
+                    SaveSummaryView(data: _summary!, onDone: () => _complete(_summaryDone)),
+                  ),
+                ),
+              if (_candle != null && _candleDone != null)
+                Positioned.fill(
+                  child: _turnIn(
+                    _candleIn,
+                    CandleGrowthView(from: _candle!.$1, info: _candle!.$2, onDone: () => _complete(_candleDone)),
+                  ),
+                ),
             ],
           ),
         ),
