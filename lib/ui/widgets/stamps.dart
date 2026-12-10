@@ -17,23 +17,58 @@ class StampInfo {
   final bool earned;
 }
 
+/// Les trois encres des timbres : sépia pour les premiers pas, bleue, puis dorée pour les plus durs.
+abstract final class StampInk {
+  static const sepia = Color(0xFFA9805E);
+  static const blue = Color(0xFF5D84B0);
+  static const gold = Color(0xFFC3936A);
+  static const weekly = BookColors.seal;
+
+  static String nameOf(Color c) => c == gold ? 'Timbre doré !' : c == blue ? 'Timbre à l\'encre bleue' : 'Nouveau timbre';
+}
+
 List<StampInfo> stampsFor(Library library) {
   final me = library.me.id;
   final pages = library.myPagesCount;
   final streak = library.streakOf(me, DateTime.now());
-  final anyChapter = library.categories.any((c) => library.isChapterComplete(c.id));
+  final chapters = library.categories.where((c) => library.isChapterComplete(c.id)).length;
   final words = library.wordsWrittenBy(me);
   return [
-    StampInfo('first', Icons.edit_rounded, 'Premier souvenir', BookColors.terracotta, pages >= 1),
-    StampInfo('ten', Icons.menu_book_rounded, '10 pages', BookColors.sage, pages >= 10),
-    StampInfo('chapter', Icons.workspace_premium_outlined, 'Chapitre terminé', BookColors.gold, anyChapter),
-    StampInfo('week', Icons.local_fire_department_outlined, '7 jours d\'affilée', BookColors.seal, streak >= 7),
-    StampInfo('family', Icons.family_restroom_rounded, 'Une famille', BookColors.rose, library.families.isNotEmpty),
-    StampInfo('hundred', Icons.groups_2_outlined, '100 pages en famille', BookColors.slate, library.answers.length >= 100),
-    StampInfo('words', Icons.history_edu_rounded, '1 000 mots', BookColors.plum, words >= 1000),
-    StampInfo('half', Icons.auto_stories_rounded, 'La moitié du livre', BookColors.ochre, library.myProgress >= 0.5),
+    // Encre sépia
+    StampInfo('first', Icons.edit_rounded, 'Premier souvenir', StampInk.sepia, pages >= 1),
+    StampInfo('ten', Icons.menu_book_rounded, '10 pages', StampInk.sepia, pages >= 10),
+    StampInfo('three', Icons.local_fire_department_outlined, '3 jours d\'affilée', StampInk.sepia, streak >= 3),
+    StampInfo('family', Icons.family_restroom_rounded, 'Une famille', StampInk.sepia, library.families.isNotEmpty),
+    StampInfo('words', Icons.history_edu_rounded, '1 000 mots', StampInk.sepia, words >= 1000),
+    // Encre bleue
+    StampInfo('fifty', Icons.auto_stories_outlined, '50 pages', StampInk.blue, pages >= 50),
+    StampInfo('week', Icons.local_fire_department_rounded, '7 jours d\'affilée', StampInk.blue, streak >= 7),
+    StampInfo('chapter', Icons.workspace_premium_outlined, 'Chapitre terminé', StampInk.blue, chapters >= 1),
+    StampInfo('hundred', Icons.groups_2_outlined, '100 pages en famille', StampInk.blue, library.answers.length >= 100),
+    StampInfo('words5k', Icons.history_edu_rounded, '5 000 mots', StampInk.blue, words >= 5000),
+    // Encre dorée
+    StampInfo('p150', Icons.auto_stories_rounded, '150 pages', StampInk.gold, pages >= 150),
+    StampInfo('month', Icons.whatshot_rounded, '30 jours d\'affilée', StampInk.gold, streak >= 30),
+    StampInfo('chapters3', Icons.military_tech_outlined, '3 chapitres terminés', StampInk.gold, chapters >= 3),
+    StampInfo('half', Icons.import_contacts_rounded, 'La moitié du livre', StampInk.gold, library.myProgress >= 0.5),
+    StampInfo('words20k', Icons.draw_outlined, '20 000 mots', StampInk.gold, words >= 20000),
+    // Un timbre daté pour chaque question de la semaine à laquelle on a répondu
+    for (final q in library.weeklyQuestionsAnsweredBy(me))
+      StampInfo('weekly_${q.id}', Icons.event_note_rounded, 'Semaine du ${_weekLabel(q.availableFrom!)}', StampInk.weekly, true),
   ];
 }
+
+const _months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
+/// La question de la semaine a été posée le lundi d'avant son arrivée dans le chapitre.
+String _weekLabel(DateTime availableFrom) {
+  final d = DateTime(availableFrom.year, availableFrom.month, availableFrom.day - 7);
+  return '${d.day} ${_months[d.month - 1]}';
+}
+
+/// Timbres gagnés mais jamais tamponnés à l'écran.
+List<StampInfo> unseenStamps(Library library, Set<String> seen) =>
+    stampsFor(library).where((s) => s.earned && !seen.contains('stamp_${s.id}')).toList();
 
 /// Carnet de timbres : chaque badge gagné est un timbre postal ; les nouveaux sont tamponnés.
 class StampBook extends ConsumerStatefulWidget {
@@ -72,18 +107,20 @@ class _StampBookState extends ConsumerState<StampBook> {
       alignment: WrapAlignment.center,
       children: [
         for (var i = 0; i < stamps.length; i++)
-          _Stamp(info: stamps[i], fresh: _fresh.contains('stamp_${stamps[i].id}'), tilt: (i % 3 - 1) * 0.05),
+          PostageStamp(info: stamps[i], fresh: _fresh.contains('stamp_${stamps[i].id}'), tilt: (i % 3 - 1) * 0.05),
       ],
     );
   }
 }
 
-class _Stamp extends StatelessWidget {
-  const _Stamp({required this.info, required this.fresh, required this.tilt});
+/// Un timbre, avec ses dents. [scale] l'agrandit (timbre tamponné en grand).
+class PostageStamp extends StatelessWidget {
+  const PostageStamp({super.key, required this.info, this.fresh = false, this.tilt = 0, this.scale = 1});
 
   final StampInfo info;
   final bool fresh;
   final double tilt;
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
@@ -94,9 +131,9 @@ class _Stamp extends StatelessWidget {
         child: CustomPaint(
           painter: _PerforationPainter(),
           child: Container(
-            width: 74,
-            height: 88,
-            padding: const EdgeInsets.all(7),
+            width: 74 * scale,
+            height: 88 * scale,
+            padding: EdgeInsets.all(7 * scale),
             child: Container(
               decoration: BoxDecoration(
                 color: info.earned ? Color.lerp(info.color, Colors.white, 0.55) : BookColors.paperShade,
@@ -105,8 +142,8 @@ class _Stamp extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(info.earned ? info.icon : Icons.lock_outline_rounded, color: BookColors.deepen(info.color, 0.3), size: 24),
-                  const SizedBox(height: 4),
+                  Icon(info.earned ? info.icon : Icons.lock_outline_rounded, color: BookColors.deepen(info.color, 0.3), size: 24 * scale),
+                  SizedBox(height: 4 * scale),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 2),
                     child: Text(
@@ -114,7 +151,7 @@ class _Stamp extends StatelessWidget {
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       textScaler: TextScaler.noScaling,
-                      style: BookText.label(size: 8.5, color: BookColors.deepen(info.color, 0.45)).copyWith(letterSpacing: 0.2),
+                      style: BookText.label(size: 8.5 * scale, color: BookColors.deepen(info.color, 0.45)).copyWith(letterSpacing: 0.2),
                     ),
                   ),
                 ],

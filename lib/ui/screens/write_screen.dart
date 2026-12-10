@@ -16,6 +16,8 @@ import '../../data/library.dart';
 import '../../data/rmth_api.dart' show MediaSpace;
 import '../../data/models/models.dart';
 import '../widgets/book_rows.dart';
+import '../widgets/gamification.dart';
+import '../widgets/stamps.dart';
 import '../widgets/media.dart';
 import '../widgets/page_details.dart';
 import '../../state/local_store.dart';
@@ -177,18 +179,21 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
 
   void _celebrateMilestones() {
     final words = wordCount(_controller.text);
-    for (final milestone in const [300, 100, 50]) {
+    // Les paliers du marque-page : un sceau de cire se pose à 50 et 100 mots, le ruban est doré à 150.
+    for (final milestone in const [WordRibbon.goal, 100, 50]) {
       if (words >= milestone && _lastMilestone < milestone) {
         _lastMilestone = milestone;
         BookFeedback.light();
+        BookFeedback.play(milestone == WordRibbon.goal ? BookSound.chime : BookSound.wax);
         showBookToast(switch (milestone) {
           50 => '50 mots : le souvenir prend forme.',
           100 => '100 mots, quelle belle page !',
-          _ => '300 mots : un vrai chapitre de vie.',
+          _ => '150 mots : ta page est complète, bravo !',
         });
         return;
       }
     }
+    if (words < 50) _lastMilestone = 0;
   }
 
   void _initFrom(Library library) {
@@ -226,7 +231,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     }
     final text = draft != null && draft.text.trim() != _initialText.trim() ? draft.text : _initialText;
     _restoredDraft = text != _initialText;
-    _lastMilestone = [300, 100, 50].firstWhere((m) => wordCount(text) >= m, orElse: () => 0);
+    _lastMilestone = [WordRibbon.goal, 100, 50].firstWhere((m) => wordCount(text) >= m, orElse: () => 0);
     _controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
     _dirty = _restoredDraft;
   }
@@ -413,7 +418,12 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
         _clearDrafts();
         _forgetOutbox();
       }
-      if (!deleting && !BookMotion.none) {
+      if (!deleting && !queued) {
+        // Le bilan de la page : cachet de la poste, chapitre, rang d'écrivain, nouveau timbre.
+        final after = ref.read(libraryProvider).valueOrNull ?? library;
+        await showSaveSummary(context, _summaryOf(library, after, text, voice, existing == null));
+        if (!mounted) return;
+      } else if (!deleting && !BookMotion.none) {
         BookFeedback.play(BookSound.stamp);
         _seal.forward(from: 0);
         Future.delayed(const Duration(milliseconds: 380), BookFeedback.thump);
@@ -425,6 +435,41 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     } else {
       setState(() => _saving = false);
     }
+  }
+
+  SaveSummaryData _summaryOf(Library before, Library after, String text, bool voice, bool newPage) {
+    final question = before.question(widget.questionId)!;
+    final categoryId = question.categoryId;
+    final total = before.questionsOf(categoryId).length;
+    final doneBefore = before.myPagesIn(categoryId);
+    // La bibliothèque rechargée compte déjà la page ; sinon on l'ajoute nous-mêmes.
+    final doneAfter = math.max(after.myPagesIn(categoryId), before.isDoneByMe(question.id) ? doneBefore : doneBefore + 1);
+    final pagesBefore = before.myPagesCount;
+    final pagesAfter = math.max(after.myPagesCount, newPage ? pagesBefore + 1 : pagesBefore);
+    final words = wordCount(text);
+    final others = [
+      for (final a in before.answersBy(before.me.id))
+        if (a.questionId != question.id) wordCount(a.text),
+    ];
+    final store = ref.read(localStoreProvider);
+    final stamps = unseenStamps(after, store.stampsSeen);
+    store.markStampsSeen(stamps.map((s) => 'stamp_${s.id}'));
+    final chapter = before.chapterNumber(categoryId);
+    return SaveSummaryData(
+      words: words,
+      toldAloud: voice,
+      chapterTitle: before.categoryOf(question)?.title ?? 'en cours',
+      pageLabel: question.isCustom ? 'Page ${before.pageNumber(question.id)}' : 'Chapitre ${toRoman(chapter)} · page ${before.pageNumber(question.id)}',
+      color: before.categoryOf(question)?.color ?? BookColors.chapter(chapter - 1),
+      chapterBefore: total == 0 ? 0 : doneBefore / total,
+      chapterAfter: total == 0 ? 0 : (doneAfter / total).clamp(0.0, 1.0),
+      chapterLeft: math.max(0, total - doneAfter),
+      pagesBefore: pagesBefore,
+      pagesAfter: pagesAfter,
+      lengthRank: voice || words == 0 || others.length < 2 ? 0 : 1 + others.where((w) => w > words).length,
+      newPage: newPage,
+      newStamps: stamps,
+    );
   }
 
   /// Une page en attente d'envoi est remplacée par celle qu'on vient d'enregistrer (ou effacée).
@@ -627,8 +672,11 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                         onSave: _saving ? null : () => _save(library),
                       ),
                       Expanded(
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
                         child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(24, 8, 20, 30),
+                          padding: EdgeInsets.fromLTRB(24, 8, _voice ? 20 : 46, 30),
                           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -734,7 +782,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                     controller: _controller,
                                     undoController: _undo,
                                     color: color,
-                                    fill: (words / 250).clamp(0.0, 1.0),
+                                    fill: (words / WordRibbon.goal).clamp(0.0, 1.0),
                                     fontSize: _fontSize,
                                     lineFactor: _lineFactor,
                                     enabled: !_saving,
@@ -776,6 +824,16 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                               ],
                             ],
                           ),
+                        ),
+                            ),
+                            // Le marque-page qui se remplit d'encre au fil des mots.
+                            if (!_voice)
+                              Positioned(
+                                top: 0,
+                                right: 4,
+                                child: IgnorePointer(child: WordRibbon(words: words, color: color)),
+                              ),
+                          ],
                         ),
                       ),
                       if (!_voice && !_saving)

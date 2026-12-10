@@ -176,10 +176,14 @@ class _AuthorsStrip extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     required this.onInvite,
+    required this.myPagesFrom,
   });
 
   final Family family;
   final Library library;
+
+  /// Pages de son propre volume au dernier passage (il s'épaissit en s'animant depuis cette valeur).
+  final int myPagesFrom;
   final UserId? selected;
   final ValueChanged<UserId> onSelect;
   final VoidCallback onInvite;
@@ -203,6 +207,7 @@ class _AuthorsStrip extends StatelessWidget {
                   child: Align(alignment: Alignment.bottomCenter, child: _AuthorVolume(
                     member: member,
                     pages: library.pagesWrittenBy(member.id),
+                    pagesFrom: member.id == library.me.id ? myPagesFrom : null,
                     selected: member.id == selected,
                     dimmed: selected != null && member.id != selected,
                     onTap: () => onSelect(member.id),
@@ -224,6 +229,7 @@ class _AuthorVolume extends StatelessWidget {
   const _AuthorVolume({
     required this.member,
     required this.pages,
+    this.pagesFrom,
     required this.selected,
     required this.dimmed,
     required this.onTap,
@@ -231,6 +237,10 @@ class _AuthorVolume extends StatelessWidget {
 
   final Person member;
   final int pages;
+  final int? pagesFrom;
+
+  /// Épaisseur du volume : il s'épaissit à chaque page, jusqu'à 150 pages.
+  static double widthFor(int pages) => 34 + math.min(pages, 150) * 0.36;
   final bool selected;
   final bool dimmed;
   final VoidCallback onTap;
@@ -247,7 +257,7 @@ class _AuthorVolume extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = _hash(member.id);
     final color = BookColors.spinePalette[h % BookColors.spinePalette.length];
-    final width = 40 + math.min(pages, 60) * 0.5;
+    final rank = WriterRank.indexFor(pages);
     final height = 150.0 + h % 30;
     const gilt = BookColors.goldLight;
     final name = member.firstname.isNotEmpty ? member.firstname : member.displayName;
@@ -261,13 +271,17 @@ class _AuthorVolume extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '$name, ${pluralize(pages, 'page')}',
+      label: '$name, ${pluralize(pages, 'page')}, ${WriterRank.nameFor(pages)}',
       child: GestureDetector(
         onTap: onTap,
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 200),
           opacity: dimmed ? 0.5 : 1,
-          child: AnimatedContainer(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: widthFor(pagesFrom ?? pages), end: widthFor(pages)),
+            duration: BookMotion.scaled(const Duration(milliseconds: 1400)),
+            curve: Curves.elasticOut,
+            builder: (context, width, child) => AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOut,
             // Le volume choisi sort un peu de l'étagère.
@@ -313,6 +327,8 @@ class _AuthorVolume extends StatelessWidget {
                     ),
                   ),
                 ),
+                // Une dorure de plus à chaque rang d'écrivain.
+                for (var i = 0; i < rank; i++) ...[band(), const SizedBox(height: 3)],
                 Text(
                   '$pages p.',
                   textScaler: TextScaler.noScaling,
@@ -321,6 +337,7 @@ class _AuthorVolume extends StatelessWidget {
                 const SizedBox(height: 8),
               ],
             ),
+          ),
           ),
         ),
       ),

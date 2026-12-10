@@ -8,6 +8,7 @@ import '../../core/router/navigation.dart';
 import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/library.dart';
+import '../widgets/gamification.dart';
 import '../../data/models/models.dart';
 import '../../state/daily.dart';
 import '../../state/local_store.dart';
@@ -57,7 +58,6 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
     final firstName = me.firstname.isNotEmpty ? me.firstname : me.displayName;
     final familyPages = library.answers.length;
     final percent = (library.myProgress * 100).round();
-    final streak = library.streakOf(me.id, now);
     final quote = library.quoteOfTheDay(now);
     final news = library.answers.where((a) => a.userId != me.id && isNewAnswer(a, store)).toList()
       ..sort((a, b) => (b.lastUpdated ?? now).compareTo(a.lastUpdated ?? now));
@@ -149,16 +149,9 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
         ),
         const SizedBox(height: 8),
         RibbonProgress(value: library.myProgress, color: BookColors.terracotta),
-        if (streak >= 2) ...[
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Icon(Icons.local_fire_department_outlined, size: 18, color: BookColors.ochre),
-              const SizedBox(width: 6),
-              Text('$streak jours d\'affilée, continue comme ça', style: BookText.caption(size: 15)),
-            ],
-          ),
-        ],
+        const SizedBox(height: 18),
+        // La bougie de la série : sa flamme grandit chaque jour d'écriture.
+        StreakCandleCard(library: library),
         if (news.isNotEmpty) ...[
           const SizedBox(height: 40),
           _NewsSinceLastVisit(news: news, library: library),

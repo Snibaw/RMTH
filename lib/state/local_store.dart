@@ -39,6 +39,9 @@ class LocalStore extends ChangeNotifier {
   static const _backupNoteKey = 'backupNoteDismissed';
   static const _onboardingKey = 'onboardingDone';
   static const _seenKey = 'seenAnswers';
+  static const _tipsKey = 'tipsSeen';
+  static const _candleKey = 'candleShown';
+  static const _shelfPagesKey = 'shelfPagesShown';
 
   static const maxDrawsPerDay = 3;
 
@@ -261,11 +264,30 @@ class LocalStore extends ChangeNotifier {
     _prefs.setStringList(_stampsKey, seen.toList());
   }
 
+  // ---------------------------------------------------------------------------
+  // Gamification : petits post-it déjà lus, bougie et volume déjà vus (pour n'animer que ce qui change)
+  // ---------------------------------------------------------------------------
+
+  bool tipSeen(String id) => _prefs.getStringList(_tipsKey)?.contains(id) ?? false;
+
+  void markTipSeen(String id) {
+    _prefs.setStringList(_tipsKey, {...?_prefs.getStringList(_tipsKey), id}.toList());
+    notifyListeners();
+  }
+
+  /// Dernière série affichée par la bougie de l'accueil.
+  int get candleShown => _prefs.getInt(_candleKey) ?? 0;
+  set candleShown(int days) => _prefs.setInt(_candleKey, days);
+
+  /// Nombre de pages de son volume au dernier passage sur l'étagère.
+  int get shelfPagesShown => _prefs.getInt(_shelfPagesKey) ?? -1;
+  set shelfPagesShown(int pages) => _prefs.setInt(_shelfPagesKey, pages);
+
   /// Efface tout ce qui est propre au lecteur (changement de livre).
   Future<void> clearReaderData() async {
     for (final key in _prefs.getKeys().toList()) {
       if (key.startsWith('draft_') ||
-          {_bookmarksKey, _notesKey, _recentKey, _skippedKey, _drawKey, _lastChapterKey, _stampsKey, _seenKey, _backupNoteKey}
+          {_bookmarksKey, _notesKey, _recentKey, _skippedKey, _drawKey, _lastChapterKey, _stampsKey, _seenKey, _backupNoteKey, _candleKey, _shelfPagesKey}
               .contains(key)) {
         await _prefs.remove(key);
       }

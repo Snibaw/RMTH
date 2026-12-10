@@ -251,20 +251,41 @@ class Library {
   List<Answer> answersBy(UserId userId) => answers.where((a) => a.userId == userId).toList();
 
   /// Jours d'affilée avec au moins une page écrite, en comptant aujourd'hui ou hier.
-  int streakOf(UserId userId, DateTime now) {
+  int streakOf(UserId userId, DateTime now) => streakInfoOf(userId, now).days;
+
+  /// La série (la « bougie ») : jours d'affilée avec au moins une page écrite, en comptant
+  /// aujourd'hui ou hier. Un jour d'oubli par semaine (lundi → dimanche) est pardonné :
+  /// c'est le marque-page de secours. [saved] donne les jours sauvés ainsi.
+  StreakInfo streakInfoOf(UserId userId, DateTime now) {
     final days = <DateTime>{
       for (final a in answersBy(userId))
         if (a.lastUpdated != null) _dayOf(a.lastUpdated!.toLocal()),
     };
     var day = _dayOf(now);
-    if (!days.contains(day)) day = day.subtract(const Duration(days: 1));
+    if (!days.contains(day)) day = _previousDay(day);
     var count = 0;
-    while (days.contains(day)) {
-      count++;
-      day = day.subtract(const Duration(days: 1));
+    final saved = <DateTime>{};
+    final usedWeeks = <DateTime>{};
+    while (true) {
+      if (days.contains(day)) {
+        count++;
+      } else {
+        // Un seul trou, entouré de jours écrits, et une fois par semaine.
+        final before = _previousDay(day);
+        final week = weekStartOf(day);
+        if (count == 0 || !days.contains(before) || usedWeeks.contains(week)) break;
+        usedWeeks.add(week);
+        saved.add(day);
+      }
+      day = _previousDay(day);
     }
-    return count;
+    return StreakInfo(count, saved, days);
   }
+
+  static DateTime _previousDay(DateTime d) => DateTime(d.year, d.month, d.day - 1);
+
+  /// Lundi de la semaine du jour donné.
+  static DateTime weekStartOf(DateTime d) => DateTime(d.year, d.month, d.day - (d.weekday - 1));
 
   static DateTime _dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -288,6 +309,22 @@ class Library {
     if (sentences.isEmpty) return null;
     final day = DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
     return sentences[(day * 31) % sentences.length];
+  }
+
+  /// Questions de la semaine auxquelles on a répondu (un timbre daté chacune), de la plus ancienne à la plus récente.
+  List<Question> weeklyQuestionsAnsweredBy(UserId userId) {
+    final list = [
+      for (final a in answersBy(userId))
+        if (question(a.questionId)?.availableFrom != null) question(a.questionId)!,
+    ]..sort((a, b) => a.availableFrom!.compareTo(b.availableFrom!));
+    return list;
+  }
+
+  /// Rang de la page parmi les pages de la personne, de la plus longue (1) à la plus courte.
+  int lengthRankOf(UserId userId, int questionId) {
+    final mine = answersBy(userId)..sort((a, b) => _words(b.text).compareTo(_words(a.text)));
+    final i = mine.indexWhere((a) => a.questionId == questionId);
+    return i < 0 ? 0 : i + 1;
   }
 
   int wordsWrittenBy(UserId userId) => answersBy(userId).fold(0, (sum, a) => sum + _words(a.text));
@@ -388,5 +425,38 @@ class Library {
     final list = counts.entries.where((e) => e.value >= 2).map((e) => (e.key, e.value)).toList()
       ..sort((a, b) => b.$2.compareTo(a.$2));
     return list.take(limit).toList();
+  }
+}
+
+/// La bougie : jours d'affilée, jours sauvés par le marque-page de secours, et jours écrits.
+class StreakInfo {
+  const StreakInfo(this.days, this.saved, this.written);
+
+  final int days;
+  final Set<DateTime> saved;
+  final Set<DateTime> written;
+}
+
+/// Rangs d'écrivain, d'après le nombre de pages écrites : chaque rang ajoute une dorure au volume.
+abstract final class WriterRank {
+  static const steps = [(0, 'Apprenti conteur'), (10, 'Conteur'), (50, 'Mémorialiste'), (150, 'Grand chroniqueur')];
+
+  /// Indice du rang (0 à 3).
+  static int indexFor(int pages) => steps.lastIndexWhere((s) => pages >= s.$1).clamp(0, steps.length - 1);
+
+  static String nameFor(int pages) => steps[indexFor(pages)].$2;
+
+  /// Prochain rang : (pages qu'il faut, nom), ou null au plus haut rang.
+  static (int, String)? nextFor(int pages) {
+    final i = indexFor(pages);
+    return i + 1 < steps.length ? steps[i + 1] : null;
+  }
+
+  /// Avancée vers le prochain rang (0 à 1).
+  static double progressFor(int pages) {
+    final i = indexFor(pages);
+    if (i + 1 >= steps.length) return 1;
+    final from = steps[i].$1, to = steps[i + 1].$1;
+    return ((pages - from) / (to - from)).clamp(0.0, 1.0);
   }
 }

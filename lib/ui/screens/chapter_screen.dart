@@ -17,6 +17,7 @@ import '../widgets/page_swipe.dart';
 import '../widgets/media.dart' show MediaAvatarStack;
 import '../widgets/paper.dart';
 import '../widgets/chapter_icon.dart';
+import '../widgets/gamification.dart';
 
 class ChapterScreen extends ConsumerWidget {
   const ChapterScreen({super.key, required this.categoryId});
@@ -137,7 +138,14 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
         ),
         if (complete) ...[
           const SizedBox(height: 18),
-          const Center(child: GoldenBanner(text: 'CHAPITRE TERMINÉ')),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              GoldChapterSeal(size: 40, stamp: _confetti),
+              const SizedBox(width: 10),
+              const GoldenBanner(text: 'CHAPITRE TERMINÉ'),
+            ],
+          ),
         ],
         const SizedBox(height: 22),
         if (all.isNotEmpty)

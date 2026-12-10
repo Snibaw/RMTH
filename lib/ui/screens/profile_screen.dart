@@ -166,6 +166,17 @@ class _RichStats extends StatelessWidget {
           ),
         if (first != null) line(Icons.flag_outlined, 'Première page écrite ${relativeFrenchDate(first.lastUpdated)}'),
         if (streak >= 2) line(Icons.local_fire_department_outlined, '$streak jours d\'affilée'),
+        // Le rang d'écrivain : touche pour savoir comment le livre s'épaissit.
+        Builder(builder: (context) {
+          final pages = library.pagesWrittenBy(person.id);
+          final next = WriterRank.nextFor(pages);
+          return line(
+            Icons.auto_stories_outlined,
+            '${WriterRank.nameFor(pages)}${next == null ? '' : ' · encore ${pluralize(next.$1 - pages, 'page')} pour « ${next.$2} »'}',
+            onTap: () => showBookToast(
+                'Chaque page écrite épaissit le livre sur l\'étagère de la famille, et chaque rang ajoute une dorure sur sa tranche.'),
+          );
+        }),
       ],
     );
   }
