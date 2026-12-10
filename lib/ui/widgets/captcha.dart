@@ -1,7 +1,7 @@
-import 'package:cloudflare_turnstile/cloudflare_turnstile.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/book_theme.dart';
+import '../../core/web/turnstile_box.dart';
 
 /// Hôte déclaré dans le widget Turnstile (Cloudflare) : sur Android, la vérification est chargée
 /// comme si elle venait du site, sinon Cloudflare la refuse.
@@ -23,16 +23,14 @@ Future<String?> askCaptcha(BuildContext context, String siteKey) async {
           children: [
             Text('On vérifie que tu n\'es pas un robot…', style: BookText.caption(size: 14)),
             const SizedBox(height: 10),
-            CloudflareTurnstile(
+            TurnstileBox(
               siteKey: siteKey,
               baseUrl: _turnstileHost,
-              options: TurnstileOptions(language: 'fr', theme: TurnstileTheme.light),
-              onTokenReceived: (token) {
+              onToken: (token) {
                 if (Navigator.of(dialogContext).canPop()) Navigator.of(dialogContext).pop(token);
               },
-              onError: (error) {
-                if (Navigator.of(dialogContext).canPop()) Navigator.of(dialogContext).pop();
-              },
+              // Turnstile réessaie tout seul ; le lecteur peut toujours annuler.
+              onError: (_) {},
             ),
           ],
         ),
