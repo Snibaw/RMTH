@@ -10,19 +10,22 @@ import '../../core/services/reminders.dart';
 import '../../core/theme/book_theme.dart';
 import '../../core/web/download.dart';
 import '../../core/web/google_button.dart';
-import '../../data/models/models.dart' show defaultGoogleWebClientId;
+import '../../data/models/models.dart' show Person, defaultGoogleWebClientId;
 import 'about_screen.dart' show privacyPolicyUrl;
 import '../../state/local_store.dart';
 import '../../state/providers.dart';
 import '../../state/settings.dart';
 import '../widgets/book_dialogs.dart';
+import '../widgets/captcha.dart';
+import 'account/email_auth.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
 import '../widgets/papy.dart';
 import '../../core/router/app_router.dart' show pendingLink;
 import '../../core/router/routes.dart';
 
-/// Accueil de bienvenue : une seule page (Papy, « Comment ça marche », la connexion Google).
+/// Accueil de bienvenue : une seule page (Papy, « Comment ça marche », la connexion).
+/// Trois façons d'ouvrir son livre : Google (principale), e-mail + mot de passe, ou essai sans compte.
 /// Un compte connu retrouve son livre ; un nouveau confirme son prénom et son nom (pré-remplis par Google).
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -37,6 +40,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _saving = false;
   late bool _signedIn = ref.read(apiProvider).isSignedIn;
   bool _prefilled = false;
+  bool _showEmail = false;
 
   @override
   void dispose() {
@@ -51,6 +55,53 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     setState(() => _saving = true);
     try {
       final me = await ref.read(sessionProvider.notifier).signInWithGoogle(idToken: idToken);
+      await _opened(me);
+    } on ApiException catch (e) {
+      if (!e.isCancelled) showBookToast(e.userMessage, error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _toggleEmail() => setState(() => _showEmail = !_showEmail);
+
+  /// Connexion par e-mail réussie (formulaire e-mail).
+  Future<void> _emailDone() async {
+    final me = await ref.read(sessionProvider.notifier).reload();
+    await _opened(me);
+  }
+
+  /// Essai sans compte : on explique ce que permet le mode démo, puis on ouvre un livre privé.
+  Future<void> _startDemo() async {
+    final ok = await showBookConfirm(
+      context,
+      title: 'Essayer sans compte',
+      message: 'Tu peux écrire ton livre et répondre aux questions, en texte seulement.\n\n'
+          'Ton livre reste privé : pas de famille, pas de post-it, pas de photo ni de voix. '
+          'Tu pourras créer ton compte plus tard (Réglages) sans rien perdre.\n\n'
+          'Un livre d\'essai laissé sans visite pendant 30 jours est effacé.',
+      confirmLabel: 'C\'est parti',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      final config = await ref.read(configProvider.future);
+      if (!mounted) return;
+      final captcha = await askCaptcha(context, config.turnstileSiteKey);
+      if (captcha == null) return;
+      await ref.read(apiProvider).startDemo(captcha: captcha.isEmpty ? null : captcha);
+      final me = await ref.read(sessionProvider.notifier).reload();
+      await _opened(me);
+    } on ApiException catch (e) {
+      if (!e.isCancelled) showBookToast(e.userMessage, error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Un livre vient de s'ouvrir : livre connu → on entre ; livre neuf → on complète le prénom.
+  Future<void> _opened(Person me) async {
+    {
       await ref.read(localStoreProvider).clearReaderData();
       if (me.firstname.trim().isNotEmpty) {
         showBookToast('Bon retour, ${me.displayName} !');
@@ -62,10 +113,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _last.text = last;
       _prefilled = true;
       if (mounted) setState(() => _signedIn = true);
-    } on ApiException catch (e) {
-      if (!e.isCancelled) showBookToast(e.userMessage, error: true);
-    } finally {
-      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -160,7 +207,7 @@ extension on _OnboardingScreenState {
         ],
       ),
       const OrnamentDivider(label: 'Comment ça marche', padding: EdgeInsets.only(top: 18, bottom: 6)),
-      const _WebStep(1, 'Connecte-toi avec ton compte Google. Ton livre t\'attend, sur ordinateur comme sur téléphone.'),
+      const _WebStep(1, 'Connecte-toi avec Google ou ton e-mail. Ton livre t\'attend, sur ordinateur comme sur téléphone.'),
       const _WebStep(2, 'Réponds à une question par jour : quelques lignes, une photo, ou ta voix.'),
       const _WebStep(3, 'Invite tes proches dans ta famille (code lecteur ou QR code), et lisez vos livres les uns des autres.'),
       const SizedBox(height: 24),
@@ -187,6 +234,28 @@ extension on _OnboardingScreenState {
                     label: const Text('Continuer avec Google'),
                   ),
       ),
+      const SizedBox(height: 12),
+      if (!_saving)
+        Center(
+          child: OutlinedButton.icon(
+            onPressed: _toggleEmail,
+            icon: const Icon(Icons.mail_outline_rounded),
+            label: const Text('Avec mon e-mail'),
+          ),
+        ),
+      if (_showEmail && !_saving)
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: EmailAuthPanel(purpose: EmailAuthPurpose.welcome, onDone: _emailDone),
+        ),
+      const SizedBox(height: 6),
+      if (!_saving)
+        Center(
+          child: TextButton(
+            onPressed: _startDemo,
+            child: const Text('Essayer sans compte'),
+          ),
+        ),
       const SizedBox(height: 14),
       if (kIsWeb)
       Center(

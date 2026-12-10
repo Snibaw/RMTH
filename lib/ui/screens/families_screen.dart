@@ -93,6 +93,22 @@ class _FamiliesScreenState extends ConsumerState<FamiliesScreen> {
             Text('Ta bibliothèque', style: BookText.display(size: 33)),
             const SizedBox(height: 6),
             Text('Chaque famille est un volume, écrit à plusieurs mains.', style: BookText.caption(size: 15)),
+            if (ref.watch(isDemoProvider)) ...[
+              const OrnamentDivider(padding: EdgeInsets.only(top: 22, bottom: 22)),
+              const IllustratedEmpty(
+                icon: Icons.lock_outline_rounded,
+                text: 'En mode démo, ton livre reste privé : pas de famille ni d\'échange avec les autres. '
+                    'Crée ton compte pour garder ton livre, puis créer ta famille ou te faire inviter.',
+              ),
+              const SizedBox(height: 14),
+              Center(
+                child: FilledButton.icon(
+                  onPressed: () => context.push(Routes.createAccount),
+                  icon: const Icon(Icons.verified_user_outlined),
+                  label: const Text('Créer mon compte'),
+                ),
+              ),
+            ] else ...[
             // L'étagère d'abord, le reste en dessous.
             const OrnamentDivider(label: 'Sur l\'étagère', padding: EdgeInsets.only(top: 22, bottom: 22)),
             if (library.families.isEmpty)
@@ -126,6 +142,7 @@ class _FamiliesScreenState extends ConsumerState<FamiliesScreen> {
             BirthdaysCard(library: library),
             const SizedBox(height: 8),
             _ReaderNumberNote(me: library.me),
+            ],
           ],
         );
       },

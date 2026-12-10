@@ -45,15 +45,15 @@ final apiProvider = Provider<RmthApi>((ref) {
 });
 
 // ---------------------------------------------------------------------------
-// Session : connexion Google uniquement. Un compte déjà connu retrouve son livre,
-// sinon un livre neuf est ouvert (prénom et nom pré-remplis depuis Google).
+// Session : Google (option principale), e-mail + mot de passe, ou mode démo (sans compte).
+// Un compte déjà connu retrouve son livre, sinon un livre neuf est ouvert.
 // ---------------------------------------------------------------------------
 
 class SessionNotifier extends AsyncNotifier<Person> {
   @override
   Future<Person> build() async {
     final api = ref.watch(apiProvider);
-    if (!api.isSignedIn) throw ApiException.rejected(userMessage: 'Connecte-toi avec Google pour ouvrir ton livre.');
+    if (!api.isSignedIn) throw ApiException.rejected(userMessage: 'Connecte-toi pour ouvrir ton livre.');
     return api.getMe();
   }
 
@@ -73,6 +73,12 @@ class SessionNotifier extends AsyncNotifier<Person> {
     return future;
   }
 
+  /// Relit le lecteur après une connexion (e-mail, démo) ou un passage démo → compte.
+  Future<Person> reload() {
+    ref.invalidateSelf();
+    return future;
+  }
+
   /// Déconnexion de ce téléphone, ou de tous ([everywhere]) ; le livre reste sur le serveur.
   Future<void> signOut({bool everywhere = false}) async {
     await ref.read(apiProvider).signOut(everywhere: everywhere);
@@ -87,6 +93,9 @@ class SessionNotifier extends AsyncNotifier<Person> {
 }
 
 final sessionProvider = AsyncNotifierProvider<SessionNotifier, Person>(SessionNotifier.new);
+
+/// Mode démo : livre privé, texte seul, aucun échange (famille, post-it, réactions…).
+final isDemoProvider = Provider<bool>((ref) => ref.watch(sessionProvider).valueOrNull?.isAnonymous ?? false);
 
 /// Attend que la session soit ouverte, et recharge les données quand le lecteur change.
 final _userIdProvider = FutureProvider<UserId>((ref) => ref.watch(sessionProvider.selectAsync((u) => u.id)));

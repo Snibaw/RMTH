@@ -12,6 +12,9 @@ abstract final class Routes {
   static const scanner = '/scanner';
   static const familyActivity = '/familles/activite';
 
+  /// Mode démo → vrai compte (Google ou e-mail), sans rien perdre.
+  static const createAccount = '/creer-mon-compte';
+
   /// Lien du QR code d'une carte de lecteur : choisir la famille où inviter ce lecteur.
   static String inviteReader(String code) => '/lecteur/$code';
 

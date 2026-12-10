@@ -1,18 +1,112 @@
 part of '../rmth_api.dart';
 
-/// Compte Google, profil du lecteur et suppression du compte.
+/// Comptes (Google, e-mail + mot de passe, mode démo), profil du lecteur et suppression du compte.
 mixin _AccountApi on _ApiCore {
   // ---------------------------------------------------------------------------
   // Compte
   // ---------------------------------------------------------------------------
 
-  /// Ferme une ancienne session invitée (anonyme) restée sur le téléphone : seule Google ouvre un livre.
+  /// Ferme une session démo restée ouverte avant d'ouvrir un vrai compte (écran de bienvenue).
   Future<void> dropGuestSession() async {
     if (_auth.currentUser?.isAnonymous ?? false) {
       try {
         await _auth.signOut(scope: SignOutScope.local);
       } catch (_) {}
     }
+  }
+
+  static String _clean(String email) => email.trim().toLowerCase();
+
+  /// Vérifie l'adresse avant de l'envoyer : forme correcte et pas d'adresse jetable.
+  Future<void> checkEmail(String email) async {
+    final ok = await _guard(() => _db.rpc('email_allowed', params: {'p_email': _clean(email)}));
+    if (ok != true) {
+      throw ApiException.rejected(
+          userMessage: 'Cette adresse n\'est pas acceptée. Utilise ton adresse e-mail habituelle (pas d\'adresse jetable).');
+    }
+  }
+
+  /// Inscription par e-mail : un code à 6 chiffres part par mail. Renvoie faux si l'adresse a déjà un livre.
+  Future<bool> signUpWithEmail(String email, String password, {String? captcha}) async {
+    await checkEmail(email);
+    await dropGuestSession();
+    final res = await _guard(() => _auth.signUp(email: _clean(email), password: password, captchaToken: captcha));
+    // Supabase ne dit pas « adresse déjà prise » : il renvoie un compte sans identité.
+    final identities = res.user?.identities;
+    return identities == null || identities.isNotEmpty;
+  }
+
+  /// Renvoie le code d'inscription.
+  Future<void> resendSignupCode(String email, {String? captcha}) =>
+      _guard(() => _auth.resend(type: OtpType.signup, email: _clean(email), captchaToken: captcha));
+
+  /// Code d'inscription saisi : le compte est confirmé et ouvert.
+  Future<void> confirmSignup(String email, String code) async {
+    await _guard(() => _auth.verifyOTP(type: OtpType.signup, email: _clean(email), token: code.trim()));
+    await clearCache();
+    if (!kIsWeb) unawaited(Push.register());
+  }
+
+  /// Connexion par e-mail + mot de passe.
+  Future<void> signInWithEmail(String email, String password, {String? captcha}) async {
+    await dropGuestSession();
+    await _guard(
+        () => _auth.signInWithPassword(email: _clean(email), password: password, captchaToken: captcha));
+    await clearCache();
+    if (!kIsWeb) unawaited(Push.register());
+  }
+
+  /// Mot de passe oublié : un code part par mail.
+  Future<void> sendPasswordCode(String email, {String? captcha}) =>
+      _guard(() => _auth.resetPasswordForEmail(_clean(email), captchaToken: captcha));
+
+  /// Code « mot de passe oublié » + nouveau mot de passe : le compte est ouvert.
+  Future<void> resetPassword(String email, String code, String password) async {
+    await dropGuestSession();
+    await _guard(() => _auth.verifyOTP(type: OtpType.recovery, email: _clean(email), token: code.trim()));
+    await _guard(() => _auth.updateUser(UserAttributes(password: password)));
+    await clearCache();
+    if (!kIsWeb) unawaited(Push.register());
+  }
+
+  /// Mode démo : un livre sans compte, privé, texte seul.
+  Future<void> startDemo({String? captcha}) async {
+    await _guard(() => _auth.signInAnonymously(captchaToken: captcha));
+    await clearCache();
+  }
+
+  /// Démo → compte e-mail, étape 1 : un code part à cette adresse (le livre reste le même).
+  Future<void> upgradeDemoWithEmail(String email) async {
+    await checkEmail(email);
+    await _guard(() => _auth.updateUser(UserAttributes(email: _clean(email))));
+  }
+
+  /// Démo → compte e-mail, étape 2 : code reçu + mot de passe choisi.
+  Future<void> confirmDemoEmail(String email, String code, String password) async {
+    await _guard(() => _auth.verifyOTP(type: OtpType.emailChange, email: _clean(email), token: code.trim()));
+    await _guard(() => _auth.updateUser(UserAttributes(password: password)));
+    await _guard(() => _auth.refreshSession());
+    await clearCache();
+    if (!kIsWeb) unawaited(Push.register());
+  }
+
+  /// Démo → compte Google : le livre démo devient celui du compte Google.
+  /// Si ce compte Google a déjà un livre, lève [GoogleHasBook] (le choix revient au lecteur).
+  Future<void> upgradeDemoWithGoogle(String webClientId, {String? idToken}) async {
+    final token = idToken ?? await _googleIdToken(webClientId);
+    try {
+      await _auth.linkIdentityWithIdToken(provider: OAuthProvider.google, idToken: token);
+    } on AuthException catch (e) {
+      if (e.code == 'identity_already_exists' || e.code == 'email_exists') throw GoogleHasBook(token);
+      throw _ApiCore._translate(e);
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw _ApiCore._isNetwork(e) ? const ApiException.network() : ApiException.server(e.toString());
+    }
+    await _guard(() => _auth.refreshSession());
+    await clearCache();
+    if (!kIsWeb) unawaited(Push.register());
   }
 
   /// Prénom et nom fournis par Google, pour pré-remplir le profil d'un nouveau livre.
@@ -60,6 +154,7 @@ mixin _AccountApi on _ApiCore {
   /// Même chose avec un jeton déjà obtenu (site web : bouton officiel de Google).
   Future<void> signInWithGoogleToken(String webClientId, String? idToken) async {
     final token = idToken ?? await _googleIdToken(webClientId);
+    // Un livre démo ouvert sur ce téléphone est quitté (il sera effacé par le ménage).
     await dropGuestSession();
     await _guard(() => _auth.signInWithIdToken(provider: OAuthProvider.google, idToken: token));
     await clearCache();
@@ -125,7 +220,7 @@ mixin _AccountApi on _ApiCore {
     return _read(
       'me_$id',
       () => _db.from('profiles').select().eq('id', id).single(),
-      (json) => Person.fromJson(Map<String, dynamic>.from(json as Map), email: myEmail, isAnonymous: false),
+      (json) => Person.fromJson(Map<String, dynamic>.from(json as Map), email: myEmail, isAnonymous: isDemo),
     );
   }
 
@@ -139,4 +234,12 @@ mixin _AccountApi on _ApiCore {
   /// Champs libres du profil : couverture, anniversaire, petit profil.
   Future<void> updateProfile(Map<String, Object?> fields) =>
       _guard(() => _db.from('profiles').update(fields).eq('id', myId));
+}
+
+/// Le compte Google choisi a déjà son propre livre : on ne peut pas y verser le livre démo.
+class GoogleHasBook implements Exception {
+  const GoogleHasBook(this.idToken);
+
+  /// Jeton déjà obtenu, pour ouvrir ce livre sans redemander Google.
+  final String idToken;
 }

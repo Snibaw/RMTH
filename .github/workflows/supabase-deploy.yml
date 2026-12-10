@@ -7,6 +7,8 @@ name: Supabase - appliquer le schéma
 # ADMIN_EMAIL (compte Google de l'administrateur : page « Signalements » dans Réglages),
 # FIREBASE_SERVICE_ACCOUNT (JSON du compte de service Firebase : notifications instantanées),
 # GMAIL_SMTP_USER + GMAIL_APP_PASSWORD (alertes de l'administrateur par e-mail, envoyées à GMAIL_SMTP_USER).
+# Les mêmes GMAIL_* envoient les codes de connexion par e-mail ; TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY
+# activent le captcha (inscription, démo, mot de passe). Après un changement de secret : relancer à la main.
 on:
   push:
     branches: [main]
@@ -36,6 +38,8 @@ jobs:
       FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       GMAIL_SMTP_USER: ${{ secrets.GMAIL_SMTP_USER }}
       GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+      TURNSTILE_SITE_KEY: ${{ secrets.TURNSTILE_SITE_KEY }}
+      TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1

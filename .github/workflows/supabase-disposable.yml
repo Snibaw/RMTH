@@ -1,0 +1,29 @@
+name: Supabase - adresses jetables
+
+# Liste des domaines d'e-mails jetables refusés à l'inscription : chaque lundi, et à chaque
+# changement du script (et après le déploiement du schéma qui crée la table).
+on:
+  schedule:
+    - cron: '41 4 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/scripts/import_disposable.py'
+      - '.github/workflows/supabase-disposable.yml'
+  workflow_run:
+    workflows: ['Supabase - appliquer le schéma']
+    types: [completed]
+  workflow_dispatch:
+
+concurrency: supabase-disposable
+
+jobs:
+  import:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: paqejdxlfjlnfszfxbem
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 supabase/scripts/import_disposable.py

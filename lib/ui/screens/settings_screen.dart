@@ -41,6 +41,7 @@ class SettingsScreen extends ConsumerWidget {
     final library = ref.watch(libraryProvider).valueOrNull;
     final me = ref.watch(sessionProvider).valueOrNull;
     final isAdmin = ref.watch(isAppAdminProvider).valueOrNull ?? false;
+    final demo = ref.watch(isDemoProvider);
 
     void set(AppSettings Function(AppSettings s) change) {
       BookFeedback.tap();
@@ -70,25 +71,33 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: me?.displayName ?? '…',
             onTap: me == null ? null : () => renameMe(context, ref),
           ),
-          _Tile(
-            icon: Icons.qr_code_2_rounded,
-            title: 'Ma carte de lecteur',
-            subtitle: me == null ? null : 'Code ${me.readerCode} : QR code, partage, copie à garder',
-            onTap: () => context.push(Routes.readerCard),
-          ),
-          _Tile(
-            icon: Icons.cloud_done_outlined,
-            title: 'Mon compte Google',
-            subtitle: me == null
-                ? null
-                : 'Livre gardé avec ${me.email.isEmpty ? 'ton compte Google' : me.email}',
-          ),
+          if (demo)
+            _Tile(
+              icon: Icons.verified_user_outlined,
+              title: 'Mode démo : créer mon compte',
+              subtitle: 'Google ou e-mail : tu gardes ton livre, et tu peux partager avec ta famille',
+              onTap: () => context.push(Routes.createAccount),
+            )
+          else ...[
+            _Tile(
+              icon: Icons.qr_code_2_rounded,
+              title: 'Ma carte de lecteur',
+              subtitle: me == null ? null : 'Code ${me.readerCode} : QR code, partage, copie à garder',
+              onTap: () => context.push(Routes.readerCard),
+            ),
+            _Tile(
+              icon: Icons.cloud_done_outlined,
+              title: 'Mon compte',
+              subtitle: me == null ? null : 'Livre gardé avec ${me.email.isEmpty ? 'ton compte' : me.email}',
+            ),
+          ],
           _Tile(
             icon: Icons.cake_outlined,
             title: 'Mon anniversaire',
             subtitle: me?.birthday == null ? 'Pour que tes proches y pensent' : formatFrenchDate(me!.birthday),
             onTap: me == null ? null : () => pickBirthday(context, ref),
           ),
+          if (!demo)
           _Tile(
             icon: Icons.account_circle_outlined,
             title: 'Ma photo de profil',
@@ -216,6 +225,7 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: 'Écrire à l\'équipe',
             onTap: () => sendFeedback(context, ref),
           ),
+          if (!demo)
           _Tile(
             icon: Icons.lightbulb_outline_rounded,
             title: 'Proposer une question',
@@ -232,9 +242,12 @@ class SettingsScreen extends ConsumerWidget {
           _Tile(
             icon: Icons.logout_rounded,
             title: 'Me déconnecter',
-            subtitle: 'Ton livre reste gardé : tu le retrouves en te reconnectant avec Google',
+            subtitle: demo
+                ? 'Attention : en mode démo, ton livre d\'essai sera perdu'
+                : 'Ton livre reste gardé : tu le retrouves en te reconnectant',
             onTap: () => signOut(context, ref),
           ),
+          if (!demo)
           _Tile(
             icon: Icons.devices_other_rounded,
             title: 'Me déconnecter de tous mes appareils',
@@ -314,13 +327,23 @@ Future<void> renameMe(BuildContext context, WidgetRef ref) async {
 
 /// Se déconnecter de ce téléphone (ou de tous avec [everywhere]), puis revenir à la page de connexion.
 Future<void> signOut(BuildContext context, WidgetRef ref, {bool everywhere = false}) async {
-  final ok = await showBookConfirm(
+  final demo = ref.read(isDemoProvider);
+  final ok = demo
+      ? await showBookConfirm(
+          context,
+          title: 'Quitter le mode démo ?',
+          message: 'Sans compte, ton livre d\'essai ne pourra pas être retrouvé : il sera perdu. '
+              'Pour le garder, crée plutôt ton compte (Réglages › Mode démo).',
+          confirmLabel: 'Quitter et perdre mon livre',
+          destructive: true,
+        )
+      : await showBookConfirm(
     context,
     title: everywhere ? 'Me déconnecter partout ?' : 'Me déconnecter ?',
     message: everywhere
         ? 'Ton compte sera fermé sur tous les téléphones où il est ouvert, y compris celui-ci. '
-            'Ton livre reste gardé avec ton compte Google : tu le retrouveras en te reconnectant.'
-        : 'Ton livre reste gardé avec ton compte Google. Tu le retrouveras en te reconnectant.',
+            'Ton livre reste gardé avec ton compte : tu le retrouveras en te reconnectant.'
+        : 'Ton livre reste gardé avec ton compte. Tu le retrouveras en te reconnectant.',
     confirmLabel: everywhere ? 'Tout déconnecter' : 'Me déconnecter',
     destructive: everywhere,
   );

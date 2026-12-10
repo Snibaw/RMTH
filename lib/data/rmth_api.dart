@@ -75,17 +75,17 @@ abstract class _ApiCore {
   /// Identifiant du lecteur connecté.
   UserId get myId {
     final user = _auth.currentUser;
-    if (user == null || user.isAnonymous) throw ApiException.rejected(userMessage: 'Tu n\'es pas connecté.');
+    if (user == null) throw ApiException.rejected(userMessage: 'Tu n\'es pas connecté.');
     return user.id;
   }
 
-  /// Connecté avec un compte Google ? (les anciens livres invités/anonymes ne comptent plus).
-  bool get isSignedIn {
-    final user = _auth.currentUser;
-    return user != null && !user.isAnonymous;
-  }
+  /// Un livre est ouvert : compte Google, compte e-mail ou mode démo.
+  bool get isSignedIn => _auth.currentUser != null;
 
-  /// Adresse du compte Google relié au livre.
+  /// Mode démo (compte anonyme) : on écrit son livre, sans aucun échange avec les autres.
+  bool get isDemo => _auth.currentUser?.isAnonymous ?? false;
+
+  /// Adresse du compte (Google ou e-mail) relié au livre ; vide en mode démo.
   String get myEmail => _auth.currentUser?.email ?? '';
 
   // ---------------------------------------------------------------------------
@@ -122,6 +122,7 @@ abstract class _ApiCore {
     if (e is PostgrestException) {
       // Erreurs levées par nos fonctions SQL : leur message est déjà rédigé pour l'utilisateur.
       const ours = {'P0002', '42501', '23505', '22023', '28000'};
+      if (e.message.contains(demoMarker)) return ApiException.rejected(userMessage: demoMessage, details: e.code);
       if (ours.contains(e.code)) return ApiException.rejected(userMessage: e.message, details: e.code);
       if (e.code == '42501' || e.message.contains('row-level security')) {
         return ApiException.rejected(userMessage: 'Tu n\'as pas le droit de faire ça.', details: e.message);
@@ -134,10 +135,18 @@ abstract class _ApiCore {
     if (e is AuthException) {
       final code = e.code ?? '';
       final message = switch (code) {
-        'otp_expired' => 'Ce code n\'est plus valable. Demande-en un nouveau.',
+        'otp_expired' => 'Ce code n\'est pas le bon, ou il n\'est plus valable.',
         'email_exists' ||
         'user_already_exists' =>
-          'Cette adresse est déjà reliée à un livre. Utilise « Retrouver mon livre ».',
+          'Cette adresse a déjà un livre : connecte-toi avec elle (ou avec Google).',
+        'invalid_credentials' => 'Adresse ou mot de passe incorrect.',
+        'email_not_confirmed' => 'Ton adresse n\'est pas encore confirmée : saisis le code reçu par e-mail.',
+        'weak_password' => 'Ce mot de passe est trop simple : au moins 8 caractères.',
+        'same_password' => 'C\'est déjà ton mot de passe actuel.',
+        'captcha_failed' => 'La petite vérification anti-robot a échoué. Réessaie.',
+        'email_provider_disabled' => 'La connexion par e-mail n\'est pas encore ouverte.',
+        'unexpected_failure' when e.message.contains('Database error') =>
+          'Cette adresse e-mail n\'est pas acceptée (adresse jetable ?).',
         'over_email_send_rate_limit' ||
         'over_request_rate_limit' =>
           'Trop de demandes d\'un coup. Réessaie dans quelques minutes.',

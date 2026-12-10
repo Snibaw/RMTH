@@ -47,3 +47,9 @@ const bannedMarker = 'COMPTE_BANNI';
 
 /// Passe à vrai dès qu'une requête est refusée parce que le compte est banni.
 final accountBanned = ValueNotifier<bool>(false);
+
+/// Message renvoyé par le serveur quand un compte démo tente un échange (famille, post-it…).
+const demoMarker = 'COMPTE_DEMO';
+
+const demoMessage =
+    'En mode démo, ton livre reste privé. Crée ton compte (Réglages › Compte) pour le garder et partager avec ta famille.';
