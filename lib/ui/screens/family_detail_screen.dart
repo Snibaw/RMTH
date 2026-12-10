@@ -13,6 +13,7 @@ import '../../state/providers.dart';
 import 'families_screen.dart' show spineColorOf, ShelfBoard;
 import 'dart:math' as math;
 import 'home_screen.dart' show RibbonProgress;
+import 'print_book/print_book_screen.dart' show VipBadge;
 import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
@@ -231,6 +232,22 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                       },
                 icon: const Icon(Icons.auto_stories_rounded),
                 label: const Text('Ouvrir le livre'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: OutlinedButton(
+                onPressed: library.pagesInFamily(family.id) == 0 ? null : () => context.push(Routes.printBook(family.id)),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.menu_book_rounded, size: 19),
+                    SizedBox(width: 8),
+                    Text('Livre à imprimer'),
+                    SizedBox(width: 8),
+                    VipBadge(size: 9),
+                  ],
+                ),
               ),
             ),
             if (family.createdAt != null) ...[
