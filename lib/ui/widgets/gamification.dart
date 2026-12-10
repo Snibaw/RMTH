@@ -358,6 +358,7 @@ class _WeekMarks extends StatelessWidget {
   Widget build(BuildContext context) {
     final monday = Library.weekStartOf(today);
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < 7; i++)
           Builder(builder: (context) {
@@ -558,58 +559,19 @@ class SaveSummaryData {
   final List<StampInfo> newStamps;
 }
 
-/// Ouvre le bilan : un cachet de la poste tamponne les mots, puis les jauges se remplissent.
-Future<void> showSaveSummary(BuildContext context, SaveSummaryData data) {
-  return Navigator.of(context).push(
-    PageRouteBuilder<void>(
-      opaque: false,
-      barrierColor: Colors.transparent,
-      transitionDuration: BookMotion.scaled(const Duration(milliseconds: 500)),
-      // On le quitte comme on tourne une page, mais vite.
-      reverseTransitionDuration: BookMotion.scaled(const Duration(milliseconds: 320)),
-      pageBuilder: (context, _, __) => _SaveSummary(data: data),
-      transitionsBuilder: (context, animation, _, child) {
-        if (animation.status == AnimationStatus.reverse) {
-          // La page se soulève par la droite et part vers la gauche, en s'ombrant.
-          final t = Curves.easeIn.transform(1 - animation.value);
-          return Transform(
-            alignment: Alignment.centerLeft,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0015)
-              ..rotateY(-t * math.pi / 2),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                child,
-                IgnorePointer(child: ColoredBox(color: BookColors.leatherDark.withValues(alpha: 0.35 * t))),
-              ],
-            ),
-          );
-        }
-        // À l'ouverture, la page se tourne pour laisser place au bilan.
-        final t = Curves.easeOutCubic.transform(animation.value);
-        return Transform(
-          alignment: Alignment.centerLeft,
-          transform: Matrix4.identity()
-            ..setEntry(3, 2, 0.0012)
-            ..rotateY((1 - t) * 1.2),
-          child: Opacity(opacity: t.clamp(0, 1), child: child),
-        );
-      },
-    ),
-  );
-}
-
-class _SaveSummary extends StatefulWidget {
-  const _SaveSummary({required this.data});
+/// Le bilan, posé par-dessus la page d'écriture : un cachet de la poste tamponne les mots,
+/// puis les jauges se remplissent. [onDone] quand on le quitte.
+class SaveSummaryView extends StatefulWidget {
+  const SaveSummaryView({super.key, required this.data, required this.onDone});
 
   final SaveSummaryData data;
+  final VoidCallback onDone;
 
   @override
-  State<_SaveSummary> createState() => _SaveSummaryState();
+  State<SaveSummaryView> createState() => _SaveSummaryState();
 }
 
-class _SaveSummaryState extends State<_SaveSummary> with SingleTickerProviderStateMixin {
+class _SaveSummaryState extends State<SaveSummaryView> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
     duration: Duration(milliseconds: widget.data.newStamps.isEmpty ? 2600 : 3400),
@@ -649,9 +611,12 @@ class _SaveSummaryState extends State<_SaveSummary> with SingleTickerProviderSta
     super.dispose();
   }
 
+  bool _closed = false;
+
   void _close() {
-    BookFeedback.pageTurn();
-    Navigator.pop(context);
+    if (_closed) return;
+    _closed = true;
+    widget.onDone();
   }
 
   double _phase(double from, double to, [Curve curve = Curves.easeOutCubic]) =>
@@ -804,6 +769,114 @@ class _SaveSummaryState extends State<_SaveSummary> with SingleTickerProviderSta
   }
 
   static double _lerp(double a, double b, double t) => a + (b - a) * t;
+}
+
+/// Après la première page du jour : la bougie en grand, sa flamme qui grandit, et la semaine.
+class CandleGrowthView extends StatefulWidget {
+  const CandleGrowthView({super.key, required this.from, required this.info, required this.onDone});
+
+  final int from;
+  final StreakInfo info;
+  final VoidCallback onDone;
+
+  @override
+  State<CandleGrowthView> createState() => _CandleGrowthViewState();
+}
+
+class _CandleGrowthViewState extends State<CandleGrowthView> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+  bool _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (BookMotion.none) {
+      _c.value = 1;
+    } else {
+      // La flamme grandit une fois la page tournée.
+      Future<void>.delayed(const Duration(milliseconds: 450), () {
+        if (!mounted) return;
+        _c.forward();
+        BookFeedback.play(BookSound.chime);
+        BookFeedback.light();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _close() {
+    if (_closed) return;
+    _closed = true;
+    widget.onDone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final days = widget.info.days;
+    final now = DateTime.now();
+    return Material(
+      color: BookColors.paper,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _close,
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedBuilder(
+                      animation: _c,
+                      builder: (context, _) {
+                        final from = _StreakCandleCardState.flameFor(widget.from);
+                        final to = _StreakCandleCardState.flameFor(days);
+                        final v = _c.value;
+                        final flame = from + (to - from) * Curves.elasticOut.transform(v);
+                        final pop = 1 + 0.18 * math.sin(math.pi * Curves.easeOut.transform(v));
+                        return Transform.scale(
+                          scale: pop,
+                          alignment: Alignment.bottomCenter,
+                          child: Candle(flame: flame, size: 150),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      days <= 1 ? 'Ta bougie est allumée !' : '$days jours d\'affilée !',
+                      textAlign: TextAlign.center,
+                      style: BookText.display(size: 32),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      widget.info.saved.isNotEmpty
+                          ? 'Ton marque-page doré a sauvé un jour d\'oubli cette semaine.'
+                          : 'Reviens écrire demain pour qu\'elle grandisse encore.',
+                      textAlign: TextAlign.center,
+                      style: BookText.hand(size: 22, color: BookColors.inkSoft),
+                    ),
+                    const SizedBox(height: 18),
+                    Center(
+                      child: _WeekMarks(info: widget.info, today: DateTime(now.year, now.month, now.day)),
+                    ),
+                    const SizedBox(height: 28),
+                    FilledButton(onPressed: _close, child: const Text('Continuer')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Reveal extends StatelessWidget {

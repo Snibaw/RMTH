@@ -14,7 +14,7 @@ import '../theme/book_theme.dart';
 /// En reculant, l'animation se joue à l'envers : la page revient de la gauche vers la droite.
 /// [backward] (ou `extra: {'back': true}`) fait arriver la nouvelle page par la gauche, pour « page précédente ».
 /// Le niveau d'animation des réglages remplace la page tournée par un fondu, ou par rien.
-CustomTransitionPage<void> pageTurnPage(GoRouterState state, Widget child, {bool? backward}) {
+CustomTransitionPage<void> pageTurnPage(GoRouterState state, Widget child, {bool? backward, int reverseMs = 620}) {
   final extra = state.extra;
   final back = backward ?? (extra is Map && extra['back'] == true);
   final full = BookMotion.full;
@@ -23,7 +23,7 @@ CustomTransitionPage<void> pageTurnPage(GoRouterState state, Widget child, {bool
     key: state.pageKey,
     child: child,
     transitionDuration: none ? Duration.zero : Duration(milliseconds: full ? 720 : 220),
-    reverseTransitionDuration: none ? Duration.zero : Duration(milliseconds: full ? 620 : 200),
+    reverseTransitionDuration: none ? Duration.zero : Duration(milliseconds: full ? reverseMs : 200),
     transitionsBuilder: (context, animation, secondaryAnimation, child) => PageTurnSound(
       animation: animation,
       child: full
