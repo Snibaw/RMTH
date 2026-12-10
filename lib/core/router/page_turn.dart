@@ -14,7 +14,8 @@ import '../theme/book_theme.dart';
 /// En reculant, l'animation se joue à l'envers : la page revient de la gauche vers la droite.
 /// [backward] (ou `extra: {'back': true}`) fait arriver la nouvelle page par la gauche, pour « page précédente ».
 /// Le niveau d'animation des réglages remplace la page tournée par un fondu, ou par rien.
-CustomTransitionPage<void> pageTurnPage(GoRouterState state, Widget child, {bool? backward, int reverseMs = 620}) {
+CustomTransitionPage<void> pageTurnPage(GoRouterState state, Widget child,
+    {bool? backward, int reverseMs = 620, Widget Function(Animation<double>, Widget)? reverseOverride}) {
   final extra = state.extra;
   final back = backward ?? (extra is Map && extra['back'] == true);
   final full = BookMotion.full;
@@ -24,12 +25,22 @@ CustomTransitionPage<void> pageTurnPage(GoRouterState state, Widget child, {bool
     child: child,
     transitionDuration: none ? Duration.zero : Duration(milliseconds: full ? 720 : 220),
     reverseTransitionDuration: none ? Duration.zero : Duration(milliseconds: full ? reverseMs : 200),
-    transitionsBuilder: (context, animation, secondaryAnimation, child) => PageTurnSound(
-      animation: animation,
-      child: full
-          ? PageTurnTransition(animation: animation, backward: back, child: child)
-          : FadeTransition(opacity: animation, child: child),
-    ),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      Widget normal(Widget child) => PageTurnSound(
+            animation: animation,
+            child: full
+                ? PageTurnTransition(animation: animation, backward: back, child: child)
+                : FadeTransition(opacity: animation, child: child),
+          );
+      if (reverseOverride == null || !full) return normal(child);
+      // Le retour peut prendre une autre forme : on regarde le sens à chaque image.
+      return AnimatedBuilder(
+        animation: animation,
+        child: child,
+        builder: (context, child) =>
+            animation.status == AnimationStatus.reverse ? reverseOverride(animation, child!) : normal(child!),
+      );
+    },
   );
 }
 
@@ -79,7 +90,9 @@ class _PageTurnSoundState extends State<PageTurnSound> {
     // au retour : le bouton retour passe de completed à reverse, le geste de retour d'Android peut
     // passer par forward avant de finir à l'envers.
     final starts = (status == AnimationStatus.forward && previous != AnimationStatus.forward) ||
-        (status == AnimationStatus.reverse && previous != AnimationStatus.reverse && previous != AnimationStatus.dismissed);
+        (status == AnimationStatus.reverse &&
+            previous != AnimationStatus.reverse &&
+            previous != AnimationStatus.dismissed);
     if (starts) BookFeedback.pageTurn();
   }
 
@@ -222,7 +235,11 @@ class CurlPainter extends CustomPainter {
           Colors.black.withValues(alpha: 0.30 * lift),
           Colors.black.withValues(alpha: 0.08 * lift),
           Colors.transparent,
-        ], const [0, 0.35, 1]),
+        ], const [
+          0,
+          0.35,
+          1
+        ]),
     );
     canvas.restore();
 
@@ -246,7 +263,13 @@ class CurlPainter extends CustomPainter {
           const Color(0xFFFFFCF5),
           BookColors.paper,
           Color.lerp(BookColors.paperShade, Colors.black, 0.06)!,
-        ], const [0, 0.12, 0.45, 0.8, 1]),
+        ], const [
+          0,
+          0.12,
+          0.45,
+          0.8,
+          1
+        ]),
     );
 
     canvas.drawPath(
