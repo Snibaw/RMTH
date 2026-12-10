@@ -11,7 +11,6 @@ import '../../state/providers.dart';
 import '../widgets/avatars.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
-import '../widgets/book_rows.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
 import '../../core/router/routes.dart';
@@ -105,7 +104,6 @@ class ActivityScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final capsules = ref.watch(capsulesProvider).valueOrNull ?? const [];
     return Scaffold(
       body: AsyncBook<(Library, List<ActivityEvent>)>(
         value: _combine(ref.watch(libraryProvider), ref.watch(activityProvider)),
@@ -117,15 +115,6 @@ class ActivityScreen extends ConsumerWidget {
             onRefresh: () => refreshBook(ref),
             children: [
               Text('Ce qui s\'est passé dans tes familles ces 30 derniers jours.', style: BookText.caption(size: 15)),
-              if (capsules.isNotEmpty) ...[
-                const OrnamentDivider(label: 'Capsules à venir', padding: EdgeInsets.only(top: 24, bottom: 10)),
-                for (final c in capsules)
-                  BookTile(
-                    icon: Icons.hourglass_top_rounded,
-                    title: 'Une capsule de ${library.person(c.authorId).displayName}',
-                    subtitle: 'S\'ouvrira le ${formatFrenchDate(c.opensAt)}',
-                  ),
-              ],
               const OrnamentDivider(label: 'Récemment', padding: EdgeInsets.only(top: 24, bottom: 10)),
               if (events.isEmpty) const EmptyNote('Rien de neuf pour l\'instant. Pose une question à un proche pour lancer la conversation !'),
               for (final e in events) ActivityTile(event: e, library: library),

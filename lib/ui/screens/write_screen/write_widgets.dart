@@ -485,3 +485,74 @@ class _SealStamp extends StatelessWidget {
     );
   }
 }
+
+/// Bord dentelé de la page qu'on arrache : les dents se creusent à mesure qu'elle se déchire.
+class _TornEdgeClipper extends CustomClipper<Path> {
+  _TornEdgeClipper(this.t);
+
+  final double t;
+
+  @override
+  Path getClip(Size size) {
+    final path = Path()..moveTo(0, 0);
+    const teeth = 22;
+    for (var i = 0; i <= teeth; i++) {
+      path.lineTo(size.width * i / teeth, (i.isEven ? 0 : 14) * t);
+    }
+    path
+      ..lineTo(size.width, size.height * 2)
+      ..lineTo(0, size.height * 2)
+      ..close();
+    return path;
+  }
+
+  @override
+  bool shouldReclip(_TornEdgeClipper oldClipper) => oldClipper.t != t;
+}
+
+/// Liste des proches qui s'ouvre au-dessus du clavier quand on tape « @ » dans la page.
+class _MentionSuggestions extends StatelessWidget {
+  const _MentionSuggestions({required this.people, required this.onPick});
+
+  final List<Person> people;
+  final ValueChanged<Person> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 160),
+      alignment: Alignment.bottomCenter,
+      child: people.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              decoration: BoxDecoration(
+                color: BookColors.paperLight,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: BookColors.inkSoft.withValues(alpha: 0.25)),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8, offset: const Offset(0, -2))],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final p in people)
+                    InkWell(
+                      onTap: () => onPick(p),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        child: Row(
+                          children: [
+                            PersonAvatar(person: p, size: 28),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(p.displayName, style: BookText.body(size: 16))),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+}
