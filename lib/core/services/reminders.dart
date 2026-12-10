@@ -315,7 +315,7 @@ abstract final class Reminders {
         if (pages + asked + social > 0) {
           final parts = [
             if (pages > 0) pages == 1 ? '1 nouvelle page' : '$pages nouvelles pages',
-            if (asked > 0) asked == 1 ? '1 question pour toi' : '$asked questions pour toi',
+            if (asked > 0) asked == 1 ? '1 question pour la famille' : '$asked questions pour la famille',
             if (social > 0) social == 1 ? '1 réaction à tes pages' : '$social réactions et petits mots',
           ];
           await _plugin.show(
@@ -362,7 +362,7 @@ abstract final class Reminders {
       await show('${pages.length} nouvelles pages dans ta famille', 'Écrites par ${_names(writers)}.', '/familles/activite');
     }
     for (final e in byKind['question'] ?? const <Json>[]) {
-      await show('${who(asString(e['actor_id']))} te pose une question', asString(e['detail']), questionRoute(e) ?? '/accueil');
+      await show('${who(asString(e['actor_id']))} pose une question à la famille', asString(e['detail']), questionRoute(e) ?? '/accueil');
     }
     for (final e in byKind['answered'] ?? const <Json>[]) {
       await show('${who(asString(e['actor_id']))} a répondu à ta question', asString(e['detail']), questionRoute(e) ?? '/familles');
@@ -419,7 +419,7 @@ abstract final class Reminders {
       await _plugin.show(
         id: _familyBase + 40 + (entry.key.hashCode % 50).abs(),
         title: left == 0 ? 'C\'est l\'anniversaire de ${who(entry.key)} !' : 'Demain, c\'est l\'anniversaire de ${who(entry.key)}',
-        body: 'Pourquoi ne pas lui poser une question, ou écrire un souvenir avec elle ou lui ?',
+        body: 'Pourquoi ne pas lui écrire un petit mot, ou raconter un souvenir avec elle ou lui ?',
         notificationDetails: _familyDetails,
         payload: '/familles/lecteur/${entry.key}',
       );

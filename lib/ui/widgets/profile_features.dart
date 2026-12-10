@@ -10,7 +10,7 @@ import 'family_features.dart';
 import 'memory_card.dart';
 import 'ornaments.dart';
 
-/// Boutons sous le profil d'un proche : lui poser une question, notre lien de parenté.
+/// Bouton sous le profil d'un proche : notre lien de parenté.
 class ProfileActions extends ConsumerWidget {
   const ProfileActions({super.key, required this.person, required this.library});
 
@@ -27,11 +27,6 @@ class ProfileActions extends ConsumerWidget {
         spacing: 8,
         runSpacing: 6,
         children: [
-          FilledButton.icon(
-            onPressed: () => askQuestionTo(context, ref, person, self: false),
-            icon: const Icon(Icons.forum_outlined, size: 19),
-            label: const Text('Lui poser une question'),
-          ),
           OutlinedButton.icon(
               onPressed: () => editRelation(context, ref, person, relation),
               icon: const Icon(Icons.family_restroom_rounded, size: 19),
@@ -56,7 +51,7 @@ class ProfileExtras extends ConsumerWidget {
     final mentions = library.pagesMentioning(person.id);
     final timeline = library.timelineOf(person.id);
     final places = library.placesOf(person.id);
-    final asked = isMe ? library.questionsAskedBy(person.id).where((q) => q.targetId != person.id).toList() : const <Question>[];
+    final asked = isMe ? library.familyQuestionsAskedBy(person.id) : const <Question>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -64,19 +59,23 @@ class ProfileExtras extends ConsumerWidget {
           const SizedBox(height: 14),
           Center(
             child: TextButton.icon(
-              onPressed: () => askQuestionTo(context, ref, person, self: true),
+              onPressed: () => askMyOwnQuestion(context, ref, person),
               icon: const Icon(Icons.add_comment_outlined, size: 19),
               label: const Text('Me poser ma propre question'),
             ),
           ),
         ],
         if (asked.isNotEmpty) ...[
-          const OrnamentDivider(label: 'Mes questions aux proches', padding: EdgeInsets.only(top: 24, bottom: 10)),
+          const OrnamentDivider(label: 'Mes questions à la famille', padding: EdgeInsets.only(top: 24, bottom: 10)),
           for (final q in asked)
             _Line(
-              icon: library.answersFor(q.id).any((a) => a.userId == q.targetId) ? Icons.mark_chat_read_outlined : Icons.schedule_rounded,
-              text: '${library.person(q.targetId!).displayName} : « ${q.fullTitle} »',
-              trailing: library.answersFor(q.id).any((a) => a.userId == q.targetId) ? 'Lire' : 'En attente',
+              icon: library.answersFor(q.id).isNotEmpty ? Icons.mark_chat_read_outlined : Icons.schedule_rounded,
+              text: '« ${q.fullTitle} »',
+              trailing: switch (library.answersFor(q.id).length) {
+                0 => 'En attente',
+                1 => '1 réponse',
+                final n => '$n réponses',
+              },
               onTap: () => context.openQuestion(q.id),
             ),
         ],

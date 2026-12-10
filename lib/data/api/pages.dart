@@ -57,15 +57,20 @@ mixin _PagesApi on _ApiCore {
     return byId.values.toList();
   }
 
-  /// Questions posées par la famille, visibles pour moi.
+  /// Questions posées à mes familles, et celles que je me suis posées.
   Future<List<Question>> getCustomQuestions() => _read(
         'custom_questions_$myId',
         () => _allRows(() => _db.from('custom_questions').select().order('created_at').order('id')),
         (json) => asJsonList(json).map(Question.custom).toList(),
       );
 
+  /// Une question qu'on se pose à soi-même (ou à un livre qu'on tient pour un proche).
   Future<void> askQuestion(UserId targetId, String text) =>
       _guard(() => _db.from('custom_questions').insert({'target_id': targetId, 'text': text.trim()}));
+
+  /// Une question posée à une ou plusieurs de mes familles.
+  Future<void> askFamilies(List<int> familyIds, String text) =>
+      _guard(() => _db.from('custom_questions').insert({'family_ids': familyIds, 'text': text.trim()}));
 
   Future<void> deleteCustomQuestion(int customId) =>
       _guard(() => _db.from('custom_questions').delete().eq('id', customId));

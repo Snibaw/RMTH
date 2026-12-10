@@ -10,8 +10,11 @@ class Category {
     this.packId,
   });
 
-  /// Chapitre virtuel qui rassemble les questions posées par la famille (ou par soi-même).
+  /// Chapitre virtuel des questions qu'on se pose à soi-même (« Questions sur mesure »).
   static const customId = -1;
+
+  /// Chapitre virtuel des questions posées à une ou plusieurs familles (« La famille demande »).
+  static const familyAskId = -2;
 
   factory Category.fromJson(Json json) => Category(
         id: asInt(json['id']),
@@ -53,6 +56,7 @@ class Question {
     this.tags = const [],
     this.askerId,
     this.targetId,
+    this.familyIds = const [],
     this.createdAt,
     this.availableFrom,
   });
@@ -70,17 +74,19 @@ class Question {
     );
   }
 
-  /// Question posée par un proche (ou par soi-même) : ligne de `custom_questions`.
+  /// Question posée à une ou plusieurs familles, ou qu'on se pose à soi-même : ligne de `custom_questions`.
   /// Son identifiant dans l'app est négatif, pour ne pas se mélanger au catalogue.
   factory Question.custom(Json json) {
     final text = asString(json['text'], 'Question');
+    final families = [for (final f in (json['family_ids'] as List? ?? const [])) asInt(f)];
     return Question(
       id: -asInt(json['id']),
       shortTitle: text.length > 40 ? '${text.substring(0, 38)}…' : text,
       fullTitle: text,
-      categoryId: Category.customId,
+      categoryId: families.isEmpty ? Category.customId : Category.familyAskId,
       askerId: asString(json['asker_id']),
-      targetId: asString(json['target_id']),
+      targetId: json['target_id'] == null ? null : asString(json['target_id']),
+      familyIds: families,
       createdAt: asDate(json['created_at']),
     );
   }
@@ -91,9 +97,13 @@ class Question {
   final int categoryId;
   final List<String> tags;
 
-  /// Pour une question de la famille : qui la pose, et à qui.
+  /// Question sur mesure : qui la pose, et à qui (soi-même) ou à quelles familles.
   final UserId? askerId;
   final UserId? targetId;
+  final List<int> familyIds;
+
+  /// Question posée à une ou plusieurs familles.
+  bool get isFamilyQuestion => familyIds.isNotEmpty;
   final DateTime? createdAt;
 
   /// Question de la semaine : elle rejoint son chapitre à partir de cette date (le lundi suivant).

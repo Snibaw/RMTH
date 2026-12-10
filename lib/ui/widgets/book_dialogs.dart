@@ -258,3 +258,148 @@ Future<bool> showOfflineDialog(BuildContext context) async {
   );
   return result ?? false;
 }
+
+/// Un champ de texte et une liste à cocher (au moins une case) : renvoie le texte et les valeurs cochées.
+/// [allLabel] ajoute en tête une case qui coche ou décoche tout d'un coup.
+Future<(String, List<T>)?> showBookTextAndPicks<T>(
+  BuildContext context, {
+  required String title,
+  required BookField field,
+  required List<(T, String)> options,
+  Set<T>? selected,
+  String? message,
+  String? pickLabel,
+  String? allLabel,
+  String confirmLabel = 'Valider',
+}) {
+  return showDialog<(String, List<T>)>(
+    context: context,
+    builder: (context) => _TextAndPicksDialog<T>(
+      title: title,
+      field: field,
+      options: options,
+      selected: selected ?? {for (final o in options) o.$1},
+      message: message,
+      pickLabel: pickLabel,
+      allLabel: allLabel,
+      confirmLabel: confirmLabel,
+    ),
+  );
+}
+
+class _TextAndPicksDialog<T> extends StatefulWidget {
+  const _TextAndPicksDialog({
+    required this.title,
+    required this.field,
+    required this.options,
+    required this.selected,
+    required this.confirmLabel,
+    this.message,
+    this.pickLabel,
+    this.allLabel,
+  });
+
+  final String title;
+  final BookField field;
+  final List<(T, String)> options;
+  final Set<T> selected;
+  final String? message;
+  final String? pickLabel;
+  final String? allLabel;
+  final String confirmLabel;
+
+  @override
+  State<_TextAndPicksDialog<T>> createState() => _TextAndPicksDialogState<T>();
+}
+
+class _TextAndPicksDialogState<T> extends State<_TextAndPicksDialog<T>> {
+  final _formKey = GlobalKey<FormState>();
+  late final _controller = TextEditingController(text: widget.field.initialValue);
+  late final Set<T> _picked = {...widget.selected};
+  String? _pickError;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final textOk = _formKey.currentState?.validate() ?? false;
+    setState(() => _pickError = _picked.isEmpty ? 'Coche au moins une case' : null);
+    if (!textOk || _picked.isEmpty) return;
+    Navigator.pop(context, (_controller.text.trim(), [for (final o in widget.options) if (_picked.contains(o.$1)) o.$1]));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final all = widget.options.every((o) => _picked.contains(o.$1));
+    return _BookDialog(
+      title: widget.title,
+      message: widget.message,
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _controller,
+              autofocus: true,
+              style: BookText.body(size: 17),
+              minLines: 1,
+              maxLines: 4,
+              maxLength: 300,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(labelText: widget.field.label, hintText: widget.field.hint),
+              validator: (value) {
+                final v = value?.trim() ?? '';
+                if (v.isEmpty) return 'Ce champ est vide';
+                if (v.length < 3) return 'Un peu court';
+                return null;
+              },
+            ),
+            if (widget.options.length > 1) ...[
+              if (widget.pickLabel != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 2),
+                  child: Text(widget.pickLabel!, style: BookText.label(size: 12, color: BookColors.leather)),
+                ),
+              if (widget.allLabel != null)
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: all,
+                  title: Text(widget.allLabel!, style: BookText.body(size: 16).copyWith(fontWeight: FontWeight.w600)),
+                  onChanged: (v) => setState(() {
+                    if (v ?? false) {
+                      _picked.addAll([for (final o in widget.options) o.$1]);
+                    } else {
+                      _picked.clear();
+                    }
+                  }),
+                ),
+              for (final o in widget.options)
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.only(left: widget.allLabel != null ? 18 : 0),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _picked.contains(o.$1),
+                  title: Text(o.$2, style: BookText.body(size: 16)),
+                  onChanged: (v) => setState(() => (v ?? false) ? _picked.add(o.$1) : _picked.remove(o.$1)),
+                ),
+              if (_pickError != null)
+                Text(_pickError!, style: BookText.caption(size: 13, color: BookColors.seal)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        FilledButton(onPressed: _submit, child: Text(widget.confirmLabel)),
+      ],
+    );
+  }
+}

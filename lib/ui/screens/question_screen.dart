@@ -118,13 +118,13 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    question.askerId == question.targetId
-                        ? 'Une question que ${library.person(question.targetId!).displayName} s\'est posée'
-                        : 'Question de ${library.person(question.askerId!).displayName} pour ${library.person(question.targetId!).displayName}',
+                    question.isFamilyQuestion
+                        ? 'Question de ${library.person(question.askerId!).displayName} à ${library.familiesLabel(question)}'
+                        : 'Une question que ${library.person(question.targetId ?? question.askerId!).displayName} s\'est posée',
                     style: BookText.caption(size: 14),
                   ),
                 ),
-                if (question.askerId == library.me.id || question.targetId == library.me.id)
+                if (question.askerId == library.me.id || (!question.isFamilyQuestion && question.targetId == library.me.id))
                   IconButton(
                     tooltip: 'Retirer cette question',
                     icon: const Icon(Icons.delete_outline_rounded, size: 20, color: BookColors.inkFaint),

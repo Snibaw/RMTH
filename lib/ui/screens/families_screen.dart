@@ -127,6 +127,12 @@ class _FamiliesScreenState extends ConsumerState<FamiliesScreen> {
               spacing: 8,
               runSpacing: 6,
               children: [
+                if (library.families.isNotEmpty)
+                  FilledButton.icon(
+                    onPressed: () => askFamilyQuestion(context, ref, library),
+                    icon: const Icon(Icons.forum_outlined, size: 19),
+                    label: const Text('Poser une question à la famille'),
+                  ),
                 FilledButton.tonal(
                   onPressed: () => context.push(Routes.familyActivity),
                   child: Text(_newCount(ref) == 0 ? 'Quoi de neuf ?' : 'Quoi de neuf ? (${_newCount(ref)})'),

@@ -42,13 +42,9 @@ mixin _AdminApi on _ApiCore {
   // Administration (signalements, plantages, place utilisée) : réservé à l'administrateur
   // ---------------------------------------------------------------------------
 
-  Future<bool> isAppAdmin() async {
-    try {
-      return await _db.rpc('is_app_admin') == true;
-    } catch (_) {
-      return false;
-    }
-  }
+  /// Le lecteur est-il administrateur ? Lève une erreur si le serveur n'a pas répondu
+  /// (pour réessayer plutôt que de cacher l'onglet Administration jusqu'au prochain lancement).
+  Future<bool> isAppAdmin() async => await _db.rpc('is_app_admin') == true;
 
   Future<List<AdminReport>> adminReports() async {
     final rows = await _guard(() => _db.rpc('admin_reports'));
