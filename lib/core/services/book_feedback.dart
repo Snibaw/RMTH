@@ -69,8 +69,9 @@ abstract final class BookFeedback {
   static double _volume(BookSound sound) => switch (sound) {
         BookSound.page => 0.45,
         BookSound.papy => 0.35,
-        BookSound.eraser => 0.45,
+        BookSound.eraser => 1.0,
         BookSound.paper => 0.55,
+        BookSound.tear => 0.9,
         _ => 0.7,
       };
 

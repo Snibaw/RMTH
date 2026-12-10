@@ -147,7 +147,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
           _Switch(
             title: 'Quand mes proches écrivent',
-            subtitle: "Nouvelles pages, questions, réactions, petits mots, capsules et anniversaires",
+            subtitle: "Nouvelles pages, questions, réactions, petits mots et anniversaires",
             value: settings.familyNotify,
             onChanged: (v) async {
               set((s) => s.copyWith(familyNotify: v));

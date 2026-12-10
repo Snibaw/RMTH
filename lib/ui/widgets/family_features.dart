@@ -114,6 +114,13 @@ Future<void> showMemberActions(BuildContext context, WidgetRef ref, Family famil
               title: const Text('Retirer de la famille', style: TextStyle(color: BookColors.seal)),
               onTap: () => Navigator.pop(context, 'remove'),
             ),
+          if (canManage)
+            ListTile(
+              leading: const Icon(Icons.block_rounded, color: BookColors.seal),
+              title: const Text('Bannir de la famille', style: TextStyle(color: BookColors.seal)),
+              subtitle: const Text('Retrait de la famille, et plus personne ne pourra l\'inviter'),
+              onTap: () => Navigator.pop(context, 'ban'),
+            ),
         ],
       ),
     ),
@@ -152,6 +159,134 @@ Future<void> showMemberActions(BuildContext context, WidgetRef ref, Family famil
       );
       if (!ok) return;
       await runBookAction(() => ref.read(bookActionsProvider).removeMember(family.id, member.id), successFallback: 'Membre retiré.');
+    case 'ban':
+      final ok = await showBookConfirm(
+        context,
+        title: 'Bannir ${member.displayName} ?',
+        message: 'Cette personne sera retirée de « ${family.name} » et personne ne pourra plus l\'inviter, '
+            'tant que tu ne lèves pas le bannissement.',
+        confirmLabel: 'Bannir',
+        destructive: true,
+      );
+      if (!ok) return;
+      await runBookAction(() => ref.read(bookActionsProvider).banFromFamily(family.id, memberId: member.id),
+          successFallback: 'Bannissement enregistré.');
+  }
+}
+
+/// Les bannis d'une famille : bannir quelqu'un par e-mail ou code lecteur, ou lever un bannissement.
+Future<void> showFamilyBans(BuildContext context, WidgetRef ref, Family family) {
+  return showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: BookColors.paperLight,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+    builder: (_) => _FamilyBansSheet(family: family),
+  );
+}
+
+class _FamilyBansSheet extends ConsumerStatefulWidget {
+  const _FamilyBansSheet({required this.family});
+
+  final Family family;
+
+  @override
+  ConsumerState<_FamilyBansSheet> createState() => _FamilyBansSheetState();
+}
+
+class _FamilyBansSheetState extends ConsumerState<_FamilyBansSheet> {
+  List<FamilyBan>? _bans;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final bans = await ref.read(apiProvider).getFamilyBans(widget.family.id);
+      if (mounted) setState(() => _bans = bans);
+    } catch (_) {
+      if (mounted) setState(() => _bans = const []);
+    }
+  }
+
+  Future<void> _ban() async {
+    final values = await showBookTextInput(
+      context,
+      title: 'Bannir quelqu\'un',
+      message: 'Son adresse e-mail (celle de son compte Google) ou son code lecteur. '
+          'Si cette personne fait partie de la famille, elle en sera retirée, et personne ne pourra plus l\'inviter.',
+      fields: const [BookField(label: 'E-mail ou code lecteur', hint: 'Ex. prenom@gmail.com ou K7PM3Q')],
+      confirmLabel: 'Bannir',
+    );
+    final target = values?.first.trim() ?? '';
+    if (target.isEmpty) return;
+    final ok = await runBookAction(
+      () => ref.read(bookActionsProvider).banFromFamily(widget.family.id, target: target),
+      successFallback: 'Bannissement enregistré.',
+    );
+    if (ok) await _load();
+  }
+
+  Future<void> _unban(FamilyBan ban) async {
+    final ok = await showBookConfirm(
+      context,
+      title: 'Lever le bannissement ?',
+      message: 'On pourra de nouveau inviter ${ban.label} dans « ${widget.family.name} ».',
+      confirmLabel: 'Lever',
+    );
+    if (!ok) return;
+    final done = await runBookAction(() async {
+      await ref.read(apiProvider).unban(ban.id);
+      return 'Bannissement levé.';
+    });
+    if (done) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bans = _bans;
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
+          children: [
+            Text('Bannis de « ${widget.family.name} »', style: BookText.heading(size: 21)),
+            const SizedBox(height: 10),
+            if (bans == null)
+              const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
+            else if (bans.isEmpty)
+              Text('Personne n\'est banni.', style: BookText.caption(size: 15))
+            else
+              for (final ban in bans)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.block_rounded, color: BookColors.seal),
+                  title: Text(ban.label, style: BookText.body(size: 16)),
+                  subtitle: ban.createdAt == null
+                      ? null
+                      : Text('Depuis le ${formatFrenchDate(ban.createdAt)}', style: BookText.caption(size: 13)),
+                  trailing: TextButton(onPressed: () => _unban(ban), child: const Text('Lever')),
+                ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _ban,
+                style: OutlinedButton.styleFrom(foregroundColor: BookColors.seal),
+                icon: const Icon(Icons.block_rounded, size: 19),
+                label: const Text('Bannir quelqu\'un'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

@@ -137,7 +137,7 @@ String memoryDateLabel(int? year, [MemoryPrecision precision = MemoryPrecision.y
 enum PageVisibility {
   families('Toutes mes familles'),
   family('Une seule famille'),
-  private('Moi seul');
+  private('Seulement moi');
 
   const PageVisibility(this.label);
 

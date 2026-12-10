@@ -46,7 +46,7 @@ class AboutScreen extends ConsumerWidget {
               'un rapport technique (l\'erreur, la version de l\'app et du téléphone) est envoyé, sans le contenu de tes pages.'),
           title('Qui peut lire tes pages'),
           para('Seulement toi et les membres des familles que tu as rejointes, selon ce que tu choisis pour chaque page '
-              '(toutes mes familles, une seule, ou moi seul). Une capsule reste fermée jusqu\'à sa date. '
+              '(toutes mes familles, ou seulement moi). '
               'Rien n\'est public, rien n\'est vendu, il n\'y a pas de publicité.'),
           title('Où sont les données'),
           para('Sur les serveurs de Supabase (base de données et fichiers), accessibles uniquement par l\'app avec ton compte. '

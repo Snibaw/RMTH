@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/book_theme.dart';
-import '../../core/utils/formatters.dart';
 import '../../data/library.dart';
 import '../../data/models/models.dart';
 
@@ -10,15 +9,13 @@ extension PageDetailsText on PageDetails {
 
   /// Résumé court pour le titre du panneau.
   String get summary => [
-        if (visibility != PageVisibility.families) visibility == PageVisibility.private ? 'privée' : 'une famille',
+        if (visibility != PageVisibility.families) visibility == PageVisibility.private ? 'seulement moi' : 'une famille',
         if (memoryYear != null) memoryDateLabel(memoryYear, memoryPrecision, memorySeason),
         if (memoryPlace.trim().isNotEmpty) memoryPlace.trim(),
-        if (mentions.isNotEmpty) mentions.length == 1 ? '1 personne' : '${mentions.length} personnes',
-        if (isSealedInFuture) 'capsule',
       ].join(' · ');
 }
 
-/// Panneau « Détails de la page » : qui la lit, quand et où, de qui elle parle, capsule temporelle.
+/// Panneau « Détails de la page » : qui la lit, quand et où.
 class PageDetailsEditor extends StatefulWidget {
   const PageDetailsEditor({super.key, required this.details, required this.library, required this.onChanged});
 
@@ -47,43 +44,31 @@ class _PageDetailsEditorState extends State<PageDetailsEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final library = widget.library;
-    final people = library.knownPeople.where((p) => p.id != library.me.id).toList()
-      ..sort((a, b) => a.displayName.compareTo(b.displayName));
-    final sealed = d.isSealedInFuture;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Label('Qui peut lire cette page ?'),
+        const _Label('Qui peut lire cette page ?'),
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
-            for (final v in PageVisibility.values)
-              if (v != PageVisibility.family || library.families.isNotEmpty)
-                ChoiceChip(
-                  label: Text(v.label),
-                  selected: d.visibility == v,
-                  onSelected: (_) => _set(d.copyWith(
-                    visibility: v,
-                    familyId: () => v == PageVisibility.family ? (d.familyId ?? library.families.first.id) : null,
-                  )),
-                ),
+            // Toutes les familles, ou seulement moi : pas d'entre-deux.
+            for (final v in const [PageVisibility.families, PageVisibility.private])
+              ChoiceChip(
+                label: Text(v.label),
+                selected: d.visibility == v,
+                onSelected: (_) => _set(d.copyWith(visibility: v, familyId: () => null)),
+              ),
           ],
         ),
-        if (d.visibility == PageVisibility.family && library.families.length > 1)
+        if (d.visibility == PageVisibility.family)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: DropdownButton<int>(
-              value: d.familyId,
-              isExpanded: true,
-              items: [for (final f in library.families) DropdownMenuItem(value: f.id, child: Text(f.name))],
-              onChanged: (id) => _set(d.copyWith(familyId: () => id)),
-            ),
+            child: Text('Pour l\'instant, une seule de tes familles lit cette page. Choisis l\'une des deux options.',
+                style: BookText.caption(size: 13)),
           ),
         const SizedBox(height: 14),
-        _Label('Quand et où ?'),
+        const _Label('Quand et où ?'),
         Row(
           children: [
             SizedBox(
@@ -148,58 +133,6 @@ class _PageDetailsEditorState extends State<PageDetailsEditor> {
             ),
           ),
         ],
-        if (people.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          _Label('De qui parle cette page ?'),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final p in people)
-                FilterChip(
-                  label: Text(p.displayName),
-                  selected: d.mentions.contains(p.id),
-                  onSelected: (on) => _set(d.copyWith(
-                    mentions: on ? [...d.mentions, p.id] : d.mentions.where((m) => m != p.id).toList(),
-                  )),
-                ),
-            ],
-          ),
-        ],
-        const SizedBox(height: 14),
-        _Label('Capsule temporelle'),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: sealed,
-          title: Text(sealed ? 'S\'ouvrira le ${formatFrenchDate(d.sealedUntil)}' : 'Sceller cette page jusqu\'à une date',
-              style: BookText.body(size: 15)),
-          subtitle: Text('Personne d\'autre ne la lira avant.', style: BookText.caption(size: 13)),
-          onChanged: (on) async {
-            if (!on) {
-              _set(d.copyWith(sealedUntil: () => null, recipientId: () => null));
-              return;
-            }
-            final now = DateTime.now();
-            final picked = await showDatePicker(
-              context: context,
-              initialDate: DateTime(now.year + 1, now.month, now.day),
-              firstDate: now.add(const Duration(days: 1)),
-              lastDate: DateTime(now.year + 80),
-              helpText: 'Date d\'ouverture',
-            );
-            if (picked != null) _set(d.copyWith(sealedUntil: () => DateTime(picked.year, picked.month, picked.day, 8)));
-          },
-        ),
-        if (sealed && people.isNotEmpty)
-          DropdownButton<String>(
-            value: d.recipientId ?? '',
-            isExpanded: true,
-            items: [
-              const DropdownMenuItem(value: '', child: Text('Pour toute la famille')),
-              for (final p in people) DropdownMenuItem(value: p.id, child: Text('Seulement pour ${p.displayName}')),
-            ],
-            onChanged: (id) => _set(d.copyWith(recipientId: () => id == null || id.isEmpty ? null : id)),
-          ),
       ],
     );
   }

@@ -160,6 +160,12 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                           icon: const Icon(Icons.person_add_alt_1_outlined, size: 19),
                           label: const Text('Inviter un proche'),
                         ),
+                      if (family.canManage(library.me.id))
+                        TextButton.icon(
+                          onPressed: () => showFamilyBans(context, ref, family),
+                          icon: const Icon(Icons.block_rounded, size: 19),
+                          label: const Text('Bannis'),
+                        ),
                       TextButton.icon(
                         style: TextButton.styleFrom(foregroundColor: BookColors.seal),
                         onPressed: () {

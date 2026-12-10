@@ -9,6 +9,7 @@ import '../../core/api/api_exception.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/mentions.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../data/library.dart';
@@ -92,6 +93,9 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   late final AnimationController _eraser =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1000));
 
+  /// La page qu'on arrache se déchire en haut et tombe hors de l'écran.
+  late final AnimationController _tear = AnimationController(vsync: this, duration: const Duration(milliseconds: 750));
+
   @override
   void initState() {
     super.initState();
@@ -106,6 +110,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     _undo.dispose();
     _seal.dispose();
     _eraser.dispose();
+    _tear.dispose();
     super.dispose();
   }
 
@@ -126,6 +131,26 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     });
     _celebrateMilestones();
     setState(() {});
+  }
+
+  /// Les proches qu'on peut citer avec « @ » (tout le monde sauf soi).
+  List<Person> _mentionable(Library library) =>
+      library.knownPeople.where((p) => p.id != library.me.id).toList()
+        ..sort((a, b) => a.displayName.compareTo(b.displayName));
+
+  /// Un proche choisi dans la liste : « @Mar » devient « @Marie ».
+  void _insertMention(Person person) {
+    final query = mentionQueryAt(_controller.value);
+    if (query == null) return;
+    final text = _controller.text;
+    final end = _controller.selection.baseOffset;
+    final inserted = '@${person.displayName} ';
+    final next = '${text.substring(0, query.start)}$inserted${text.substring(end)}';
+    _controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: query.start + inserted.length),
+    );
+    BookFeedback.tap();
   }
 
   /// Tirets de dialogue et tirets doubles remplacés par des tirets cadratins.
@@ -227,17 +252,27 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    BookFeedback.play(BookSound.tear);
+    FocusScope.of(context).unfocus();
     setState(() => _saving = true);
+    // Le bruit de déchirure et la page qui tombe d'abord ; la page ne tourne (et ne fait son bruit)
+    // qu'une fois la déchirure finie.
+    BookFeedback.play(BookSound.tear);
+    BookFeedback.thump();
+    final falling = BookMotion.full ? _tear.forward(from: 0) : Future<void>.delayed(const Duration(milliseconds: 750));
     final ok = await runBookAction(
       () => ref.read(bookActionsProvider).deleteAnswer(existing.id),
       successFallback: 'Page arrachée.',
     );
+    await falling;
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (!mounted) return;
       _clearDrafts();
       _leave();
+    } else {
+      _tear.value = 0;
     }
   }
 
@@ -293,6 +328,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     final voice = _voice;
     final text = voice ? '' : _controller.text.trim();
     final existing = library.myAnswerFor(widget.questionId);
+    // Les personnes citées avec « @ » dans le texte sont les mentions de la page.
+    _details = _details.copyWith(mentions: mentionsIn(text, _mentionable(library)));
     final detailsChanged = existing != null && !_sameDetails(PageDetails.of(existing), _details);
     final savedVoice = existing == null
         ? const <MediaItem>[]
@@ -353,11 +390,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
         showBookToast('Page mise à la corbeille : tu peux la récupérer pendant 30 jours.');
       } else {
         await ref.read(bookActionsProvider).savePage(page);
-        showBookToast(_details.isSealedInFuture
-            ? 'Capsule scellée jusqu\'au ${formatFrenchDate(_details.sealedUntil)}.'
-            : voice
-                ? 'Ta page racontée a été ajoutée au livre.'
-                : 'Ta page a été ajoutée au livre.');
+        showBookToast(voice ? 'Ta page racontée a été ajoutée au livre.' : 'Ta page a été ajoutée au livre.');
       }
       success = true;
     } on ApiException catch (e) {
@@ -558,7 +591,23 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       },
       child: Scaffold(
         backgroundColor: BookColors.paper,
-        body: PaperBackground(
+        body: AnimatedBuilder(
+          animation: _tear,
+          builder: (context, child) {
+            final t = Curves.easeIn.transform(_tear.value);
+            if (t == 0) return child!;
+            return ClipPath(
+              clipper: _TornEdgeClipper(t),
+              child: Transform(
+                alignment: Alignment.topLeft,
+                transform: Matrix4.identity()
+                  ..translateByDouble(t * 40, t * 700, 0, 1)
+                  ..rotateZ(t * 0.25),
+                child: Opacity(opacity: (1 - t * 0.8).clamp(0, 1), child: child),
+              ),
+            );
+          },
+          child: PaperBackground(
           child: Stack(
             children: [
               SafeArea(
@@ -724,6 +773,11 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                           ),
                         ),
                       ),
+                      if (!_voice && !_saving)
+                        _MentionSuggestions(
+                          people: mentionCandidates(_mentionable(library), mentionQueryAt(_controller.value)),
+                          onPick: _insertMention,
+                        ),
                       _BottomBar(
                         words: words,
                         voice: _voice,
@@ -743,6 +797,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
               Positioned.fill(child: IgnorePointer(child: _SealStamp(animation: _seal, color: color))),
             ],
           ),
+        ),
         ),
       ),
     );

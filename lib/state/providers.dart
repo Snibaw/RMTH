@@ -233,15 +233,6 @@ final activityProvider = FutureProvider<List<ActivityEvent>>((ref) async {
   return ref.watch(apiProvider).getActivity();
 });
 
-final capsulesProvider = FutureProvider<List<Capsule>>((ref) async {
-  await ref.watch(_userIdProvider.future);
-  try {
-    return await ref.watch(apiProvider).getCapsules();
-  } catch (_) {
-    return const <Capsule>[];
-  }
-});
-
 final serverDraftsProvider = FutureProvider<Map<int, ServerDraft>>((ref) async {
   await ref.watch(_userIdProvider.future);
   try {
@@ -299,7 +290,6 @@ Future<void> refreshBook(WidgetRef ref) async {
   ref.invalidate(customQuestionsProvider);
   ref.invalidate(socialProvider);
   ref.invalidate(activityProvider);
-  ref.invalidate(capsulesProvider);
   try {
     await ref.read(libraryProvider.future);
   } catch (_) {
@@ -316,7 +306,6 @@ void retryEverything(WidgetRef ref) {
   ref.invalidate(skippedQuestionsProvider);
   ref.invalidate(socialProvider);
   ref.invalidate(activityProvider);
-  ref.invalidate(capsulesProvider);
   ref.invalidate(serverDraftsProvider);
   ref.invalidate(answersProvider);
   ref.invalidate(familiesProvider);
@@ -499,6 +488,12 @@ class BookActions {
 
   Future<String?> removeMember(int familyId, UserId memberId) async {
     final message = await _api.removeMember(familyId, memberId);
+    await _reload([familiesProvider, answersProvider]);
+    return message;
+  }
+
+  Future<String?> banFromFamily(int familyId, {String? target, UserId? memberId}) async {
+    final message = await _api.banFromFamily(familyId, target: target, memberId: memberId);
     await _reload([familiesProvider, answersProvider]);
     return message;
   }

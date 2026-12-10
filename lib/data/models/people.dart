@@ -163,3 +163,20 @@ class Invitation {
   final Person inviter;
   final DateTime? createdAt;
 }
+
+/// Une personne bannie d'une famille (par son compte ou par une adresse e-mail).
+class FamilyBan {
+  const FamilyBan({required this.id, required this.label, this.userId, this.createdAt});
+
+  factory FamilyBan.fromJson(Json json) => FamilyBan(
+        id: asInt(json['id']),
+        label: asString(json['label'], 'Inconnu'),
+        userId: json['user_id']?.toString(),
+        createdAt: asDate(json['created_at']),
+      );
+
+  final int id;
+  final String label;
+  final UserId? userId;
+  final DateTime? createdAt;
+}
