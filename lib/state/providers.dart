@@ -275,7 +275,16 @@ final invitationsProvider = FutureProvider<List<Invitation>>((ref) async {
 /// Le lecteur est-il l'administrateur de l'app (page « Signalements ») ?
 final isAppAdminProvider = FutureProvider<bool>((ref) async {
   await ref.watch(_userIdProvider.future);
-  return ref.watch(apiProvider).isAppAdmin();
+  final api = ref.watch(apiProvider);
+  // Au lancement, la session peut être en train de se rafraîchir : on réessaie avant de conclure.
+  for (var attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await api.isAppAdmin();
+    } catch (_) {
+      await Future<void>.delayed(Duration(seconds: 2 + attempt * 3));
+    }
+  }
+  return false;
 });
 
 final libraryProvider = FutureProvider<Library>((ref) async {
@@ -423,6 +432,11 @@ class BookActions {
 
   Future<void> askQuestion(UserId targetId, String text) async {
     await _api.askQuestion(targetId, text);
+    await _reload([customQuestionsProvider]);
+  }
+
+  Future<void> askFamilies(List<int> familyIds, String text) async {
+    await _api.askFamilies(familyIds, text);
     await _reload([customQuestionsProvider]);
   }
 

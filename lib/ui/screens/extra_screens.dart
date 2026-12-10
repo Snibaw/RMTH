@@ -149,7 +149,7 @@ class ActivityTile extends StatelessWidget {
           '${who.displayName} a réagi ${ReactionKind.fromName(event.detail)?.emoji ?? ''} à ta page « ${question?.shortTitle ?? ''} »'),
       'comment' => (Icons.sticky_note_2_outlined, '${who.displayName} : « ${event.detail ?? ''} »'),
       'version' => (Icons.record_voice_over_outlined, '${who.displayName} a raconté sa version de « ${question?.shortTitle ?? ''} »'),
-      'question' => (Icons.forum_outlined, '${who.displayName} te demande : « ${event.detail ?? ''} »'),
+      'question' => (Icons.forum_outlined, '${who.displayName} demande à la famille : « ${event.detail ?? ''} »'),
       'answered' => (Icons.mark_chat_read_outlined, '${who.displayName} a répondu à ta question « ${event.detail ?? ''} »'),
       'mention' => (Icons.person_pin_outlined, '${who.displayName} parle de toi dans « ${question?.shortTitle ?? 'une page'} »'),
       'capsule' => (Icons.hourglass_bottom_rounded, 'La capsule de ${who.displayName} vient de s\'ouvrir'),

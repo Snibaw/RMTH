@@ -28,6 +28,8 @@
     #chargement img { width: 132px; height: auto; animation: respire 2.4s ease-in-out infinite; }
     #chargement p { margin: 18px 0 0; }
     @keyframes respire { 50% { transform: scale(1.05); opacity: .85; } }
+    /* Bouton officiel de Google : transparent, posé sur le bouton dessiné par l'app (il reçoit le clic). */
+    flt-platform-view iframe[src*="accounts.google.com"] { opacity: 0.01 !important; }
   </style>
 </head>
 <body>

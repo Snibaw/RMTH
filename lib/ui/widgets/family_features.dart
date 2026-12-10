@@ -17,21 +17,48 @@ import 'paper.dart';
 const roleLabels = {'owner': 'créateur', 'admin': 'administrateur', 'member': 'membre', 'reader': 'lecteur seul'};
 
 /// Poser une question à un proche (B1), ou à soi-même (E3).
-Future<void> askQuestionTo(BuildContext context, WidgetRef ref, Person target, {required bool self}) async {
+Future<void> askMyOwnQuestion(BuildContext context, WidgetRef ref, Person me) async {
   final values = await showBookTextInput(
     context,
-    title: self ? 'Ma propre question' : 'Une question pour ${target.displayName}',
-    message: self
-        ? 'Un souvenir qui n\'est dans aucun chapitre ? Pose-toi la question : elle rejoindra « Questions sur mesure ».'
-        : 'Elle apparaîtra dans son livre, avec ton nom. Tu seras prévenu quand elle y aura répondu.',
-    fields: [BookField(label: 'Ta question', hint: self ? 'La fois où…' : 'Comment as-tu rencontré…')],
-    confirmLabel: self ? 'Ajouter' : 'Poser la question',
+    title: 'Ma propre question',
+    message: 'Un souvenir qui n\'est dans aucun chapitre ? Pose-toi la question : elle rejoindra « Questions sur mesure ».',
+    fields: const [BookField(label: 'Ta question', hint: 'La fois où…')],
+    confirmLabel: 'Ajouter',
   );
   final text = values?.first.trim() ?? '';
   if (text.isEmpty) return;
   await runBookAction(() async {
-    await ref.read(bookActionsProvider).askQuestion(target.id, text);
-    return self ? 'Question ajoutée à ton livre.' : 'Question envoyée à ${target.displayName}.';
+    await ref.read(bookActionsProvider).askQuestion(me.id, text);
+    return 'Question ajoutée à ton livre.';
+  });
+}
+
+/// Poser une question à une, plusieurs ou toutes ses familles : elle arrive dans « La famille demande »
+/// de chacun de leurs membres. [familyId] : la famille cochée d'abord (sinon toutes).
+Future<void> askFamilyQuestion(BuildContext context, WidgetRef ref, Library library, {int? familyId}) async {
+  final families = library.families;
+  if (families.isEmpty) {
+    showBookToast('Crée ou rejoins une famille pour lui poser une question.');
+    return;
+  }
+  final result = await showBookTextAndPicks<int>(
+    context,
+    title: 'Une question pour la famille',
+    message: 'Chacun pourra y répondre dans son livre, au chapitre « La famille demande ». Tu seras prévenu des réponses.',
+    field: const BookField(label: 'Ta question', hint: 'Quel était le plat préféré de…'),
+    options: [for (final f in families) (f.id, f.name)],
+    selected: familyId == null ? null : {familyId},
+    pickLabel: 'À QUI ?',
+    allLabel: 'Toutes mes familles',
+    confirmLabel: 'Poser la question',
+  );
+  if (result == null) return;
+  final (text, ids) = result;
+  await runBookAction(() async {
+    await ref.read(bookActionsProvider).askFamilies(ids, text);
+    return ids.length == 1 && families.length > 1
+        ? 'Question posée à « ${families.firstWhere((f) => f.id == ids.first).name} ».'
+        : (ids.length == 1 ? 'Question posée à ta famille.' : 'Question posée à ${ids.length} familles.');
   });
 }
 
@@ -41,7 +68,7 @@ Future<void> editRelation(BuildContext context, WidgetRef ref, Person other, Str
     'Sœur', 'Frère', 'Tante', 'Oncle', 'Cousine', 'Cousin', 'Épouse', 'Époux', 'Belle-fille', 'Gendre', 'Amie', 'Ami'];
   final choice = await showBookChoice<String>(
     context,
-    title: '${other.displayName}, c\'est ma…',
+    title: '${other.displayName}, c\'est mon / ma…',
     selected: current,
     options: [
       for (final s in suggestions) (s, s, null),
@@ -55,7 +82,7 @@ Future<void> editRelation(BuildContext context, WidgetRef ref, Person other, Str
     final values = await showBookTextInput(
       context,
       title: 'Lien de parenté',
-      fields: [BookField(label: '${other.displayName} est ma / mon…', initialValue: current ?? '')],
+      fields: [BookField(label: '${other.displayName} est mon / ma…', initialValue: current ?? '')],
       confirmLabel: 'Enregistrer',
     );
     if (values == null) return;
@@ -91,12 +118,6 @@ Future<void> showMemberActions(BuildContext context, WidgetRef ref, Family famil
             title: const Text('Ouvrir son livre'),
             onTap: () => Navigator.pop(context, 'open'),
           ),
-          if (member.id != me)
-            ListTile(
-              leading: const Icon(Icons.forum_outlined),
-              title: const Text('Lui poser une question'),
-              onTap: () => Navigator.pop(context, 'ask'),
-            ),
           if (member.id != me && !member.isManaged)
             ListTile(
               leading: const Icon(Icons.family_restroom_rounded),
@@ -123,8 +144,6 @@ Future<void> showMemberActions(BuildContext context, WidgetRef ref, Family famil
   switch (action) {
     case 'open':
       context.openReader(member.id);
-    case 'ask':
-      await askQuestionTo(context, ref, member, self: false);
     case 'relation':
       await editRelation(context, ref, member, relation);
     case 'role':
@@ -228,9 +247,9 @@ class BirthdaysCard extends ConsumerWidget {
               icon: Icons.cake_outlined,
               title: left == 0 ? 'C\'est l\'anniversaire de ${person.displayName} !' : 'Anniversaire de ${person.displayName}',
               subtitle: left == 0
-                  ? 'Pose-lui une question pour l\'occasion'
+                  ? 'Un petit mot dans son livre pour l\'occasion ?'
                   : '${left == 1 ? 'Demain' : 'Dans $left jours'}, le ${formatFrenchDate(date)}',
-              onTap: () => askQuestionTo(context, ref, person, self: false),
+              onTap: () => context.openReader(person.id),
             ),
         ],
       ),
@@ -238,7 +257,7 @@ class BirthdaysCard extends ConsumerWidget {
   }
 }
 
-/// Questions que la famille m'a posées et auxquelles je n'ai pas encore répondu (B1).
+/// Questions posées à mes familles auxquelles je n'ai pas encore répondu.
 class PendingQuestionsCard extends StatelessWidget {
   const PendingQuestionsCard({super.key, required this.library});
 
@@ -255,7 +274,7 @@ class PendingQuestionsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SectionLabel(pending.length == 1 ? 'Un proche te pose une question' : 'Tes proches te posent ${pending.length} questions',
+            SectionLabel(pending.length == 1 ? 'Ta famille te pose une question' : 'Ta famille te pose ${pending.length} questions',
                 color: BookColors.rose),
             const SizedBox(height: 6),
             for (final q in pending.take(3))
@@ -275,7 +294,7 @@ class PendingQuestionsCard extends StatelessWidget {
               ),
             if (pending.length > 3)
               TextButton(
-                onPressed: () => context.openChapter(Category.customId),
+                onPressed: () => context.openChapter(Category.familyAskId),
                 child: Text('Voir les ${pending.length} questions'),
               ),
           ],

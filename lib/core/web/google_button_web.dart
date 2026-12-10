@@ -50,28 +50,55 @@ class _GoogleWebButtonState extends State<GoogleWebButton> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<void>(
-      future: _ready,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const SizedBox(height: 44, child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
-        }
-        if (snapshot.hasError) return const Text('La connexion Google est indisponible pour le moment.');
-        return SizedBox(
-          height: 44,
-          child: gsi.renderButton(
-            configuration: gsi.GSIButtonConfiguration(
-              type: gsi.GSIButtonType.standard,
-              theme: gsi.GSIButtonTheme.filledBlue,
-              size: gsi.GSIButtonSize.large,
-              text: gsi.GSIButtonText.continueWith,
-              shape: gsi.GSIButtonShape.pill,
-              locale: 'fr',
-              minimumWidth: 280,
-            ),
-          ),
-        );
-      },
+    // Le bouton officiel de Google vit dans une fenêtre HTML posée au-dessus de la page : seul, il
+    // arrive en retard, change de taille en se chargeant et glisse quand la page défile.
+    // On dessine donc notre propre bouton, aux couleurs du livre, et le bouton de Google, transparent,
+    // est posé exactement dessus pour recevoir le clic.
+    final looks = IgnorePointer(
+      child: FilledButton.icon(
+        onPressed: () {},
+        style: FilledButton.styleFrom(minimumSize: const Size(_width, _height), maximumSize: const Size(_width, _height)),
+        icon: const Icon(Icons.login_rounded),
+        label: const Text('Continuer avec Google'),
+      ),
+    );
+    return SizedBox(
+      width: _width,
+      height: _height,
+      child: FutureBuilder<void>(
+        future: _ready,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(child: Text('La connexion Google est indisponible pour le moment.', textAlign: TextAlign.center));
+          }
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              looks,
+              if (snapshot.connectionState == ConnectionState.done)
+                Opacity(
+                  opacity: 0.01,
+                  child: Center(
+                    child: gsi.renderButton(
+                      configuration: gsi.GSIButtonConfiguration(
+                        type: gsi.GSIButtonType.standard,
+                        theme: gsi.GSIButtonTheme.filledBlue,
+                        size: gsi.GSIButtonSize.large,
+                        text: gsi.GSIButtonText.continueWith,
+                        shape: gsi.GSIButtonShape.pill,
+                        locale: 'fr',
+                        minimumWidth: _width,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
+
+  static const double _width = 280;
+  static const double _height = 44;
 }

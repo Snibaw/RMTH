@@ -286,6 +286,14 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
               ),
             ),
             const SizedBox(height: 10),
+            Center(
+              child: FilledButton.icon(
+                onPressed: () => askFamilyQuestion(context, ref, library, familyId: family.id),
+                icon: const Icon(Icons.forum_outlined, size: 19),
+                label: const Text('Poser une question à cette famille'),
+              ),
+            ),
+            const SizedBox(height: 10),
             WeeklyQuestionCard(family: family, library: library),
             BirthdaysCard(library: library, familyId: family.id),
             const OrnamentDivider(label: 'Où en est le livre', padding: EdgeInsets.only(top: 10, bottom: 12)),

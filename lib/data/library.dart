@@ -18,14 +18,14 @@ class Library {
     final allCategories = [
       // Toutes les questions pour tout le monde : plus de packs ni de profil de questions.
       ...categories,
-      if (customQuestions.any((q) => q.targetId == me.id))
-        const Category(id: Category.customId, title: 'Questions sur mesure', color: Color(0xFFB0643C)),
+      if (customQuestions.any((q) => q.isFamilyQuestion)) familyAskCategory,
+      if (customQuestions.any((q) => !q.isFamilyQuestion && q.targetId == me.id)) customCategory,
     ];
     for (final category in _allCategories) {
       _categoriesById[category.id] = category;
     }
-    _categoriesById[Category.customId] =
-        const Category(id: Category.customId, title: 'Questions sur mesure', color: Color(0xFFB0643C));
+    _categoriesById[Category.customId] = customCategory;
+    _categoriesById[Category.familyAskId] = familyAskCategory;
     for (final category in allCategories) {
       _questionsByCategory[category.id] = [];
     }
@@ -33,7 +33,8 @@ class Library {
       // Une question sans chapitre connu est ignorée.
       if (!question.isCustom && !_categoriesById.containsKey(question.categoryId)) continue;
       _questionsById[question.id] = question;
-      if (question.isCustom && question.targetId != me.id) continue;
+      // Les questions qu'un proche s'est posées restent hors des chapitres (leurs pages se lisent quand même).
+      if (question.isCustom && !question.isFamilyQuestion && question.targetId != me.id) continue;
       // La question de la semaine ne rejoint son chapitre qu'à la fin de sa semaine (le lundi suivant).
       if (!question.isListed) continue;
       _questionsByCategory[question.categoryId]?.add(question);
@@ -78,14 +79,32 @@ class Library {
   /// Mes pages mises à la corbeille (les plus récentes d'abord).
   late final List<Answer> trash;
 
-  /// Questions sur mesure posées à [userId] par d'autres et encore sans réponse.
+  static const customCategory = Category(id: Category.customId, title: 'Questions sur mesure', color: Color(0xFFB0643C));
+  static const familyAskCategory = Category(id: Category.familyAskId, title: 'La famille demande', color: Color(0xFF8A5A9E));
+
+  /// Questions posées à mes familles par d'autres, auxquelles [userId] n'a pas encore répondu
+  /// (ni marquées « pas concerné »).
   List<Question> pendingQuestionsFor(UserId userId) => [
         for (final q in _customQuestions)
-          if (q.targetId == userId && q.askerId != userId && !answersFor(q.id).any((a) => a.userId == userId)) q,
+          if (q.isFamilyQuestion && q.askerId != userId && !skipped.contains(q.id) &&
+              !answersFor(q.id).any((a) => a.userId == userId))
+            q,
       ];
 
-  /// Questions que j'ai posées (à moi ou aux autres).
-  List<Question> questionsAskedBy(UserId userId) => [for (final q in _customQuestions) if (q.askerId == userId) q];
+  /// Questions que [userId] a posées à ses familles.
+  List<Question> familyQuestionsAskedBy(UserId userId) =>
+      [for (final q in _customQuestions) if (q.isFamilyQuestion && q.askerId == userId) q];
+
+  /// « Martin », « Martin » et « Durand »… : les familles (que je connais) à qui la question est posée.
+  String familiesLabel(Question q) {
+    final names = [
+      for (final id in q.familyIds)
+        if (families.where((f) => f.id == id).firstOrNull case final f?) '« ${f.name} »',
+    ];
+    if (names.isEmpty) return 'la famille';
+    if (names.length == 1) return names.first;
+    return '${names.sublist(0, names.length - 1).join(', ')} et ${names.last}';
+  }
 
   /// Pages qui parlent de [userId] (mentions).
   List<Answer> pagesMentioning(UserId userId) =>
