@@ -30,6 +30,9 @@ String toRoman(int number) {
   return buffer.toString();
 }
 
+/// « décembre 2026 ».
+String formatFrenchMonthYear(DateTime date) => '${_frenchMonths[date.month - 1]} ${date.year}';
+
 String formatFrenchDate(DateTime? date) {
   if (date == null) return '';
   final local = date.toLocal();

@@ -1,7 +1,7 @@
 name: raconte_moi_ton_histoire
 description: "Raconte Moi Ton Histoire : le livre de souvenirs de la famille."
 publish_to: 'none'
-version: 0.9.5+1
+version: 0.9.6+1
 
 environment:
   sdk: ^3.5.0
@@ -41,6 +41,7 @@ dependencies:
   firebase_core: ^5.2.0
   firebase_messaging: ^17.1.0
   webview_flutter: ^4.14.1
+  pdf: ^3.13.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -51,3 +52,17 @@ flutter:
   assets:
     - assets/sounds/
     - assets/images/
+    - assets/fonts/livre/
+  # Polices du livre à imprimer : les mêmes fichiers à l'écran et dans le PDF.
+  fonts:
+    - family: LivreLora
+      fonts:
+        - asset: assets/fonts/livre/Lora-Regular.ttf
+        - asset: assets/fonts/livre/Lora-Italic.ttf
+          style: italic
+        - asset: assets/fonts/livre/Lora-SemiBold.ttf
+          weight: 600
+    - family: LivreCaveat
+      fonts:
+        - asset: assets/fonts/livre/Caveat-SemiBold.ttf
+          weight: 600

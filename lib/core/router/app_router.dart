@@ -9,6 +9,7 @@ import '../../ui/screens/chapter_screen.dart';
 import '../../ui/screens/extra_screens.dart';
 import '../../ui/screens/families_screen.dart';
 import '../../ui/screens/family_reader_screen.dart';
+import '../../ui/screens/print_book/print_book_screen.dart';
 import '../../ui/screens/family_detail_screen.dart';
 import '../../ui/screens/home_screen.dart';
 import '../../ui/screens/invite_reader_screen.dart';
@@ -126,6 +127,11 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       path: '/lecteur/:code',
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, InviteReaderScreen(code: state.pathParameters['code'] ?? '')),
+    ),
+    GoRoute(
+      path: '/imprimer/:familyId',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => PrintBookScreen(familyId: _id(state, 'familyId')),
     ),
     GoRoute(
       path: '/livre/:familyId',

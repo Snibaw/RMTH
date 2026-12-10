@@ -22,6 +22,7 @@ import 'models/models.dart';
 part 'api/account.dart';
 part 'api/admin.dart';
 part 'api/admin_models.dart';
+part 'api/books.dart';
 part 'api/catalog.dart';
 part 'api/pages.dart';
 part 'api/social.dart';
@@ -33,7 +34,7 @@ part 'api/families.dart';
 /// Les lectures gardent leur dernière réponse sur le téléphone : sans réseau, on relit cette copie
 /// (lecture hors ligne) et seules l'écriture et les invitations demandent une connexion.
 /// Les méthodes d'action renvoient un message éventuel ; sinon l'écran affiche le sien.
-class RmthApi extends _ApiCore with _AccountApi, _AdminApi, _CatalogApi, _PagesApi, _SocialApi, _FamilyApi {
+class RmthApi extends _ApiCore with _AccountApi, _AdminApi, _CatalogApi, _PagesApi, _SocialApi, _FamilyApi, _BookApi {
   RmthApi(
     SupabaseClient db, {
     SharedPreferences? cache,

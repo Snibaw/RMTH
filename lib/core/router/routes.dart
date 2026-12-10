@@ -19,6 +19,7 @@ abstract final class Routes {
   static String inviteReader(String code) => '/lecteur/$code';
 
   static String familyBook(int familyId) => '/livre/$familyId';
+  static String printBook(int familyId) => '/imprimer/$familyId';
   static String write(int questionId) => '/ecrire/$questionId';
   static String familyInTab(int familyId) => '/familles/famille/$familyId';
 }
