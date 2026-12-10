@@ -233,30 +233,57 @@ class StreakCandleCard extends ConsumerStatefulWidget {
   ConsumerState<StreakCandleCard> createState() => _StreakCandleCardState();
 }
 
-class _StreakCandleCardState extends ConsumerState<StreakCandleCard> {
-  late int _from;
+class _StreakCandleCardState extends ConsumerState<StreakCandleCard> with SingleTickerProviderStateMixin {
+  /// La flamme grandit (0 → 1) quand la série a avancé depuis la dernière fois qu'on a vu la bougie.
+  late final AnimationController _grow =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1800), value: 1);
+  int _from = 0;
+  bool _scheduled = false;
 
   @override
   void initState() {
     super.initState();
-    final store = ref.read(localStoreProvider);
-    final days = widget.library.streakOf(widget.library.me.id, DateTime.now());
-    _from = math.min(store.candleShown, days);
-    if (days != store.candleShown) {
-      store.candleShown = days;
-      if (days > _from && days > 0) {
-        Future<void>.delayed(const Duration(milliseconds: 500), () => BookFeedback.play(BookSound.chime));
-      }
-    }
+    _from = ref.read(localStoreProvider).candleShown;
+  }
+
+  @override
+  void dispose() {
+    _grow.dispose();
+    super.dispose();
   }
 
   static double flameFor(int days) => days <= 0 ? 0 : 0.55 + math.min(days, 30) / 30 * 0.75;
+
+  /// L'accueil reste en mémoire quand on change d'onglet ou qu'on va écrire : on ne compare donc pas
+  /// à l'ouverture de l'écran, mais à chaque fois que la bougie est vraiment visible.
+  void _checkGrowth(int days) {
+    final store = ref.read(localStoreProvider);
+    if (_scheduled || days == store.candleShown || !TickerMode.of(context)) return;
+    final from = store.candleShown;
+    store.candleShown = days;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (!mounted) return;
+      setState(() => _from = from);
+      if (days > from && days > 0 && !BookMotion.none) {
+        _grow.forward(from: 0);
+        Future<void>.delayed(const Duration(milliseconds: 250), () {
+          BookFeedback.play(BookSound.chime);
+          BookFeedback.light();
+        });
+      } else {
+        _grow.value = 1;
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final info = widget.library.streakInfoOf(widget.library.me.id, now);
     final days = info.days;
+    _checkGrowth(days);
     final today = DateTime(now.year, now.month, now.day);
     final writtenToday = info.written.contains(today);
     return Column(
@@ -273,11 +300,21 @@ class _StreakCandleCardState extends ConsumerState<StreakCandleCard> {
             },
             child: Row(
               children: [
-                TweenAnimationBuilder<double>(
-                  tween: Tween(begin: flameFor(_from), end: flameFor(days)),
-                  duration: BookMotion.scaled(const Duration(milliseconds: 1400)),
-                  curve: Curves.elasticOut,
-                  builder: (context, flame, _) => Candle(flame: flame, size: 64),
+                AnimatedBuilder(
+                  animation: _grow,
+                  builder: (context, _) {
+                    final v = _grow.value;
+                    final flame = _grow.isCompleted
+                        ? flameFor(days)
+                        : flameFor(_from) + (flameFor(days) - flameFor(_from)) * Curves.elasticOut.transform(v);
+                    // Un petit bond de joie : la bougie grossit puis revient.
+                    final pop = 1 + 0.35 * math.sin(math.pi * Curves.easeOut.transform(v));
+                    return Transform.scale(
+                      scale: _grow.isCompleted ? 1 : pop,
+                      alignment: Alignment.bottomCenter,
+                      child: Candle(flame: flame, size: 64),
+                    );
+                  },
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -523,23 +560,43 @@ class SaveSummaryData {
 
 /// Ouvre le bilan : un cachet de la poste tamponne les mots, puis les jauges se remplissent.
 Future<void> showSaveSummary(BuildContext context, SaveSummaryData data) {
-  return showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    barrierColor: Colors.transparent,
-    transitionDuration: BookMotion.scaled(const Duration(milliseconds: 500)),
-    pageBuilder: (context, _, __) => _SaveSummary(data: data),
-    transitionBuilder: (context, animation, _, child) {
-      // La page se tourne pour laisser place au bilan.
-      final t = Curves.easeOutCubic.transform(animation.value);
-      return Transform(
-        alignment: Alignment.centerLeft,
-        transform: Matrix4.identity()
-          ..setEntry(3, 2, 0.0012)
-          ..rotateY((1 - t) * 1.2),
-        child: Opacity(opacity: t.clamp(0, 1), child: child),
-      );
-    },
+  return Navigator.of(context).push(
+    PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: Colors.transparent,
+      transitionDuration: BookMotion.scaled(const Duration(milliseconds: 500)),
+      // On le quitte comme on tourne une page, mais vite.
+      reverseTransitionDuration: BookMotion.scaled(const Duration(milliseconds: 320)),
+      pageBuilder: (context, _, __) => _SaveSummary(data: data),
+      transitionsBuilder: (context, animation, _, child) {
+        if (animation.status == AnimationStatus.reverse) {
+          // La page se soulève par la droite et part vers la gauche, en s'ombrant.
+          final t = Curves.easeIn.transform(1 - animation.value);
+          return Transform(
+            alignment: Alignment.centerLeft,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, 0.0015)
+              ..rotateY(-t * math.pi / 2),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                child,
+                IgnorePointer(child: ColoredBox(color: BookColors.leatherDark.withValues(alpha: 0.35 * t))),
+              ],
+            ),
+          );
+        }
+        // À l'ouverture, la page se tourne pour laisser place au bilan.
+        final t = Curves.easeOutCubic.transform(animation.value);
+        return Transform(
+          alignment: Alignment.centerLeft,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, 0.0012)
+            ..rotateY((1 - t) * 1.2),
+          child: Opacity(opacity: t.clamp(0, 1), child: child),
+        );
+      },
+    ),
   );
 }
 
@@ -592,6 +649,11 @@ class _SaveSummaryState extends State<_SaveSummary> with SingleTickerProviderSta
     super.dispose();
   }
 
+  void _close() {
+    BookFeedback.pageTurn();
+    Navigator.pop(context);
+  }
+
   double _phase(double from, double to, [Curve curve = Curves.easeOutCubic]) =>
       curve.transform(((_c.value - from) / (to - from)).clamp(0.0, 1.0));
 
@@ -606,7 +668,7 @@ class _SaveSummaryState extends State<_SaveSummary> with SingleTickerProviderSta
       color: BookColors.paper,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _c.isCompleted ? Navigator.pop(context) : _c.value = 1,
+        onTap: () => _c.isCompleted ? _close() : _c.value = 1,
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -725,7 +787,7 @@ class _SaveSummaryState extends State<_SaveSummary> with SingleTickerProviderSta
                         opacity: _c.isCompleted ? 1 : 0.4,
                         child: Center(
                           child: FilledButton(
-                            onPressed: () => Navigator.pop(context),
+                            onPressed: _close,
                             child: const Text('Continuer'),
                           ),
                         ),
