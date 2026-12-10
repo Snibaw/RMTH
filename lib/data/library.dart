@@ -34,7 +34,7 @@ class Library {
       if (!question.isCustom && !_categoriesById.containsKey(question.categoryId)) continue;
       _questionsById[question.id] = question;
       if (question.isCustom && question.targetId != me.id) continue;
-      // La question de la semaine ne rejoint son chapitre que le lendemain de sa publication.
+      // La question de la semaine ne rejoint son chapitre qu'à la fin de sa semaine (le lundi suivant).
       if (!question.isListed) continue;
       _questionsByCategory[question.categoryId]?.add(question);
     }

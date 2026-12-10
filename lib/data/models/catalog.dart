@@ -96,7 +96,7 @@ class Question {
   final UserId? targetId;
   final DateTime? createdAt;
 
-  /// Question de la semaine : elle rejoint son chapitre à partir de cette date (le lendemain).
+  /// Question de la semaine : elle rejoint son chapitre à partir de cette date (le lundi suivant).
   final DateTime? availableFrom;
 
   /// Visible dans son chapitre ?
