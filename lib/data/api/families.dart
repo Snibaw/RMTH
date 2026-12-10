@@ -28,8 +28,6 @@ mixin _FamilyApi on _ApiCore {
         throw ApiException.rejected(userMessage: 'Aucun lecteur avec ce code.');
       case 'deja':
         throw ApiException.rejected(userMessage: 'Ce lecteur fait déjà partie de la famille.');
-      case 'banni':
-        throw ApiException.rejected(userMessage: 'Ce lecteur est banni de cette famille : lève d\'abord le bannissement.');
     }
     return null;
   }
@@ -43,32 +41,6 @@ mixin _FamilyApi on _ApiCore {
     await _guard(() => _db.rpc('remove_member', params: {'p_family_id': familyId, 'p_user_id': memberId}));
     return null;
   }
-
-  /// Bannir par e-mail ou code lecteur (ou un membre, par son compte).
-  Future<String?> banFromFamily(int familyId, {String? target, UserId? memberId}) async {
-    final result = await _guard(() => memberId != null
-        ? _db.rpc('ban_member', params: {'p_family_id': familyId, 'p_user_id': memberId})
-        : _db.rpc('ban_from_family', params: {'p_family_id': familyId, 'p_target': target ?? ''}));
-    switch (result?.toString()) {
-      case 'inconnu':
-        throw ApiException.rejected(
-            userMessage: target != null && target.contains('@') ? 'Cette adresse e-mail n\'est pas valide.' : 'Aucun lecteur avec ce code.');
-      case 'soi':
-        throw ApiException.rejected(userMessage: 'Tu ne peux pas te bannir toi-même.');
-      case 'createur':
-        throw ApiException.rejected(userMessage: 'On ne peut pas bannir le créateur de la famille.');
-      case 'deja':
-        throw ApiException.rejected(userMessage: 'Cette personne est déjà bannie.');
-    }
-    return null;
-  }
-
-  Future<List<FamilyBan>> getFamilyBans(int familyId) async {
-    final json = await _guard(() => _db.rpc('family_bans_list', params: {'p_family_id': familyId}));
-    return asJsonList(json).map(FamilyBan.fromJson).toList();
-  }
-
-  Future<void> unban(int banId) => _guard(() => _db.rpc('unban', params: {'p_ban_id': banId}));
 
   Future<void> setMemberRole(int familyId, UserId memberId, String role) => _guard(
       () => _db.rpc('set_member_role', params: {'p_family_id': familyId, 'p_user_id': memberId, 'p_role': role}));

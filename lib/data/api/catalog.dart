@@ -33,6 +33,19 @@ mixin _CatalogApi on _ApiCore {
         (json) => asJsonList(json).map(Question.fromJson).toList(),
       );
 
+  /// La question de la semaine, commune à tous (publiée par le serveur chaque lundi).
+  Future<WeeklyQuestion?> getWeeklyQuestion() => _read(
+        'weekly_question',
+        () => _db.rpc('weekly_question'),
+        (json) {
+          final rows = asJsonList(json);
+          return rows.isEmpty ? null : WeeklyQuestion.fromJson(rows.first);
+        },
+      );
+
+  /// Proposer une question : l'administrateur l'accepte (elle rejoint la file) ou la refuse.
+  Future<void> suggestQuestion(String text) => _guard(() => _db.rpc('suggest_question', params: {'p_text': text}));
+
   /// Questions du catalogue marquées « je ne suis pas concerné ».
   Future<Set<int>> getSkippedQuestions() => _read(
         'skipped_$myId',

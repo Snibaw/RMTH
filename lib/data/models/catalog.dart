@@ -54,6 +54,7 @@ class Question {
     this.askerId,
     this.targetId,
     this.createdAt,
+    this.availableFrom,
   });
 
   factory Question.fromJson(Json json) {
@@ -65,6 +66,7 @@ class Question {
       fullTitle: full.isEmpty ? short : full,
       categoryId: asInt(json['category_id']),
       tags: [for (final t in (json['tags'] as List? ?? const [])) t.toString()],
+      availableFrom: asDate(json['available_from']),
     );
   }
 
@@ -94,8 +96,35 @@ class Question {
   final UserId? targetId;
   final DateTime? createdAt;
 
+  /// Question de la semaine : elle rejoint son chapitre à partir de cette date (le lendemain).
+  final DateTime? availableFrom;
+
+  /// Visible dans son chapitre ?
+  bool get isListed => availableFrom == null || !availableFrom!.isAfter(DateTime.now());
+
   bool get isCustom => id < 0;
 
   /// Identifiant de la ligne `custom_questions`.
   int get customId => -id;
+}
+
+/// La question de la semaine, la même pour tout le monde.
+class WeeklyQuestion {
+  const WeeklyQuestion({required this.question, required this.weekStart});
+
+  factory WeeklyQuestion.fromJson(Json json) => WeeklyQuestion(
+        question: Question(
+          id: asInt(json['question_id']),
+          shortTitle: asString(json['short_title']),
+          fullTitle: asString(json['full_title']),
+          categoryId: asInt(json['category_id']),
+        ),
+        weekStart: asDate(json['week_start']) ?? DateTime.now(),
+      );
+
+  final Question question;
+  final DateTime weekStart;
+
+  /// Lundi suivant : la prochaine question.
+  DateTime get nextWeek => DateTime(weekStart.year, weekStart.month, weekStart.day + 7);
 }

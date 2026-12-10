@@ -121,6 +121,16 @@ final catalogProvider = FutureProvider<Catalog>((ref) async {
   return Catalog(results[0] as List<Category>, results[1] as List<Question>);
 });
 
+/// La question de la semaine, commune à tous.
+final weeklyQuestionProvider = FutureProvider<WeeklyQuestion?>((ref) async {
+  await ref.watch(_userIdProvider.future);
+  try {
+    return await ref.watch(apiProvider).getWeeklyQuestion();
+  } catch (_) {
+    return null;
+  }
+});
+
 final answersProvider = FutureProvider<List<Answer>>((ref) async {
   await ref.watch(_userIdProvider.future);
   return ref.watch(apiProvider).getAnswers();
@@ -290,6 +300,7 @@ Future<void> refreshBook(WidgetRef ref) async {
   ref.invalidate(customQuestionsProvider);
   ref.invalidate(socialProvider);
   ref.invalidate(activityProvider);
+  ref.invalidate(weeklyQuestionProvider);
   try {
     await ref.read(libraryProvider.future);
   } catch (_) {
@@ -488,12 +499,6 @@ class BookActions {
 
   Future<String?> removeMember(int familyId, UserId memberId) async {
     final message = await _api.removeMember(familyId, memberId);
-    await _reload([familiesProvider, answersProvider]);
-    return message;
-  }
-
-  Future<String?> banFromFamily(int familyId, {String? target, UserId? memberId}) async {
-    final message = await _api.banFromFamily(familyId, target: target, memberId: memberId);
     await _reload([familiesProvider, answersProvider]);
     return message;
   }

@@ -102,4 +102,40 @@ mixin _AdminApi on _ApiCore {
   /// Alertes non traitées apparues depuis [since] (0 si on n'est pas administrateur).
   Future<int> adminNewAlerts(DateTime since) async =>
       asInt(await _guard(() => _db.rpc('admin_new_alerts', params: {'p_since': since.toUtc().toIso8601String()})), 0);
+
+  // ---------------------------------------------------------------------------
+  // Questions proposées et comptes bannis
+  // ---------------------------------------------------------------------------
+
+  Future<List<QuestionSuggestion>> adminSuggestions() async {
+    final rows = await _guard(() => _db.rpc('admin_question_suggestions'));
+    return asJsonList(rows).map(QuestionSuggestion.fromJson).toList();
+  }
+
+  /// Accepter (texte éventuellement corrigé) ou refuser une proposition ; refuser la retire de la file.
+  Future<void> adminDecideSuggestion(int id, {required bool accept, String? text}) => _guard(() => _db.rpc(
+      'admin_decide_suggestion',
+      params: {'p_id': id, 'p_accept': accept, if (text != null) 'p_text': text}));
+
+  /// Bannir de toute l'app, par e-mail ou code lecteur.
+  Future<String?> adminBan(String target) async {
+    final result = await _guard(() => _db.rpc('admin_ban', params: {'p_target': target}));
+    switch (result?.toString()) {
+      case 'inconnu':
+        throw ApiException.rejected(
+            userMessage: target.contains('@') ? 'Cette adresse e-mail n\'est pas valide.' : 'Aucun lecteur avec ce code.');
+      case 'admin':
+        throw ApiException.rejected(userMessage: 'On ne peut pas bannir un administrateur.');
+      case 'deja':
+        throw ApiException.rejected(userMessage: 'Ce compte est déjà banni.');
+    }
+    return 'Compte banni : il n\'a plus accès à rien.';
+  }
+
+  Future<List<BannedAccount>> adminBanned() async {
+    final rows = await _guard(() => _db.rpc('admin_banned'));
+    return asJsonList(rows).map(BannedAccount.fromJson).toList();
+  }
+
+  Future<void> adminUnban(int id) => _guard(() => _db.rpc('admin_unban', params: {'p_id': id}));
 }

@@ -106,6 +106,8 @@ abstract class _ApiCore {
     } on ApiException {
       rethrow;
     } catch (e) {
+      // Compte banni : le serveur refuse toutes les requêtes, l'app ne montre plus que l'écran « accès suspendu ».
+      if (e.toString().contains(bannedMarker)) accountBanned.value = true;
       if (_isNetwork(e)) {
         AppLog.info('Supabase : pas de réseau ($e)');
         if (!silent) onNetworkError?.call();

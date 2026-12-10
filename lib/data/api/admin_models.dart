@@ -195,3 +195,47 @@ class AccountUsage {
   /// L'administrateur n'a pas de limite (1 To côté serveur).
   bool get unlimited => limitBytes >= 1024 * 1024 * 1048576;
 }
+
+/// Une question proposée par un lecteur (en attente, dans la file, ou publiée).
+class QuestionSuggestion {
+  const QuestionSuggestion({
+    required this.id,
+    required this.who,
+    required this.text,
+    required this.status,
+    this.createdAt,
+    this.queueRank,
+  });
+
+  factory QuestionSuggestion.fromJson(Json json) => QuestionSuggestion(
+        id: asInt(json['id']),
+        who: asString(json['who']),
+        text: asString(json['text']),
+        status: asString(json['status'], 'pending'),
+        createdAt: asDate(json['created_at']),
+        queueRank: json['queue_rank'] == null ? null : asInt(json['queue_rank']),
+      );
+
+  final int id;
+  final String who;
+  final String text;
+
+  /// pending, accepted (dans la file), published.
+  final String status;
+  final DateTime? createdAt;
+
+  /// Place dans la file (1 = la prochaine question de la semaine).
+  final int? queueRank;
+}
+
+/// Un compte banni de toute l'app.
+class BannedAccount {
+  const BannedAccount({required this.id, required this.label, this.createdAt});
+
+  factory BannedAccount.fromJson(Json json) =>
+      BannedAccount(id: asInt(json['id']), label: asString(json['label']), createdAt: asDate(json['created_at']));
+
+  final int id;
+  final String label;
+  final DateTime? createdAt;
+}

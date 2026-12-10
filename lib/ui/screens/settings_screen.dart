@@ -56,7 +56,7 @@ class SettingsScreen extends ConsumerWidget {
       for (final Answer a in library?.answersBy(library.me.id) ?? const <Answer>[]) {
         if (a.lastUpdated != null && (last == null || a.lastUpdated!.isAfter(last))) last = a.lastUpdated;
       }
-      await Reminders.scheduleDaily(next, todayWritten: pick?.written ?? false, question: pick?.question.fullTitle, lastWritten: last);
+      await Reminders.scheduleDaily(next, todayWritten: pick?.written ?? false, question: pick?.question.fullTitle, lastWritten: last, nextWeek: pick?.nextWeek);
     }
 
     return Scaffold(
@@ -115,8 +115,8 @@ class SettingsScreen extends ConsumerWidget {
           _Switch(
             title: 'Rappel quotidien',
             subtitle: settings.reminderEnabled
-                ? "Chaque jour à ${_time(settings.reminderHour, settings.reminderMinute)}, si le souvenir du jour n'est pas encore écrit"
-                : "Une notification par jour pour le souvenir du jour, s'il n'est pas encore écrit",
+                ? "Chaque jour à ${_time(settings.reminderHour, settings.reminderMinute)}, si la question de la semaine n'est pas encore écrite"
+                : "Une notification par jour tant que la question de la semaine n'est pas écrite",
             value: settings.reminderEnabled,
             onChanged: (v) => setReminders((s) => s.copyWith(reminderEnabled: v)),
           ),
@@ -215,6 +215,12 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Une idée, un souci ?',
             subtitle: 'Écrire à l\'équipe',
             onTap: () => sendFeedback(context, ref),
+          ),
+          _Tile(
+            icon: Icons.lightbulb_outline_rounded,
+            title: 'Proposer une question',
+            subtitle: 'Elle pourra devenir la question de la semaine',
+            onTap: () => suggestQuestion(context, ref),
           ),
           _Tile(
             icon: Icons.info_outline_rounded,
@@ -395,6 +401,24 @@ Future<void> sendFeedback(BuildContext context, WidgetRef ref) async {
           device: deviceLabel,
         );
     return 'Merci, ton message est bien parti !';
+  });
+}
+
+/// Proposer une question : l'administrateur l'accepte (elle rejoint la file des questions de la
+/// semaine) ou la refuse.
+Future<void> suggestQuestion(BuildContext context, WidgetRef ref) async {
+  final values = await showBookTextInput(
+    context,
+    title: 'Proposer une question',
+    message: 'Si elle est retenue, elle deviendra un jour la question de la semaine, pour tout le monde.',
+    fields: const [BookField(label: 'Ta question', hint: 'Ex. : Quel était ton jeu préféré dans la cour de récré ?')],
+    confirmLabel: 'Proposer',
+  );
+  final text = values?.first.trim() ?? '';
+  if (text.isEmpty) return;
+  await runBookAction(() async {
+    await ref.read(apiProvider).suggestQuestion(text);
+    return 'Merci ! Ta question a bien été envoyée.';
   });
 }
 

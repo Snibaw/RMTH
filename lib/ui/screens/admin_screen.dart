@@ -18,6 +18,9 @@ final _usageProvider = FutureProvider.autoDispose<List<AccountUsage>>((ref) => r
 final _feedbackProvider =
     FutureProvider.autoDispose<List<FeedbackMessage>>((ref) => ref.watch(apiProvider).adminFeedback());
 final _alertsProvider = FutureProvider.autoDispose<List<SecurityAlert>>((ref) => ref.watch(apiProvider).adminAlerts());
+final _suggestionsProvider =
+    FutureProvider.autoDispose<List<QuestionSuggestion>>((ref) => ref.watch(apiProvider).adminSuggestions());
+final _bannedProvider = FutureProvider.autoDispose<List<BannedAccount>>((ref) => ref.watch(apiProvider).adminBanned());
 
 /// Page de l'administrateur (Snibaw) : petits mots signalés, plantages remontés par l'app,
 /// et place occupée par les photos et voix sur l'offre gratuite (1 Go).
@@ -36,6 +39,58 @@ class AdminScreen extends ConsumerWidget {
     final alerts = ref.watch(_alertsProvider).valueOrNull ?? const <SecurityAlert>[];
     final feedback = ref.watch(_feedbackProvider);
     final usage = ref.watch(_usageProvider).valueOrNull ?? const <AccountUsage>[];
+    final suggestions = ref.watch(_suggestionsProvider);
+    final banned = ref.watch(_bannedProvider);
+    final pending = suggestions.valueOrNull?.where((s) => s.status == 'pending').toList() ?? const <QuestionSuggestion>[];
+    final queue = suggestions.valueOrNull?.where((s) => s.status == 'accepted').toList() ?? const <QuestionSuggestion>[];
+    final published =
+        suggestions.valueOrNull?.where((s) => s.status == 'published').toList() ?? const <QuestionSuggestion>[];
+
+    Future<void> decide(QuestionSuggestion s, {required bool accept}) async {
+      String? text;
+      if (accept) {
+        final values = await showBookTextInput(
+          context,
+          title: 'Accepter cette question',
+          message: 'Corrige-la si besoin : elle rejoindra la file des questions de la semaine.',
+          fields: [BookField(label: 'Question', initialValue: s.text)],
+          confirmLabel: 'Accepter',
+        );
+        if (values == null) return;
+        text = values.first.trim();
+      }
+      await runBookAction(() async {
+        await ref.read(apiProvider).adminDecideSuggestion(s.id, accept: accept, text: text);
+        ref.invalidate(_suggestionsProvider);
+        return accept ? 'Ajoutée à la file.' : (s.status == 'accepted' ? 'Retirée de la file.' : 'Question refusée.');
+      });
+    }
+
+    Future<void> ban() async {
+      final values = await showBookTextInput(
+        context,
+        title: 'Bannir un compte',
+        message: 'Son e-mail (celui de son compte Google) ou son code lecteur. Il n\'aura plus accès à rien '
+            'dans l\'app ni sur le site, jusqu\'à ce que tu le débannisses.',
+        fields: const [BookField(label: 'E-mail ou code lecteur', hint: 'Ex. prenom@gmail.com ou K7PM3Q')],
+        confirmLabel: 'Bannir',
+      );
+      final target = values?.first.trim() ?? '';
+      if (target.isEmpty || !context.mounted) return;
+      final sure = await showBookConfirm(
+        context,
+        title: 'Bannir « $target » ?',
+        message: 'Le compte ne pourra plus rien lire ni écrire.',
+        confirmLabel: 'Bannir',
+        destructive: true,
+      );
+      if (!sure) return;
+      await runBookAction(() async {
+        final message = await ref.read(apiProvider).adminBan(target);
+        ref.invalidate(_bannedProvider);
+        return message;
+      });
+    }
 
     Future<void> refresh() async {
       ref.invalidate(_reportsProvider);
@@ -44,6 +99,8 @@ class AdminScreen extends ConsumerWidget {
       ref.invalidate(_alertsProvider);
       ref.invalidate(_feedbackProvider);
       ref.invalidate(_usageProvider);
+      ref.invalidate(_suggestionsProvider);
+      ref.invalidate(_bannedProvider);
     }
 
     final open = reports.valueOrNull?.where((r) => r.isOpen).toList() ?? const <AdminReport>[];
@@ -86,6 +143,54 @@ class AdminScreen extends ConsumerWidget {
                 }),
               ),
           ],
+          const OrnamentDivider(label: 'Questions proposées', padding: EdgeInsets.only(top: 22, bottom: 10)),
+          if (suggestions.hasError) EmptyNote(describeErrorText(suggestions.error)),
+          if (suggestions.hasValue && pending.isEmpty) const EmptyNote('Aucune question en attente.'),
+          for (final s in pending)
+            _SuggestionTile(
+              suggestion: s,
+              onAccept: () => decide(s, accept: true),
+              onRefuse: () => decide(s, accept: false),
+            ),
+          OrnamentDivider(
+            label: 'File des questions de la semaine (${queue.length})',
+            padding: const EdgeInsets.only(top: 22, bottom: 10),
+          ),
+          if (suggestions.hasValue && queue.isEmpty)
+            const EmptyNote('File vide : chaque lundi, une question existante sera tirée au hasard.'),
+          for (final s in queue)
+            _SuggestionTile(suggestion: s, onRefuse: () => decide(s, accept: false)),
+          if (published.isNotEmpty) ...[
+            const OrnamentDivider(label: 'Déjà publiées', padding: EdgeInsets.only(top: 22, bottom: 10)),
+            for (final s in published.take(10)) _SuggestionTile(suggestion: s),
+          ],
+          const OrnamentDivider(label: 'Comptes bannis', padding: EdgeInsets.only(top: 22, bottom: 10)),
+          if (banned.hasError) EmptyNote(describeErrorText(banned.error)),
+          if (banned.hasValue && banned.value!.isEmpty) const EmptyNote('Aucun compte banni.'),
+          for (final b in banned.valueOrNull ?? const <BannedAccount>[])
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.block_rounded, color: BookColors.seal),
+              title: Text(b.label, style: BookText.body(size: 15.5)),
+              subtitle: Text('Depuis le ${formatFrenchDateTime(b.createdAt)}', style: BookText.caption(size: 13)),
+              trailing: TextButton(
+                onPressed: () => runBookAction(() async {
+                  await ref.read(apiProvider).adminUnban(b.id);
+                  ref.invalidate(_bannedProvider);
+                  return 'Compte débanni.';
+                }),
+                child: const Text('Débannir'),
+              ),
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: ban,
+              style: OutlinedButton.styleFrom(foregroundColor: BookColors.seal),
+              icon: const Icon(Icons.block_rounded, size: 18),
+              label: const Text('Bannir un compte'),
+            ),
+          ),
           const OrnamentDivider(label: 'Idées et soucis', padding: EdgeInsets.only(top: 22, bottom: 10)),
           if (feedback.hasError) EmptyNote(describeErrorText(feedback.error)),
           if (feedback.hasValue && feedback.value!.isEmpty) const EmptyNote('Aucun message reçu.'),
@@ -416,6 +521,56 @@ class _FeedbackTile extends StatelessWidget {
               label: const Text('Lu, effacer'),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Une question proposée : en attente (Accepter / Refuser), dans la file (Retirer) ou publiée.
+class _SuggestionTile extends StatelessWidget {
+  const _SuggestionTile({required this.suggestion, this.onAccept, this.onRefuse});
+
+  final QuestionSuggestion suggestion;
+  final VoidCallback? onAccept;
+  final VoidCallback? onRefuse;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = suggestion;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
+      decoration: BoxDecoration(
+        color: s.status == 'pending' ? const Color(0xFFFFF4B8) : BookColors.paperLight,
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 3, offset: Offset(1, 2))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.queueRank == null ? s.text : '${s.queueRank}. ${s.text}',
+            style: BookText.hand(size: 21, color: BookColors.ink),
+          ),
+          const SizedBox(height: 4),
+          Text('Proposée par ${s.who} · ${formatFrenchDateTime(s.createdAt)}', style: BookText.caption(size: 13)),
+          if (onAccept != null || onRefuse != null)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (onRefuse != null)
+                  TextButton(
+                    onPressed: onRefuse,
+                    style: TextButton.styleFrom(foregroundColor: BookColors.seal),
+                    child: Text(onAccept == null ? 'Retirer de la file' : 'Refuser'),
+                  ),
+                if (onAccept != null) ...[
+                  const SizedBox(width: 6),
+                  FilledButton(onPressed: onAccept, child: const Text('Accepter')),
+                ],
+              ],
+            ),
         ],
       ),
     );

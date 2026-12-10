@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/api/api_exception.dart';
 import 'core/router/app_router.dart';
 import 'core/router/keys.dart';
 import 'core/services/push.dart';
@@ -13,6 +14,7 @@ import 'state/daily.dart';
 import 'state/local_store.dart';
 import 'state/providers.dart';
 import 'state/settings.dart';
+import 'ui/screens/suspended_screen.dart';
 import 'ui/widgets/ambiance.dart';
 import 'ui/widgets/book_dialogs.dart';
 import 'ui/widgets/launch_cover.dart';
@@ -158,6 +160,7 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
         todayWritten: pick.written,
         question: pick.question.fullTitle,
         lastWritten: _lastWritten(),
+        nextWeek: pick.nextWeek,
       );
     });
     // Les pages vues dans l'app ne feront pas l'objet d'une notification « mes proches ont écrit ».
@@ -189,8 +192,12 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
         final scaler = TextScaler.linear(media.textScaler.scale(1) * settings.textScale);
         final app = Stack(
           children: [
-            child ?? const SizedBox.shrink(),
-            if (offline) const Positioned(top: 0, left: 0, right: 0, child: Material(type: MaterialType.transparency, child: OfflineRibbon())),
+            // Compte banni : le serveur refuse tout, on ne montre plus que l'écran « accès suspendu ».
+            ValueListenableBuilder<bool>(
+              valueListenable: accountBanned,
+              builder: (context, banned, _) => banned ? const SuspendedScreen() : child ?? const SizedBox.shrink(),
+            ),
+            if (offline && !accountBanned.value) const Positioned(top: 0, left: 0, right: 0, child: Material(type: MaterialType.transparency, child: OfflineRibbon())),
             if (_showCover) LaunchCover(onOpened: () => setState(() => _showCover = false)),
           ],
         );

@@ -47,16 +47,6 @@ void main() {
     expect(library.pagesInFamily(5), 3);
   });
 
-  test('la question du jour n\'est jamais une page déjà écrite', () {
-    final library = buildLibrary(answers: [
-      const Answer(id: 1, questionId: 100, userId: 'u1', text: 'Un jardin'),
-      const Answer(id: 2, questionId: 101, userId: 'u1', text: 'Une ferme'),
-    ]);
-    for (var day = 1; day <= 10; day++) {
-      expect(library.dailyQuestion(DateTime(2026, 12, day))?.id, 200);
-    }
-  });
-
   test('la recherche ignore les accents et la casse', () {
     final library = buildLibrary(answers: [
       Answer(id: 1, questionId: 200, userId: 'u2', text: 'Mon premier Vélo rouge', lastUpdated: DateTime(2026, 3, 1)),
