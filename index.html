@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Donjon des mains — prototype</title>
+<style>
+/* VOICE: un plateau de jeu sombre, éclairé à la bougie, qu'on survole de la main
+   IDEA: le donjon est un plateau de tuiles de pierre ; la main du joueur plane au-dessus
+   PICTURE: la grille de salles, la lampe du héros, l'ombre de la main
+   COLOUR and TYPE: pierre bleu-nuit, lumière ambre, accent rouge ; Cinzel pour les titres, Inter pour le reste
+   LAYOUT: plein écran, barre d'état en haut, aperçu caméra en bas à droite */
+:root{--bg:#0e1116;--ink:#f3eee2;--amber:#ffb547;--red:#e8452e;--mute:#8a93a3}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:linear-gradient(#0e1116ee,#0e111600)}
+#hud .hearts{color:var(--red);font-size:18px;letter-spacing:2px}
+#bar{flex:1;height:10px;border-radius:5px;background:#ffffff1a;overflow:hidden}
+#bar i{display:block;height:100%;background:var(--amber);width:100%;transition:width .15s}
+#gest{min-width:92px;text-align:right;font-weight:600;color:var(--amber)}
+#cam{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);width:120px;height:90px;border-radius:10px;overflow:hidden;border:1px solid #ffffff33;background:#000;display:none}
+#cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#msg{position:fixed;left:12px;right:140px;bottom:calc(env(safe-area-inset-bottom) + 12px);font-size:13px;color:var(--mute)}
+#tools{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 40px);display:none;justify-content:center;gap:8px}
+#tools button{min-width:72px}
+button{font:600 15px Inter,system-ui,sans-serif;color:var(--ink);background:#ffffff14;border:1px solid #ffffff33;border-radius:10px;padding:10px 14px;min-height:44px}
+button.on{background:var(--amber);color:#1a1206;border-color:var(--amber)}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;padding:24px;text-align:center;background:#0e1116f2}
+#start h1{font:700 32px/1.05 Cinzel,Georgia,serif;color:var(--amber)}
+#start p{max-width:420px;color:#d6d0c2}
+#start ul{list-style:none;padding:0;display:grid;gap:6px;text-align:left;max-width:420px}
+#start li b{color:var(--amber)}
+#start .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#end{position:fixed;inset:0;display:none;flex-direction:column;justify-content:center;align-items:center;gap:14px;background:#0e1116dd;text-align:center}
+#end h2{font:700 30px Cinzel,Georgia,serif}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;600&display=swap">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><span class="hearts" id="hearts">♥♥♥</span><div id="bar"><i id="energy"></i></div><span id="gest">—</span></div>
+<div id="cam"><video id="video" playsinline muted autoplay></video><canvas id="dots"></canvas></div>
+<div id="tools"><button data-m="walk" class="on">Marcher</button><button data-m="rot">Tourner</button><button data-m="shadow">Ombre</button><button data-m="fist">Poing</button></div>
+<div id="msg">Chargement…</div>
+<div id="start">
+  <h1>Donjon des mains</h1>
+  <p>Pose ton téléphone à plat, écran vers le haut, et joue avec ta main 20 à 30 cm au-dessus de la caméra. Amène le héros jusqu'à la sortie dorée.</p>
+  <ul>
+    <li><b>Index pointé</b> : vise une salle 1 s, le héros y va.</li>
+    <li><b>Pincer</b> (pouce + index) : tourne la salle visée. Pince et tourne le poignet, ou pince-relâche vite.</li>
+    <li><b>Main ouverte à plat</b> : ombre sur la salle, les monstres ne voient plus.</li>
+    <li><b>Poing</b> : frappe la salle, étourdit les monstres.</li>
+  </ul>
+  <div class="row"><button id="go" class="on">Activer la caméra</button><button id="touch">Jouer au doigt</button></div>
+</div>
+<div id="end"><h2 id="endT"></h2><p id="endP"></p><button id="again" class="on">Rejouer</button></div>
+<script type="module">
+{
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3';
+const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const $ = id => document.getElementById(id);
+const cv = $('game'), cx = cv.getContext('2d');
+const COLS = 3, ROWS = 4, N = 1, E = 2, S = 4, W = 8;
+const DIRS = [[N, 0, -1, S], [E, 1, 0, W], [S, 0, 1, N], [W, -1, 0, E]];
+const rotCW = m => ((m << 1) | (m >> 3)) & 15;
+// Plateau : masque des sorties, monstre, sortie. La solution demande plusieurs rotations.
+const LEVEL = [
+  [6, 3, 15], [7, 10, 13], [6, 6, 9], [10, 9, 8]
+];
+const MONSTERS = [[2, 0], [0, 2], [2, 1]];
+let rooms, hero, monsters, energy, hearts, over, visited, shake = 0, mode = 'walk', handMode = false;
+
+function reset() {
+  rooms = [];
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++)
+    rooms.push({ x, y, m: LEVEL[y][x], ang: 0, shadow: 0, stun: 0, exit: x === 2 && y === 3 });
+  hero = { x: 0, y: 0, px: 0, py: 0, path: [], t: 0 };
+  monsters = MONSTERS.map(([x, y]) => ({ x, y, px: x, py: y, stun: 0, t: Math.random() }));
+  energy = 100; hearts = 3; over = false; visited = new Set(['0,0']);
+  $('end').style.display = 'none';
+}
+const R = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS) ? null : rooms[y * COLS + x];
+function linked(a, b) {
+  for (const [bit, dx, dy, opp] of DIRS)
+    if (a.x + dx === b.x && a.y + dy === b.y) return (a.m & bit) && (b.m & opp);
+  return false;
+}
+function neighbours(r) {
+  const out = [];
+  for (const [bit, dx, dy] of DIRS) { const n = R(r.x + dx, r.y + dy); if (n && linked(r, n)) out.push(n); }
+  return out;
+}
+function bfs(from, to) {
+  const prev = new Map([[from, null]]), q = [from];
+  while (q.length) {
+    const c = q.shift(); if (c === to) break;
+    for (const n of neighbours(c)) if (!prev.has(n)) { prev.set(n, c); q.push(n); }
+  }
+  if (!prev.has(to)) return null;
+  const p = []; for (let c = to; c && c !== from; c = prev.get(c)) p.unshift(c);
+  return p;
+}
+const lit = r => {
+  const h = R(hero.x, hero.y);
+  return r === h || neighbours(h).includes(r);
+};
+
+// ---------- mise en page ----------
+let W0, H0, tile, ox, oy, dpr;
+function layout() {
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  W0 = innerWidth; H0 = innerHeight;
+  cv.width = W0 * dpr; cv.height = H0 * dpr;
+  tile = Math.min((W0 - 24) / COLS, (H0 - 150) / ROWS);
+  ox = (W0 - tile * COLS) / 2; oy = Math.max(56, (H0 - tile * ROWS) / 2);
+}
+addEventListener('resize', layout);
+const roomAt = (px, py) => R(Math.floor((px - ox) / tile), Math.floor((py - oy) / tile));
+
+// ---------- actions ----------
+function say(t) { $('msg').textContent = t; }
+function spend(c) { if (energy < c) { say('Pas assez d’énergie, attends un peu.'); return false; } energy -= c; return true; }
+function rotate(r, dir = 1) {
+  if (!r || over || !spend(20)) return;
+  r.m = dir > 0 ? rotCW(r.m) : rotCW(rotCW(rotCW(r.m)));
+  r.ang -= dir * Math.PI / 2;
+  hero.path = [];
+  say(lit(r) ? 'Salle tournée.' : 'Salle tournée… qu’y avait-il dedans ?');
+}
+function slam(r) {
+  if (!r || over || !spend(35)) return;
+  shake = 0.35; r.stun = 3;
+  let n = 0; for (const m of monsters) if (m.x === r.x && m.y === r.y) { m.stun = 3; n++; }
+  say(n ? 'Boum ! Monstres étourdis.' : 'Boum ! Rien dans cette salle.');
+}
+function walkTo(r) {
+  if (!r || over) return;
+  const p = bfs(R(hero.x, hero.y), r);
+  if (!p) { say('Pas de chemin : tourne des salles pour relier les couloirs.'); return; }
+  hero.path = p; say('Le héros avance.');
+}
+
+// ---------- boucle de jeu ----------
+let last = performance.now();
+function step(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!over) update(dt);
+  draw(); requestAnimationFrame(step);
+}
+function update(dt) {
+  energy = Math.min(100, energy + 9 * dt);
+  for (const r of rooms) { r.ang *= Math.pow(0.0005, dt); r.stun = Math.max(0, r.stun - dt); r.shadow = Math.max(0, r.shadow - dt); }
+  shake = Math.max(0, shake - dt);
+  // héros
+  hero.t += dt;
+  if (hero.path.length && hero.t > 0.45) {
+    const n = hero.path[0], h = R(hero.x, hero.y);
+    if (linked(h, n)) { hero.x = n.x; hero.y = n.y; hero.path.shift(); visited.add(n.x + ',' + n.y); }
+    else hero.path = [];
+    hero.t = 0;
+    if (R(hero.x, hero.y).exit) return finish(true);
+  }
+  hero.px += (hero.x - hero.px) * Math.min(1, dt * 10); hero.py += (hero.y - hero.py) * Math.min(1, dt * 10);
+  // monstres
+  const hr = R(hero.x, hero.y);
+  for (const m of monsters) {
+    m.stun = Math.max(0, m.stun - dt); m.t += dt;
+    m.px += (m.x - m.px) * Math.min(1, dt * 6); m.py += (m.y - m.py) * Math.min(1, dt * 6);
+    const mr = R(m.x, m.y);
+    if (m.stun || mr.shadow > 0 || hr.shadow > 0 || m.t < 1.3) continue;
+    m.t = 0;
+    const p = bfs(mr, hr);
+    if (p && p.length <= 2) {
+      const n = p[0];
+      if (n === hr) {
+        hearts--; m.stun = 3; shake = 0.3; say('Aïe ! Un monstre a mordu le héros.');
+        if (hearts <= 0) return finish(false);
+      } else { m.x = n.x; m.y = n.y; if (lit(n)) say('Un monstre approche !'); }
+    }
+  }
+  $('energy').style.width = energy + '%';
+  $('hearts').textContent = '♥'.repeat(hearts) + '♡'.repeat(3 - hearts);
+}
+function finish(win) {
+  over = true;
+  $('endT').textContent = win ? 'Sortie trouvée !' : 'Le héros est tombé';
+  $('endP').textContent = win ? 'Le donjon est vaincu.' : 'Les monstres ont gagné cette fois.';
+  $('end').style.display = 'flex';
+}
+
+// ---------- dessin ----------
+function draw() {
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx.fillStyle = '#0e1116'; cx.fillRect(0, 0, W0, H0);
+  if (shake) cx.translate((Math.random() - .5) * 12 * shake, (Math.random() - .5) * 12 * shake);
+  for (const r of rooms) drawRoom(r);
+  for (const m of monsters) {
+    const r = R(m.x, m.y); if (!lit(r)) continue;
+    const x = ox + (m.px + .5) * tile, y = oy + (m.py + .5) * tile, s = tile * .14;
+    cx.fillStyle = m.stun ? '#7d6a9b' : '#e8452e';
+    cx.beginPath(); cx.arc(x + tile * .2, y - tile * .15, s, 0, 7); cx.fill();
+    cx.fillStyle = '#fff'; cx.fillRect(x + tile * .2 - s * .5, y - tile * .15 - s * .3, s * .3, s * .3); cx.fillRect(x + tile * .2 + s * .2, y - tile * .15 - s * .3, s * .3, s * .3);
+    if (m.stun) { cx.fillStyle = '#ffe08a'; cx.font = `${s}px serif`; cx.fillText('✦', x + tile * .2 - s * .3, y - tile * .15 - s * 1.2); }
+  }
+  // héros et lampe
+  const hx = ox + (hero.px + .5) * tile, hy = oy + (hero.py + .5) * tile;
+  const g = cx.createRadialGradient(hx, hy, 0, hx, hy, tile * 1.4);
+  g.addColorStop(0, '#ffb54733'); g.addColorStop(1, '#ffb54700');
+  cx.fillStyle = g; cx.fillRect(hx - tile * 1.5, hy - tile * 1.5, tile * 3, tile * 3);
+  cx.fillStyle = '#ffb547'; cx.beginPath(); cx.arc(hx, hy, tile * .13, 0, 7); cx.fill();
+  cx.fillStyle = '#1a1206'; cx.beginPath(); cx.arc(hx, hy - tile * .03, tile * .05, 0, 7); cx.fill();
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawCursor();
+}
+function drawRoom(r) {
+  const x = ox + r.x * tile, y = oy + r.y * tile, c = tile / 2, on = lit(r);
+  cx.save(); cx.translate(x + c, y + c); cx.rotate(r.ang);
+  cx.fillStyle = r.exit ? '#3a2f12' : on ? '#2b3340' : '#141922';
+  cx.fillRect(-c + 3, -c + 3, tile - 6, tile - 6);
+  cx.strokeStyle = on ? '#ffffff22' : '#ffffff0d'; cx.lineWidth = 2; cx.strokeRect(-c + 3, -c + 3, tile - 6, tile - 6);
+  // couloirs : nouveau masque, tourné de l'angle d'animation restant
+  const mm = r.m, w = tile * .26;
+  cx.fillStyle = r.exit ? '#ffd166' : on ? '#56637a' : '#232b38';
+  cx.fillRect(-w / 2, -w / 2, w, w);
+  if (mm & N) cx.fillRect(-w / 2, -c, w, c); if (mm & S) cx.fillRect(-w / 2, 0, w, c);
+  if (mm & E) cx.fillRect(0, -w / 2, c, w); if (mm & W) cx.fillRect(-c, -w / 2, c, w);
+  cx.restore();
+  if (!on && !visited.has(r.x + ',' + r.y)) { cx.fillStyle = '#00000055'; cx.fillRect(x + 3, y + 3, tile - 6, tile - 6); }
+  if (r.shadow > 0) { cx.fillStyle = '#05070acc'; cx.fillRect(x + 3, y + 3, tile - 6, tile - 6); cx.fillStyle = '#8a93a3'; cx.font = `${tile * .12}px Inter`; cx.fillText('ombre', x + 8, y + tile * .16); }
+  if (r.exit) { cx.fillStyle = '#ffd166'; cx.font = `600 ${tile * .12}px Inter`; cx.fillText('SORTIE', x + 8, y + tile - 10); }
+}
+
+// ---------- contrôle au doigt (repli) ----------
+document.querySelectorAll('#tools button').forEach(b => b.onclick = () => {
+  mode = b.dataset.m; document.querySelectorAll('#tools button').forEach(o => o.classList.toggle('on', o === b));
+});
+cv.addEventListener('pointerdown', e => {
+  if (handMode) return;
+  const r = roomAt(e.clientX, e.clientY); if (!r) return;
+  if (mode === 'walk') walkTo(r); else if (mode === 'rot') rotate(r); else if (mode === 'fist') slam(r);
+  else if (mode === 'shadow') { if (spend(15)) { r.shadow = 3; say('Ombre posée 3 s.'); } }
+});
+
+// ---------- détection des mains ----------
+const hand = { x: 0, y: 0, seen: false, g: '—', hist: [], pinchStart: 0, pinchAng: 0, pinchRoom: null, rotated: false, aim: null, aimT: 0, prevG: '—' };
+const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function classify(L) {
+  const size = d(L[0], L[9]) || 1e-3;
+  const ext = [8, 12, 16, 20].map(t => d(L[0], L[t]) > d(L[0], L[t - 2]) * 1.12);
+  const nExt = ext.filter(Boolean).length;
+  if (d(L[4], L[8]) < size * .38) return 'pince';
+  if (nExt === 0) return 'poing';
+  if (nExt >= 4) return 'main';
+  if (ext[0] && nExt <= 2) return 'index';
+  return '—';
+}
+function onHand(L, now) {
+  // zone utile : 15 % à 85 % de l'image, inversée comme un miroir
+  const tip = L[8];
+  const nx = Math.min(1, Math.max(0, ((1 - tip.x) - .15) / .7)), ny = Math.min(1, Math.max(0, (tip.y - .15) / .7));
+  hand.x += (nx * W0 - hand.x) * .5; hand.y += (ny * H0 - hand.y) * .5; hand.seen = true;
+  hand.hist.push(classify(L)); if (hand.hist.length > 5) hand.hist.shift();
+  const count = {}; hand.hist.forEach(g => count[g] = (count[g] || 0) + 1);
+  const g = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+  const r = roomAt(hand.x, hand.y);
+  const ang = Math.atan2(L[9].y - L[0].y, L[9].x - L[0].x);
+  if (g === 'pince' && hand.prevG !== 'pince') { hand.pinchStart = now; hand.pinchAng = ang; hand.pinchRoom = r; hand.rotated = false; }
+  if (g === 'pince' && hand.pinchRoom) {
+    let da = ang - hand.pinchAng; da = Math.atan2(Math.sin(da), Math.cos(da));
+    if (Math.abs(da) > .8) { rotate(hand.pinchRoom, da > 0 ? -1 : 1); hand.pinchAng = ang; hand.rotated = true; }
+  }
+  if (g !== 'pince' && hand.prevG === 'pince' && !hand.rotated && now - hand.pinchStart < 450) rotate(hand.pinchRoom, 1);
+  if (g === 'poing' && hand.prevG !== 'poing') slam(r);
+  if (g === 'main' && r && !over) { if (energy > 1) { energy -= 12 / 30; r.shadow = Math.max(r.shadow, .25); } }
+  if (g === 'index' && r) { if (hand.aim !== r) { hand.aim = r; hand.aimT = now; } else if (now - hand.aimT > 1000) { walkTo(r); hand.aimT = now + 1e9; } }
+  else hand.aim = null;
+  hand.prevG = g; hand.g = g;
+  $('gest').textContent = { pince: 'Pince', poing: 'Poing', main: 'Main ouverte', index: 'Index', '—': '…' }[g];
+}
+function drawCursor() {
+  if (!handMode || !hand.seen) return;
+  const { x, y, g } = hand;
+  if (g === 'main') { const gr = cx.createRadialGradient(x, y, 0, x, y, tile * .6); gr.addColorStop(0, '#000000aa'); gr.addColorStop(1, '#00000000'); cx.fillStyle = gr; cx.beginPath(); cx.arc(x, y, tile * .6, 0, 7); cx.fill(); }
+  cx.strokeStyle = g === 'pince' ? '#ffb547' : g === 'poing' ? '#e8452e' : '#f3eee2';
+  cx.lineWidth = 3; cx.beginPath(); cx.arc(x, y, g === 'pince' ? 10 : 16, 0, 7); cx.stroke();
+  if (g === 'index' && hand.aim) {
+    const p = Math.min(1, (performance.now() - hand.aimT) / 1000);
+    cx.strokeStyle = '#ffb547'; cx.beginPath(); cx.arc(x, y, 24, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); cx.stroke();
+  }
+}
+async function startCamera() {
+  $('start').style.display = 'none'; say('Chargement de la détection des mains…');
+  try {
+    const video = $('video');
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 }, audio: false });
+    video.srcObject = stream; await video.play();
+    const { HandLandmarker, FilesetResolver } = await import(MP + '/vision_bundle.mjs');
+    const fs = await FilesetResolver.forVisionTasks(MP + '/wasm');
+    let lm;
+    try { lm = await HandLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: MODEL, delegate: 'GPU' }, runningMode: 'VIDEO', numHands: 1 }); }
+    catch { lm = await HandLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: MODEL, delegate: 'CPU' }, runningMode: 'VIDEO', numHands: 1 }); }
+    handMode = true; $('cam').style.display = 'block';
+    say('Montre ta main au-dessus du téléphone.');
+    const dots = $('dots'), dc = dots.getContext('2d');
+    let lastT = -1;
+    const loop = () => {
+      const now = performance.now();
+      if (video.readyState >= 2 && video.currentTime !== lastT) {
+        lastT = video.currentTime;
+        const res = lm.detectForVideo(video, now);
+        dots.width = video.videoWidth; dots.height = video.videoHeight; dc.clearRect(0, 0, dots.width, dots.height);
+        if (res.landmarks && res.landmarks[0]) {
+          const L = res.landmarks[0];
+          dc.fillStyle = '#ffb547'; for (const p of L) { dc.beginPath(); dc.arc(p.x * dots.width, p.y * dots.height, 5, 0, 7); dc.fill(); }
+          onHand(L, now);
+        } else { hand.seen = false; hand.hist = []; hand.prevG = '—'; $('gest').textContent = 'Pas de main'; }
+      }
+      requestAnimationFrame(loop);
+    };
+    loop();
+  } catch (err) {
+    console.error(err);
+    say('Caméra ou détection indisponible (' + (err && err.name || 'erreur') + '). Mode doigt activé.');
+    startTouch();
+  }
+}
+function startTouch() {
+  $('start').style.display = 'none'; handMode = false; $('tools').style.display = 'flex';
+  say('Choisis une action puis touche une salle.');
+}
+$('go').onclick = startCamera;
+$('touch').onclick = startTouch;
+$('again').onclick = () => { reset(); say('Nouvelle partie.'); };
+layout(); reset(); say('Prêt.'); requestAnimationFrame(step);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+name: Prototype donjon des mains (Cloudflare Pages)
+
+# Branche à part, sans lien avec l'appli RMTH : met index.html en ligne sur
+# https://donjon-mains.pages.dev à chaque mise à jour de cette branche.
+# Réutilise les secrets Cloudflare du dépôt, mais un projet Cloudflare séparé.
+on:
+  push:
+    branches: [proto-donjon-mains]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proto-donjon
+  cancel-in-progress: true
+
+env:
+  PROJET: donjon-mains
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Projet Cloudflare Pages
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          code=$(curl -s -o projet.json -w '%{http_code}' -H "$auth" "$api/$PROJET")
+          if [ "$code" != "200" ]; then
+            if getent hosts "$PROJET.pages.dev" > /dev/null; then
+              echo "::error::L'adresse $PROJET.pages.dev est déjà prise par quelqu'un d'autre. Rien n'a été créé."
+              exit 1
+            fi
+            curl -sf -o projet.json -H "$auth" -H "Content-Type: application/json" \
+              -d "{\"name\":\"$PROJET\",\"production_branch\":\"main\"}" "$api"
+          fi
+          echo "Adresse du site : https://$(jq -r '.result.subdomain' projet.json)"
+
+      - uses: actions/checkout@v4
+
+      - name: Mise en ligne
+        run: |
+          mkdir -p site && cp index.html site/
+          npx --yes wrangler@4 pages deploy site --project-name="$PROJET" --branch=main --commit-dirty=true
