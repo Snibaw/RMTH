@@ -4,7 +4,10 @@
     "target": {
       "namespace": "android_app",
       "package_name": "fr.rmth.raconte_moi_ton_histoire",
-      "sha256_cert_fingerprints": ["F3:F5:E5:59:E1:0A:F5:82:BC:88:F5:0E:D0:5D:BE:D5:48:E5:4C:AE:29:AF:3C:97:52:0B:FD:F2:2F:63:FA:B7"]
+      "sha256_cert_fingerprints": [
+        "F3:F5:E5:59:E1:0A:F5:82:BC:88:F5:0E:D0:5D:BE:D5:48:E5:4C:AE:29:AF:3C:97:52:0B:FD:F2:2F:63:FA:B7",
+        "3D:69:B9:8D:14:AA:76:E2:D1:33:30:D2:25:F9:A6:76:B2:BE:D1:31:F3:81:A9:DF:CC:E4:40:65:2F:DD:E6:C9"
+      ]
     }
   }
 ]
