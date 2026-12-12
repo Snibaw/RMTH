@@ -106,7 +106,18 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
       onNext: next == null ? null : () => _goTo(next, back: false),
     );
     final children = <Widget>[
-        ChapterLabel(chapter, suffix: 'PAGE $page', color: color),
+        Row(
+          children: [
+            Expanded(child: ChapterLabel(chapter, suffix: 'PAGE $page', color: color)),
+            // « Pas concerné » : questions du catalogue, dans son propre livre, page pas encore écrite.
+            if (question.id > 0 &&
+                !library.me.isManaged &&
+                mine == null &&
+                waiting == null &&
+                !library.isSkippedByMe(question.id))
+              _SkipMenu(questionId: question.id),
+          ],
+        ),
         const SizedBox(height: 10),
         Text(question.fullTitle, style: BookText.display(size: 30)),
         if (question.isCustom)

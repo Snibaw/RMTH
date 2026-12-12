@@ -77,6 +77,9 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   bool _dirty = false;
   bool _saving = false;
   bool _allowPop = false;
+
+  /// Page enregistrée : plus aucun brouillon ne doit être gardé pour elle.
+  bool _cleared = false;
   bool _showPrompts = false;
   bool _showFamily = false;
   bool _restoredDraft = false;
@@ -126,7 +129,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   @override
   void dispose() {
     _draftTimer?.cancel();
-    if (_dirty && !_allowPop) _store.saveDraft(widget.questionId, _controller.text);
+    if (_dirty && !_allowPop && !_cleared) _store.saveDraft(widget.questionId, _controller.text);
     _controller.dispose();
     _undo.dispose();
     _seal.dispose();
@@ -144,6 +147,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     // Brouillon automatique, quelques secondes après la dernière frappe.
     _draftTimer?.cancel();
     _draftTimer = Timer(const Duration(seconds: 2), () {
+      if (_saving || _cleared) return;
       if (_dirty) {
         _store.saveDraft(widget.questionId, _controller.text);
       } else {
@@ -257,6 +261,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   }
 
   void _clearDrafts() {
+    _draftTimer?.cancel();
+    _cleared = true;
     _store.clearDraft(widget.questionId);
     ref.read(apiProvider).saveDraft(widget.questionId, '').catchError((_) {});
   }
@@ -351,6 +357,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   }
 
   Future<void> _save(Library library) async {
+    // Le brouillon automatique en attente ne doit pas revenir après l'enregistrement.
+    _draftTimer?.cancel();
     final voice = _voice;
     final text = voice ? '' : _controller.text.trim();
     final existing = library.myAnswerFor(widget.questionId);
