@@ -284,7 +284,12 @@ class _ContinueShortcut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final draft = store.latestDraft;
+    var draft = store.latestDraft;
+    // Un brouillon identique à la page déjà enregistrée n'est plus un brouillon.
+    final saved = draft == null ? null : library.myAnswerFor(draft.$1);
+    if (draft != null && saved != null && saved.text.trim() == draft.$2.text.trim()) {
+      draft = null;
+    }
     final draftQuestion = draft == null ? null : library.question(draft.$1);
     final chapter = store.lastChapter == null ? null : library.category(store.lastChapter!);
     if (draftQuestion == null && chapter == null) return const SizedBox.shrink();

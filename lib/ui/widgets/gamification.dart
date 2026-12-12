@@ -297,7 +297,7 @@ class _StreakCandleCardState extends ConsumerState<StreakCandleCard> with Single
             behavior: HitTestBehavior.opaque,
             onTap: () {
               BookFeedback.tap();
-              showBookToast(StreakCandleCard.explanation);
+              CandleGrowthView.show(context, info);
             },
             child: Row(
               children: [
@@ -727,109 +727,120 @@ class _SaveSummaryState extends State<SaveSummaryView> with SingleTickerProvider
                   final stampIn = _phase(0.8, 0.92, Curves.easeOutBack);
                   final gauge1 = _phase(0.36, 0.56);
                   final gauge2 = _phase(0.56, 0.74);
-                  return ListView(
-                    padding: const EdgeInsets.fromLTRB(28, 28, 28, 28),
+                  return Column(
                     children: [
-                      Text('PAGE ENREGISTRÉE', style: BookText.label(size: 12, color: BookColors.inkFaint)),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: 170,
-                        child: Stack(
-                          clipBehavior: Clip.none,
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(28, 28, 28, 16),
                           children: [
-                            Center(
-                              child: Opacity(
-                                opacity: postmark.clamp(0, 1),
-                                child: Transform.scale(
-                                  scale: 2.2 - 1.2 * postmark,
-                                  child: Transform.rotate(
-                                    angle: -0.12,
-                                    child: Postmark(
-                                      size: 160,
-                                      words: d.words,
-                                      toldAloud: d.toldAloud,
-                                      top: d.pageLabel,
-                                      date: DateTime.now(),
+                            Text('PAGE ENREGISTRÉE', style: BookText.label(size: 12, color: BookColors.inkFaint)),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              height: 170,
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Center(
+                                    child: Opacity(
+                                      opacity: postmark.clamp(0, 1),
+                                      child: Transform.scale(
+                                        scale: 2.2 - 1.2 * postmark,
+                                        child: Transform.rotate(
+                                          angle: -0.12,
+                                          child: Postmark(
+                                            size: 160,
+                                            words: d.words,
+                                            toldAloud: d.toldAloud,
+                                            top: d.pageLabel,
+                                            date: DateTime.now(),
+                                          ),
+                                        ),
+                                      ),
                                     ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            _Reveal(
+                              t: row1,
+                              child: _GaugeRow(
+                                title: 'Chapitre ${d.chapterTitle}',
+                                trailing: '${(_lerp(d.chapterBefore, d.chapterAfter, gauge1) * 100).round()} %',
+                                value: _lerp(d.chapterBefore, d.chapterAfter, gauge1),
+                                color: d.color,
+                                note: d.chapterLeft == 0
+                                    ? 'Chapitre complet : le sceau doré est à toi !'
+                                    : d.chapterLeft == 1
+                                        ? 'Plus qu\'une page pour le sceau doré'
+                                        : 'Plus que ${d.chapterLeft} pages pour le sceau doré',
+                              ),
+                            ),
+                            _Reveal(
+                              t: row2,
+                              child: _GaugeRow(
+                                title: WriterRank.steps[rank].$2,
+                                trailing: next == null ? '${d.pagesAfter} pages' : '${d.pagesAfter} / ${next.$1} pages',
+                                value: next == null
+                                    ? 1
+                                    : _lerp(rankUp ? 0 : WriterRank.progressFor(d.pagesBefore),
+                                        WriterRank.progressFor(d.pagesAfter), gauge2),
+                                color: const Color(0xFF86BDEB),
+                                note: rankUp
+                                    ? 'Nouveau rang : une dorure de plus sur ton livre !'
+                                    : d.newPage
+                                        ? 'Ton livre s\'est épaissi sur l\'étagère'
+                                        : 'Page mise à jour dans ton livre',
+                              ),
+                            ),
+                            if (!d.toldAloud && d.lengthRank > 0 && d.lengthRank <= 3)
+                              _Reveal(
+                                t: row3,
+                                child: Wrap(
+                                  children: [
+                                    _Chip(d.lengthRank == 1
+                                        ? 'Ta plus longue page !'
+                                        : 'Ta ${d.lengthRank}e plus longue page'),
+                                  ],
+                                ),
+                              ),
+                            if (stamp != null) ...[
+                              const SizedBox(height: 20),
+                              Center(
+                                child: Opacity(
+                                  opacity: stampIn.clamp(0, 1),
+                                  child: Transform.scale(
+                                    scale: 2.4 - 1.4 * stampIn,
+                                    child: Transform.rotate(angle: -0.08, child: PostageStamp(info: stamp, scale: 1.5)),
                                   ),
                                 ),
                               ),
-                            ),
+                              const SizedBox(height: 10),
+                              Opacity(
+                                opacity: stampIn.clamp(0, 1),
+                                child: Text(
+                                  d.newStamps.length > 1
+                                      ? '${StampInk.nameOf(stamp.color)} (et ${d.newStamps.length - 1} autre${d.newStamps.length > 2 ? 's' : ''} dans ton album)'
+                                      : StampInk.nameOf(stamp.color),
+                                  textAlign: TextAlign.center,
+                                  style: BookText.hand(size: 22, color: BookColors.inkSoft),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
-                      const SizedBox(height: 18),
-                      _Reveal(
-                        t: row1,
-                        child: _GaugeRow(
-                          title: 'Chapitre ${d.chapterTitle}',
-                          trailing: '${(_lerp(d.chapterBefore, d.chapterAfter, gauge1) * 100).round()} %',
-                          value: _lerp(d.chapterBefore, d.chapterAfter, gauge1),
-                          color: d.color,
-                          note: d.chapterLeft == 0
-                              ? 'Chapitre complet : le sceau doré est à toi !'
-                              : d.chapterLeft == 1
-                                  ? 'Plus qu\'une page pour le sceau doré'
-                                  : 'Plus que ${d.chapterLeft} pages pour le sceau doré',
-                        ),
-                      ),
-                      _Reveal(
-                        t: row2,
-                        child: _GaugeRow(
-                          title: WriterRank.steps[rank].$2,
-                          trailing: next == null ? '${d.pagesAfter} pages' : '${d.pagesAfter} / ${next.$1} pages',
-                          value: next == null
-                              ? 1
-                              : _lerp(rankUp ? 0 : WriterRank.progressFor(d.pagesBefore),
-                                  WriterRank.progressFor(d.pagesAfter), gauge2),
-                          color: const Color(0xFF86BDEB),
-                          note: rankUp
-                              ? 'Nouveau rang : une dorure de plus sur ton livre !'
-                              : d.newPage
-                                  ? 'Ton livre s\'est épaissi sur l\'étagère'
-                                  : 'Page mise à jour dans ton livre',
-                        ),
-                      ),
-                      if (!d.toldAloud && d.lengthRank > 0 && d.lengthRank <= 3)
-                        _Reveal(
-                          t: row3,
-                          child: Wrap(
-                            children: [
-                              _Chip(
-                                  d.lengthRank == 1 ? 'Ta plus longue page !' : 'Ta ${d.lengthRank}e plus longue page'),
-                            ],
-                          ),
-                        ),
-                      if (stamp != null) ...[
-                        const SizedBox(height: 20),
-                        Center(
-                          child: Opacity(
-                            opacity: stampIn.clamp(0, 1),
-                            child: Transform.scale(
-                              scale: 2.4 - 1.4 * stampIn,
-                              child: Transform.rotate(angle: -0.08, child: PostageStamp(info: stamp, scale: 1.5)),
+                      // « Continuer » toujours au même endroit, en bas de l'écran.
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(28, 8, 28, 24),
+                        child: Opacity(
+                          opacity: _c.isCompleted ? 1 : 0.4,
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: _close,
+                              child: const Text('Continuer'),
                             ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Opacity(
-                          opacity: stampIn.clamp(0, 1),
-                          child: Text(
-                            d.newStamps.length > 1
-                                ? '${StampInk.nameOf(stamp.color)} (et ${d.newStamps.length - 1} autre${d.newStamps.length > 2 ? 's' : ''} dans ton album)'
-                                : StampInk.nameOf(stamp.color),
-                            textAlign: TextAlign.center,
-                            style: BookText.hand(size: 22, color: BookColors.inkSoft),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 26),
-                      Opacity(
-                        opacity: _c.isCompleted ? 1 : 0.4,
-                        child: Center(
-                          child: FilledButton(
-                            onPressed: _close,
-                            child: const Text('Continuer'),
                           ),
                         ),
                       ),
@@ -849,11 +860,38 @@ class _SaveSummaryState extends State<SaveSummaryView> with SingleTickerProvider
 
 /// Après la première page du jour : la bougie en grand, sa flamme qui grandit, et la semaine.
 class CandleGrowthView extends StatefulWidget {
-  const CandleGrowthView({super.key, required this.from, required this.info, required this.onDone});
+  const CandleGrowthView({
+    super.key,
+    required this.from,
+    required this.info,
+    required this.onDone,
+    this.fromHome = false,
+  });
 
   final int from;
   final StreakInfo info;
   final VoidCallback onDone;
+
+  /// Ouverte en touchant la bougie de l'accueil (et non après une page) : la flamme s'allume
+  /// depuis zéro et le texte s'adapte (pas encore écrit aujourd'hui, bougie éteinte…).
+  final bool fromHome;
+
+  /// La bougie de l'accueil touchée : la même animation qu'après la première page du jour.
+  static Future<void> show(BuildContext context, StreakInfo info) {
+    return showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.transparent,
+      transitionDuration: BookMotion.none ? Duration.zero : const Duration(milliseconds: 260),
+      pageBuilder: (dialogContext, _, __) => CandleGrowthView(
+        from: 0,
+        info: info,
+        fromHome: true,
+        onDone: () => Navigator.of(dialogContext).pop(),
+      ),
+      transitionBuilder: (context, animation, _, child) => FadeTransition(opacity: animation, child: child),
+    );
+  }
 
   @override
   State<CandleGrowthView> createState() => _CandleGrowthViewState();
@@ -866,11 +904,11 @@ class _CandleGrowthViewState extends State<CandleGrowthView> with SingleTickerPr
   @override
   void initState() {
     super.initState();
-    if (BookMotion.none) {
+    if (BookMotion.none || widget.info.days <= 0) {
       _c.value = 1;
     } else {
       // La flamme grandit une fois la page tournée.
-      Future<void>.delayed(const Duration(milliseconds: 450), () {
+      Future<void>.delayed(Duration(milliseconds: widget.fromHome ? 250 : 450), () {
         if (!mounted) return;
         _c.forward();
         BookFeedback.play(BookSound.chime);
@@ -904,48 +942,79 @@ class _CandleGrowthViewState extends State<CandleGrowthView> with SingleTickerPr
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedBuilder(
-                      animation: _c,
-                      builder: (context, _) {
-                        final from = _StreakCandleCardState.flameFor(widget.from);
-                        final to = _StreakCandleCardState.flameFor(days);
-                        final v = _c.value;
-                        final flame = from + (to - from) * Curves.elasticOut.transform(v);
-                        final pop = 1 + 0.18 * math.sin(math.pi * Curves.easeOut.transform(v));
-                        return Transform.scale(
-                          scale: pop,
-                          alignment: Alignment.bottomCenter,
-                          child: Candle(flame: flame, size: 150),
-                        );
-                      },
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(28, 28, 28, 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AnimatedBuilder(
+                              animation: _c,
+                              builder: (context, _) {
+                                final from = _StreakCandleCardState.flameFor(widget.from);
+                                final to = _StreakCandleCardState.flameFor(days);
+                                final v = _c.value;
+                                final flame = from + (to - from) * Curves.elasticOut.transform(v);
+                                final pop = 1 + 0.18 * math.sin(math.pi * Curves.easeOut.transform(v));
+                                return Transform.scale(
+                                  scale: pop,
+                                  alignment: Alignment.bottomCenter,
+                                  child: Candle(flame: flame, size: 150),
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              days <= 0
+                                  ? 'Ta bougie t\'attend'
+                                  : days <= 1
+                                      ? 'Ta bougie est allumée !'
+                                      : '$days jours d\'affilée !',
+                              textAlign: TextAlign.center,
+                              style: BookText.display(size: 32),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              days <= 0
+                                  ? 'Écris une page aujourd\'hui pour l\'allumer.'
+                                  : widget.fromHome &&
+                                          !widget.info.written.contains(DateTime(now.year, now.month, now.day))
+                                      ? 'Écris une page aujourd\'hui pour qu\'elle grandisse encore.'
+                                      : widget.info.saved.isNotEmpty
+                                          ? 'Ton marque-page doré a sauvé un jour d\'oubli cette semaine.'
+                                          : 'Reviens écrire demain pour qu\'elle grandisse encore.',
+                              textAlign: TextAlign.center,
+                              style: BookText.hand(size: 22, color: BookColors.inkSoft),
+                            ),
+                            const SizedBox(height: 18),
+                            Center(
+                              child: _WeekMarks(info: widget.info, today: DateTime(now.year, now.month, now.day)),
+                            ),
+                            if (widget.fromHome) ...[
+                              const SizedBox(height: 16),
+                              Text(
+                                StreakCandleCard.explanation,
+                                textAlign: TextAlign.center,
+                                style: BookText.caption(size: 14),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 18),
-                    Text(
-                      days <= 1 ? 'Ta bougie est allumée !' : '$days jours d\'affilée !',
-                      textAlign: TextAlign.center,
-                      style: BookText.display(size: 32),
+                  ),
+                  // « Continuer » toujours en bas, comme dans le bilan.
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(28, 8, 28, 24),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(onPressed: _close, child: const Text('Continuer')),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      widget.info.saved.isNotEmpty
-                          ? 'Ton marque-page doré a sauvé un jour d\'oubli cette semaine.'
-                          : 'Reviens écrire demain pour qu\'elle grandisse encore.',
-                      textAlign: TextAlign.center,
-                      style: BookText.hand(size: 22, color: BookColors.inkSoft),
-                    ),
-                    const SizedBox(height: 18),
-                    Center(
-                      child: _WeekMarks(info: widget.info, today: DateTime(now.year, now.month, now.day)),
-                    ),
-                    const SizedBox(height: 28),
-                    FilledButton(onPressed: _close, child: const Text('Continuer')),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

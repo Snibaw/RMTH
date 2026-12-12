@@ -94,7 +94,10 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> {
               color: BookColors.paperLight,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: widget.color.withValues(alpha: 0.75), width: 1.8),
-              boxShadow: [BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 4))],
+              boxShadow: [
+                BoxShadow(
+                    color: BookColors.leatherDark.withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 4))
+              ],
             ),
             child: content,
           )
@@ -173,7 +176,9 @@ class _WaitingPage extends ConsumerWidget {
               TextButton(
                 onPressed: () async {
                   final sent = await ref.read(outboxProvider).flush();
-                  showBookToast(sent > 0 ? 'Ta page est partie dans le livre.' : 'Toujours pas de réseau : on réessaiera tout seuls.');
+                  showBookToast(sent > 0
+                      ? 'Ta page est partie dans le livre.'
+                      : 'Toujours pas de réseau : on réessaiera tout seuls.');
                 },
                 child: const Text('Réessayer'),
               ),
@@ -208,7 +213,10 @@ class IlluminatedDropCap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: text.trim().length < 60 ? null : _IlluminationPainter(color, MediaQuery.textScalerOf(context).scale(style.fontSize ?? 16) * (style.height ?? 1.5)),
+      painter: text.trim().length < 60
+          ? null
+          : _IlluminationPainter(
+              color, MediaQuery.textScalerOf(context).scale(style.fontSize ?? 16) * (style.height ?? 1.5)),
       child: DropCapText(text, style: style, capColor: BookColors.deepen(color, 0.25)),
     );
   }
@@ -243,7 +251,8 @@ class _IlluminationPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_IlluminationPainter oldDelegate) => oldDelegate.color != color || oldDelegate.lineHeight != lineHeight;
+  bool shouldRepaint(_IlluminationPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.lineHeight != lineHeight;
 }
 
 /// Page vierge réglée qui invite à écrire.
@@ -254,21 +263,13 @@ class _BlankPage extends ConsumerWidget {
   final Color color;
   final Library library;
 
-  Future<void> _setSkipped(WidgetRef ref, bool skipped) => runBookAction(
-        () async {
-          await ref.read(bookActionsProvider).setSkipped(questionId, skipped);
-          return null;
-        },
-        successFallback: skipped
-            ? 'Question mise de côté : elle compte comme faite pour toi.'
-            : 'La question est de nouveau à écrire.',
-      );
+  Future<void> _setSkipped(WidgetRef ref, bool skipped) => setQuestionSkipped(ref, questionId, skipped);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // « Je ne suis pas concerné » est dans le menu ⋮ en haut de la page (_SkipMenu), loin du bouton
+    // « Écrire ma page » : on ne le touche plus sans le vouloir.
     final skipped = library.isSkippedByMe(questionId);
-    // « Pas concerné » : seulement pour les questions du catalogue, dans son propre livre.
-    final canSkip = questionId > 0 && !library.me.isManaged;
     return PaperSheet(
       padding: EdgeInsets.zero,
       onTap: skipped ? null : () => context.openWriter(questionId),
@@ -289,7 +290,8 @@ class _BlankPage extends ConsumerWidget {
                   ),
                   Transform.rotate(
                     angle: skipped ? 0 : 0.6,
-                    child: Icon(skipped ? Icons.do_not_disturb_on_outlined : Icons.edit, color: BookColors.goldLight, size: 34),
+                    child: Icon(skipped ? Icons.do_not_disturb_on_outlined : Icons.edit,
+                        color: BookColors.goldLight, size: 34),
                   ),
                 ],
               ),
@@ -300,11 +302,6 @@ class _BlankPage extends ConsumerWidget {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
-                  if (canSkip && !skipped)
-                    TextButton(
-                      onPressed: () => _setSkipped(ref, true),
-                      child: const Text('Je ne suis pas concerné'),
-                    ),
                   if (skipped)
                     TextButton(
                       onPressed: () => _setSkipped(ref, false),
@@ -320,6 +317,52 @@ class _BlankPage extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Marque (ou démarque) une question « je ne suis pas concerné ».
+Future<void> setQuestionSkipped(WidgetRef ref, int questionId, bool skipped) => runBookAction(
+      () async {
+        await ref.read(bookActionsProvider).setSkipped(questionId, skipped);
+        return null;
+      },
+      successFallback: skipped
+          ? 'Question mise de côté : elle compte comme faite pour toi.'
+          : 'La question est de nouveau à écrire.',
+    );
+
+/// Menu ⋮ discret en haut de la page, à côté du chapitre : « Je ne suis pas concerné ».
+/// Il faut deux gestes (ouvrir le menu, puis choisir), et il est loin de la zone d'écriture.
+class _SkipMenu extends ConsumerWidget {
+  const _SkipMenu({required this.questionId});
+
+  final int questionId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SizedBox(
+      width: 32,
+      height: 24,
+      child: PopupMenuButton<String>(
+        tooltip: 'Plus d\'options',
+        padding: EdgeInsets.zero,
+        iconSize: 20,
+        icon: const Icon(Icons.more_vert_rounded, color: BookColors.inkFaint),
+        onSelected: (_) => setQuestionSkipped(ref, questionId, true),
+        itemBuilder: (context) => const [
+          PopupMenuItem(
+            value: 'skip',
+            child: Row(
+              children: [
+                Icon(Icons.do_not_disturb_on_outlined, size: 20, color: BookColors.inkSoft),
+                SizedBox(width: 10),
+                Text('Je ne suis pas concerné'),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

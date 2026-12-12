@@ -30,8 +30,6 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
   Timer? _recentTimer;
   String _query = '';
   _Whose _whose = _Whose.all;
-  UserId? _author;
-  int? _family;
   int _limit = _pageSize;
 
   @override
@@ -54,16 +52,10 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
     Iterable<Answer> list = library.search(_query, limit: 100000);
     if (_whose == _Whose.mine) list = list.where((a) => a.userId == library.me.id);
     if (_whose == _Whose.relatives) list = list.where((a) => a.userId != library.me.id);
-    if (_author != null) list = list.where((a) => a.userId == _author);
-    if (_family != null) {
-      final ids = library.memberIdsOf(_family!);
-      // Filtrer par famille montre les pages de ses membres, sans les siennes.
-      list = list.where((a) => ids.contains(a.userId) && a.userId != library.me.id);
-    }
     return list.toList();
   }
 
-  bool get _hasFilters => _whose != _Whose.all || _author != null || _family != null;
+  bool get _hasFilters => _whose != _Whose.all;
 
   @override
   Widget build(BuildContext context) {
@@ -92,8 +84,6 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
 
   List<Widget> _indexView(Library library, LocalStore store, List<Answer> results, bool searching) {
     final recent = store.recentSearches;
-    final authors = {for (final a in library.answers) a.userId}.map(library.person).toList()
-      ..sort((a, b) => a.displayName.compareTo(b.displayName));
     final shown = results.take(_limit).toList();
     return [
       TextField(
@@ -148,20 +138,6 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
           _Chip('Tout', _whose == _Whose.all, () => setState(() => _whose = _Whose.all)),
           _Chip('Mes pages', _whose == _Whose.mine, () => setState(() => _whose = _Whose.mine)),
           _Chip('Mes proches', _whose == _Whose.relatives, () => setState(() => _whose = _Whose.relatives)),
-          if (authors.length > 1)
-            _MenuChip<UserId>(
-              label: _author == null ? 'Auteur' : library.person(_author!).displayName,
-              active: _author != null,
-              items: {for (final p in authors) p.id: p.displayName},
-              onSelected: (v) => setState(() => _author = v),
-            ),
-          if (library.families.length > 1)
-            _MenuChip<int>(
-              label: _family == null ? 'Famille' : library.family(_family!)?.name ?? 'Famille',
-              active: _family != null,
-              items: {for (final f in library.families) f.id: f.name},
-              onSelected: (v) => setState(() => _family = v),
-            ),
         ],
       ),
       OrnamentDivider(
@@ -225,43 +201,6 @@ class _Chip extends StatelessWidget {
         backgroundColor: BookColors.paperLight,
         side: BorderSide(color: selected ? BookColors.sage : BookColors.line),
         shape: const StadiumBorder(),
-      ),
-    );
-  }
-}
-
-class _MenuChip<T> extends StatelessWidget {
-  const _MenuChip({required this.label, required this.active, required this.items, required this.onSelected});
-
-  final String label;
-  final bool active;
-  final Map<T, String> items;
-  final ValueChanged<T?> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: PopupMenuButton<T?>(
-        color: BookColors.paperLight,
-        onSelected: onSelected,
-        itemBuilder: (context) => [
-          PopupMenuItem<T?>(value: null, child: Text('Tous', style: BookText.body(size: 15))),
-          for (final e in items.entries) PopupMenuItem<T?>(value: e.key, child: Text(e.value, style: BookText.body(size: 15))),
-        ],
-        child: Chip(
-          label: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(label),
-              const Icon(Icons.arrow_drop_down_rounded, size: 18),
-            ],
-          ),
-          labelStyle: BookText.label(size: 12, color: active ? Colors.white : BookColors.inkSoft).copyWith(letterSpacing: 0.3),
-          backgroundColor: active ? BookColors.sage : BookColors.paperLight,
-          side: BorderSide(color: active ? BookColors.sage : BookColors.line),
-          shape: const StadiumBorder(),
-        ),
       ),
     );
   }
