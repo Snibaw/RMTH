@@ -424,7 +424,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
         showBookToast('Page mise à la corbeille : tu peux la récupérer pendant 30 jours.');
       } else {
         await ref.read(bookActionsProvider).savePage(page);
-        showBookToast(voice ? 'Ta page racontée a été ajoutée au livre.' : 'Ta page a été ajoutée au livre.');
+        // Pas de popup « page ajoutée » : le bilan le dit déjà (« Page enregistrée »), et la popup
+        // cachait le bouton « Continuer » en bas de l'écran.
       }
       success = true;
     } on ApiException catch (e) {
@@ -452,6 +453,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
         _candle = _candleGrowth(library, after);
         if (_candle != null) ref.read(localStoreProvider).candleShown = _candle!.$2.days;
         FocusScope.of(context).unfocus();
+        // Aucune popup ne doit rester par-dessus le bouton « Continuer » du bilan.
+        ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
         _summaryDone = Completer<void>();
         setState(() => _summary = _summaryOf(library, after, text, voice, existing == null));
         BookFeedback.play(BookSound.paper);
