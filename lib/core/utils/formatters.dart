@@ -124,7 +124,7 @@ String initialOf(String name) {
 }
 
 String pluralize(int count, String singular, [String? plural]) =>
-    count <= 1 ? '$count $singular' : '$count ${plural ?? '${singular}s'}';
+    count <= 1 ? '$count ${tr(singular)}' : '$count ${tr(plural ?? '${singular}s')}';
 
 /// « aujourd'hui », « hier », « il y a 3 jours », puis la date complète au-delà d'un mois.
 String relativeFrenchDate(DateTime? date, {DateTime? now}) {

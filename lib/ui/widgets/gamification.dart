@@ -354,7 +354,9 @@ class _WeekMarks extends StatelessWidget {
   final StreakInfo info;
   final DateTime today;
 
-  static const _letters = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  static List<String> get _letters => I18n.isEn
+      ? const ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+      : const ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
   @override
   Widget build(BuildContext context) {
