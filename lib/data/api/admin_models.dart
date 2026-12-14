@@ -239,3 +239,18 @@ class BannedAccount {
   final String label;
   final DateTime? createdAt;
 }
+
+/// Une ligne du classement de l'administrateur (nombre de réponses écrites).
+class LeaderboardEntry {
+  const LeaderboardEntry({required this.userId, required this.who, required this.answers});
+
+  factory LeaderboardEntry.fromJson(Json json) => LeaderboardEntry(
+        userId: asString(json['user_id']),
+        who: asString(json['who'], 'Sans nom'),
+        answers: asInt(json['answers'], 0),
+      );
+
+  final UserId userId;
+  final String who;
+  final int answers;
+}
