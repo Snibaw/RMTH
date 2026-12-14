@@ -173,7 +173,7 @@ class _RichStats extends StatelessWidget {
           final next = WriterRank.nextFor(pages);
           return line(
             Icons.auto_stories_outlined,
-            '${WriterRank.nameFor(pages)}${next == null ? '' : ' · encore ${pluralize(next.$1 - pages, 'page')} pour « ${next.$2} »'}',
+            '${WriterRank.nameFor(pages)}${next == null ? '' : ' · ${tr('encore {0} pour « {1} »', [pluralize(next.$1 - pages, 'page'), next.$2])}'}',
             onTap: () => showBookToast(
                 tr('Chaque page écrite épaissit le livre sur l\'étagère de la famille, et chaque rang ajoute une dorure sur sa tranche.')),
           );
