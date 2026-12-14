@@ -1,6 +1,7 @@
 import 'dart:ui' show Color;
 
 import 'models/models.dart';
+import '../core/i18n/i18n.dart';
 
 /// Vue agrégée du « livre » : catalogue, réponses visibles, familles et lecteur courant.
 /// Toutes les règles métier (pages, progression…) sont ici.
@@ -79,8 +80,8 @@ class Library {
   /// Mes pages mises à la corbeille (les plus récentes d'abord).
   late final List<Answer> trash;
 
-  static const customCategory = Category(id: Category.customId, title: 'Questions sur mesure', color: Color(0xFFB0643C));
-  static const familyAskCategory = Category(id: Category.familyAskId, title: 'La famille demande', color: Color(0xFF8A5A9E));
+  static Category get customCategory => Category(id: Category.customId, title: tr('Questions sur mesure'), iconTitle: 'Questions sur mesure', color: Color(0xFFB0643C));
+  static Category get familyAskCategory => Category(id: Category.familyAskId, title: tr('La famille demande'), iconTitle: 'La famille demande', color: Color(0xFF8A5A9E));
 
   /// Questions posées à mes familles par d'autres, auxquelles [userId] n'a pas encore répondu
   /// (ni marquées « pas concerné »).
@@ -101,7 +102,7 @@ class Library {
       for (final id in q.familyIds)
         if (families.where((f) => f.id == id).firstOrNull case final f?) '« ${f.name} »',
     ];
-    if (names.isEmpty) return 'la famille';
+    if (names.isEmpty) return tr('la famille');
     if (names.length == 1) return names.first;
     return '${names.sublist(0, names.length - 1).join(', ')} et ${names.last}';
   }
@@ -427,7 +428,10 @@ class Library {
     final ids = familyId == null ? null : memberIdsOf(familyId);
     final counts = <String, int>{};
     const stop = {'Je', 'Il', 'Elle', 'On', 'Nous', 'Vous', 'Ils', 'Elles', 'Le', 'La', 'Les', 'Un', 'Une', 'Et', 'Mais',
-      'Puis', 'Quand', 'Ce', 'Ça', 'Cette', 'Mon', 'Ma', 'Mes', 'En', 'Au', 'De', 'Des', 'Du', 'À', 'Dans', 'Pour', 'Avec'};
+      'Puis', 'Quand', 'Ce', 'Ça', 'Cette', 'Mon', 'Ma', 'Mes', 'En', 'Au', 'De', 'Des', 'Du', 'À', 'Dans', 'Pour', 'Avec',
+      // Anglais
+      'The', 'And', 'But', 'When', 'Then', 'This', 'That', 'With', 'From', 'They', 'She', 'You', 'Our', 'His', 'Her',
+      'Their', 'There', 'What', 'After', 'Before', 'For', 'Was', 'Were', 'Have', 'Had', 'Not', 'One', 'All'};
     for (final a in answers) {
       if (ids != null && !ids.contains(a.userId)) continue;
       final words = a.text.split(RegExp(r'\s+'));
@@ -458,7 +462,7 @@ class StreakInfo {
 
 /// Rangs d'écrivain, d'après le nombre de pages écrites : chaque rang ajoute une dorure au volume.
 abstract final class WriterRank {
-  static const steps = [(0, 'Apprenti conteur'), (10, 'Conteur'), (50, 'Mémorialiste'), (150, 'Grand chroniqueur')];
+  static List<(int, String)> get steps => [(0, tr('Apprenti conteur')), (10, tr('Conteur')), (50, tr('Mémorialiste')), (150, tr('Grand chroniqueur'))];
 
   /// Indice du rang (0 à 3).
   static int indexFor(int pages) => steps.lastIndexWhere((s) => pages >= s.$1).clamp(0, steps.length - 1);

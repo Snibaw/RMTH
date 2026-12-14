@@ -15,6 +15,7 @@ import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
 import '../widgets/wide_layout.dart';
 import 'question_screen.dart' show IlluminatedDropCap;
+import '../../core/i18n/i18n.dart';
 
 /// Lecture suivie d'un volume de famille : toutes ses pages, dans l'ordre du livre,
 /// qu'on tourne au doigt (glisser vers la gauche pour avancer, vers la droite pour revenir).
@@ -28,12 +29,12 @@ class FamilyReaderScreen extends ConsumerWidget {
     return Scaffold(
       body: AsyncBook<Library>(
         value: ref.watch(libraryProvider),
-        backLabel: 'Le livre',
+        backLabel: tr('Le livre'),
         builder: (library) {
           final family = library.family(familyId);
           final pages = family == null ? const <Answer>[] : library.familyBook(familyId);
           if (family == null || pages.isEmpty) {
-            return const BookPage(backLabel: 'Le livre', children: [EmptyNote('Ce volume n\'a pas encore de pages.')]);
+            return BookPage(backLabel: tr('Le livre'), children: [EmptyNote(tr('Ce volume n\'a pas encore de pages.'))]);
           }
           final reader = _Reader(family: family, pages: pages, library: library);
           // Grand écran (site web) : le livre garde une largeur de page, posé sur le papier.
@@ -135,7 +136,7 @@ class _ReaderState extends State<_Reader> with SingleTickerProviderStateMixin {
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'Refermer le livre',
+                    tooltip: tr('Refermer le livre'),
                     onPressed: () => context.pop(),
                     icon: const Icon(Icons.close_rounded, color: BookColors.inkSoft),
                   ),
@@ -196,12 +197,12 @@ class _ReaderState extends State<_Reader> with SingleTickerProviderStateMixin {
                   TextButton.icon(
                     onPressed: _canBack ? () => _tapTurn(-1) : null,
                     icon: const Icon(Icons.chevron_left_rounded),
-                    label: const Text('Précédente'),
+                    label: Text(tr('Précédente')),
                   ),
                   const Spacer(),
                   TextButton.icon(
                     onPressed: _canForward ? () => _tapTurn(1) : null,
-                    icon: const Text('Suivante'),
+                    icon: Text(tr('Suivante')),
                     label: const Icon(Icons.chevron_right_rounded),
                   ),
                 ],

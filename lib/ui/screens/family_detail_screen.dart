@@ -22,6 +22,7 @@ import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/gamification.dart';
 import '../../core/router/routes.dart';
+import '../../core/i18n/i18n.dart';
 
 part 'family_detail_screen/family_parts.dart';
 
@@ -64,17 +65,17 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-              child: Text('Inviter un proche dans « ${family.name} »', style: BookText.heading(size: 20)),
+              child: Text(tr('Inviter un proche dans « {0} »', [family.name]), style: BookText.heading(size: 20)),
             ),
             ListTile(
               leading: const Icon(Icons.qr_code_scanner_rounded, color: BookColors.leather),
-              title: Text('Scanner sa carte de lecteur', style: BookText.body()),
-              subtitle: Text('Le QR code de sa page Réglages › Ma carte', style: BookText.caption(size: 13.5)),
+              title: Text(tr('Scanner sa carte de lecteur'), style: BookText.body()),
+              subtitle: Text(tr('Le QR code de sa page Réglages › Ma carte'), style: BookText.caption(size: 13.5)),
               onTap: () => Navigator.pop(context, 'scan'),
             ),
             ListTile(
               leading: const Icon(Icons.dialpad_rounded, color: BookColors.leather),
-              title: Text('Saisir son code lecteur', style: BookText.body()),
+              title: Text(tr('Saisir son code lecteur'), style: BookText.body()),
               onTap: () => Navigator.pop(context, 'type'),
             ),
           ],
@@ -91,17 +92,17 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
     if (code == null || code.isEmpty) return;
     await runBookAction(
       () => ref.read(bookActionsProvider).inviteToFamily(family.id, code!),
-      successFallback: 'Invitation envoyée.',
+      successFallback: tr('Invitation envoyée.'),
     );
   }
 
   Future<String?> _askCode() async {
     final values = await showBookTextInput(
       context,
-      title: 'Inviter un proche',
-      message: 'Saisis son code lecteur : il est inscrit sur sa page Profil.',
-      fields: const [BookField(label: 'Code lecteur', hint: 'Ex. K7PM3Q')],
-      confirmLabel: 'Envoyer l\'invitation',
+      title: tr('Inviter un proche'),
+      message: tr('Saisis son code lecteur : il est inscrit sur sa page Profil.'),
+      fields: [BookField(label: tr('Code lecteur'), hint: tr('Ex. K7PM3Q'))],
+      confirmLabel: tr('Envoyer l\'invitation'),
     );
     return values?.first.replaceAll(' ', '').toUpperCase();
   }
@@ -109,15 +110,15 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
   Future<void> _leave(Family family) async {
     final confirmed = await showBookConfirm(
       context,
-      title: 'Quitter « ${family.name} » ?',
-      message: 'Tu ne verras plus les souvenirs écrits par cette famille.',
-      confirmLabel: 'Quitter',
+      title: tr('Quitter « {0} » ?', [family.name]),
+      message: tr('Tu ne verras plus les souvenirs écrits par cette famille.'),
+      confirmLabel: tr('Quitter'),
       destructive: true,
     );
     if (!confirmed) return;
     final success = await runBookAction(
       () => ref.read(bookActionsProvider).leaveFamily(family.id),
-      successFallback: 'Tu as quitté la famille.',
+      successFallback: tr('Tu as quitté la famille.'),
     );
     if (success && mounted) context.pop();
   }
@@ -152,7 +153,7 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Text('Membres de « ${family.name} »', style: BookText.heading(size: 22)),
+                  Text(tr('Membres de « {0} »', [family.name]), style: BookText.heading(size: 22)),
                   const SizedBox(height: 8),
                   for (final member in family.members)
                     _MemberRow(
@@ -172,7 +173,7 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                         OutlinedButton.icon(
                           onPressed: () => _invite(family),
                           icon: const Icon(Icons.person_add_alt_1_outlined, size: 19),
-                          label: const Text('Inviter un proche'),
+                          label: Text(tr('Inviter un proche')),
                         ),
                       TextButton.icon(
                         style: TextButton.styleFrom(foregroundColor: BookColors.seal),
@@ -181,7 +182,7 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                           _leave(family);
                         },
                         icon: const Icon(Icons.logout_rounded, size: 19),
-                        label: const Text('Quitter'),
+                        label: Text(tr('Quitter')),
                       ),
                     ],
                   ),
@@ -198,13 +199,13 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
   Widget build(BuildContext context) {
     return AsyncBook<Library>(
       value: ref.watch(libraryProvider),
-      backLabel: 'Familles',
+      backLabel: tr('Familles'),
       builder: (library) {
         final family = library.family(widget.familyId);
         if (family == null) {
-          return const BookPage(
-            backLabel: 'Familles',
-            children: [EmptyNote('Tu ne fais pas (ou plus) partie de cette famille.')],
+          return BookPage(
+            backLabel: tr('Familles'),
+            children: [EmptyNote(tr('Tu ne fais pas (ou plus) partie de cette famille.'))],
           );
         }
         final days = daysSince(family.createdAt);
@@ -216,7 +217,7 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
         final unanswered = library.unansweredInFamily(family.id);
 
         return BookPage(
-          backLabel: 'Familles',
+          backLabel: tr('Familles'),
           onRefresh: () => refreshBook(ref),
           children: [
             const SizedBox(height: 4),
@@ -231,19 +232,19 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                         context.push(Routes.familyBook(family.id));
                       },
                 icon: const Icon(Icons.auto_stories_rounded),
-                label: const Text('Ouvrir le livre'),
+                label: Text(tr('Ouvrir le livre')),
               ),
             ),
             const SizedBox(height: 8),
             Center(
               child: OutlinedButton(
                 onPressed: library.pagesInFamily(family.id) == 0 ? null : () => context.push(Routes.printBook(family.id)),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.menu_book_rounded, size: 19),
                     SizedBox(width: 8),
-                    Text('Livre à imprimer'),
+                    Text(tr('Livre à imprimer')),
                     SizedBox(width: 8),
                     VipBadge(size: 9),
                   ],
@@ -253,7 +254,7 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
             if (family.createdAt != null) ...[
               const SizedBox(height: 6),
               Text(
-                'Premier chapitre ouvert le ${formatFrenchDate(family.createdAt)}',
+                tr('Premier chapitre ouvert le {0}', [formatFrenchDate(family.createdAt)]),
                 textAlign: TextAlign.center,
                 style: BookText.caption(),
               ),
@@ -261,11 +262,11 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
             const SizedBox(height: 22),
             Row(
               children: [
-                Expanded(child: StatTile(label: 'Membres', value: '${family.members.length}', color: BookColors.rose)),
+                Expanded(child: StatTile(label: tr('Membres'), value: '${family.members.length}', color: BookColors.rose)),
                 const SizedBox(width: 10),
-                Expanded(child: StatTile(label: 'Pages', value: '${library.pagesInFamily(family.id)}', color: BookColors.rose)),
+                Expanded(child: StatTile(label: tr('Pages'), value: '${library.pagesInFamily(family.id)}', color: BookColors.rose)),
                 const SizedBox(width: 10),
-                Expanded(child: StatTile(label: 'Jours', value: days?.toString() ?? '—', color: BookColors.rose)),
+                Expanded(child: StatTile(label: tr('Jours'), value: days?.toString() ?? '—', color: BookColors.rose)),
               ],
             ),
             if (active != null) ...[
@@ -273,13 +274,13 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
               Transform.rotate(
                 angle: -0.015,
                 child: Text(
-                  '${active.$1.firstname.isNotEmpty ? active.$1.firstname : active.$1.displayName} a écrit ${active.$2} pages ce mois-ci.',
+                  tr('{0} a écrit {1} pages ce mois-ci.', [active.$1.firstname.isNotEmpty ? active.$1.firstname : active.$1.displayName, active.$2]),
                   textAlign: TextAlign.center,
                   style: BookText.hand(size: 20, color: BookColors.terracotta),
                 ),
               ),
             ],
-            const OrnamentDivider(label: 'Les auteurs', padding: EdgeInsets.only(top: 26, bottom: 10)),
+            OrnamentDivider(label: tr('Les auteurs'), padding: EdgeInsets.only(top: 26, bottom: 10)),
             _AuthorsStrip(
               family: family,
               library: library,
@@ -289,17 +290,16 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
               onSelect: (id) => context.openReader(id),
               onInvite: () => _invite(family),
             ),
-            const PostItTip(
+            PostItTip(
               id: 'shelf',
-              text: 'Plus tu écris de pages, plus ton livre s\'épaissit sur l\'étagère. '
-                  'Chaque dorure sur la tranche, c\'est un nouveau rang d\'écrivain.',
+              text: tr('Plus tu écris de pages, plus ton livre s\'épaissit sur l\'étagère. Chaque dorure sur la tranche, c\'est un nouveau rang d\'écrivain.'),
             ),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
                 onPressed: () => _showMembersSheet(family.id),
                 icon: const Icon(Icons.people_alt_outlined, size: 18),
-                label: Text(family.canManage(library.me.id) ? 'Gérer les membres' : 'Voir les membres'),
+                label: Text(family.canManage(library.me.id) ? tr('Gérer les membres') : tr('Voir les membres')),
               ),
             ),
             const SizedBox(height: 10),
@@ -307,13 +307,13 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
               child: FilledButton.icon(
                 onPressed: () => askFamilyQuestion(context, ref, library, familyId: family.id),
                 icon: const Icon(Icons.forum_outlined, size: 19),
-                label: const Text('Poser une question à cette famille'),
+                label: Text(tr('Poser une question à cette famille')),
               ),
             ),
             const SizedBox(height: 10),
             WeeklyQuestionCard(family: family, library: library),
             BirthdaysCard(library: library, familyId: family.id),
-            const OrnamentDivider(label: 'Où en est le livre', padding: EdgeInsets.only(top: 10, bottom: 12)),
+            OrnamentDivider(label: tr('Où en est le livre'), padding: EdgeInsets.only(top: 10, bottom: 12)),
             for (final c in library.categories)
               _FamilyChapterProgress(
                 title: c.title,
@@ -322,7 +322,7 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                 color: c.color ?? BookColors.chapter(library.chapterNumber(c.id) - 1),
               ),
             if (unanswered.isNotEmpty) ...[
-              const OrnamentDivider(label: 'Personne n\'a encore raconté…', padding: EdgeInsets.only(top: 18, bottom: 10)),
+              OrnamentDivider(label: tr('Personne n\'a encore raconté…'), padding: EdgeInsets.only(top: 18, bottom: 10)),
               for (final q in unanswered.take(4))
                 InkWell(
                   onTap: () => context.openWriter(q.id),
@@ -333,40 +333,40 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                         const Icon(Icons.edit_outlined, size: 17, color: BookColors.gold),
                         const SizedBox(width: 10),
                         Expanded(child: Text(q.fullTitle, style: BookText.body(size: 15.5))),
-                        Text('Écrire', style: BookText.label(size: 11, color: BookColors.leather)),
+                        Text(tr('Écrire'), style: BookText.label(size: 11, color: BookColors.leather)),
                       ],
                     ),
                   ),
                 ),
               if (unanswered.length > 4)
-                Text('… et ${unanswered.length - 4} autres pages blanches.', style: BookText.caption(size: 14)),
+                Text(tr('… et {0} autres pages blanches.', [unanswered.length - 4]), style: BookText.caption(size: 14)),
             ],
             OrnamentDivider(
-              label: author == null ? 'Souvenirs' : 'Souvenirs de ${author.firstname.isNotEmpty ? author.firstname : author.displayName}',
+              label: author == null ? tr('Souvenirs') : tr('Souvenirs de {0}', [author.firstname.isNotEmpty ? author.firstname : author.displayName]),
               padding: const EdgeInsets.only(top: 6, bottom: 14),
             ),
             if (author != null)
               Center(
                 child: TextButton(
                   onPressed: () => setState(() => _author = null),
-                  child: const Text('Voir les souvenirs de toute la famille'),
+                  child: Text(tr('Voir les souvenirs de toute la famille')),
                 ),
               ),
             if (memories.isEmpty)
               EmptyNote(author == null
-                  ? 'Aucun souvenir pour l\'instant dans ce volume.'
-                  : 'Pas encore de souvenir écrit par cette personne.'),
+                  ? tr('Aucun souvenir pour l\'instant dans ce volume.')
+                  : tr('Pas encore de souvenir écrit par cette personne.')),
             for (final answer in memories) MemoryCard(answer: answer, library: library),
             if (all.length > memories.length)
               Center(
                 child: OutlinedButton.icon(
                   onPressed: () => setState(() => _limit = all.length),
                   icon: const Icon(Icons.expand_more_rounded),
-                  label: Text('Voir tout (${all.length})'),
+                  label: Text(tr('Voir tout ({0})', [all.length])),
                 ),
               ),
             if (family.members.length > 1) ...[
-              const OrnamentDivider(label: 'L\'arbre de la famille', padding: EdgeInsets.only(top: 26, bottom: 12)),
+              OrnamentDivider(label: tr('L\'arbre de la famille'), padding: EdgeInsets.only(top: 26, bottom: 12)),
               _FamilyTree(family: family),
             ],
           ],

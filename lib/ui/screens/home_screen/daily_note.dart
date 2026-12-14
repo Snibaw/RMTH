@@ -60,7 +60,7 @@ class _DailyNoteState extends ConsumerState<_DailyNote> with TickerProviderState
     final now = DateTime.now();
     final left = pick.nextWeek.difference(now);
     final countdown = left.inDays >= 1
-        ? '${left.inDays} j'
+        ? tr('{0} j', [left.inDays])
         : left.inHours >= 1
             ? '${left.inHours} h'
             : '${left.inMinutes.clamp(1, 59)} min';
@@ -69,12 +69,12 @@ class _DailyNoteState extends ConsumerState<_DailyNote> with TickerProviderState
       children: [
         Expanded(
           child: Text(
-            written ? 'Question de la semaine  ·  écrite' : 'Question de la semaine',
+            written ? tr('Question de la semaine  ·  écrite') : tr('Question de la semaine'),
             style: BookText.hand(size: 20, color: _handInk.withValues(alpha: 0.75)),
           ),
         ),
         if (written) ...[
-          Text('prochaine dans $countdown', style: BookText.hand(size: 17, color: _handInk.withValues(alpha: 0.5))),
+          Text(tr('prochaine dans {0}', [countdown]), style: BookText.hand(size: 17, color: _handInk.withValues(alpha: 0.5))),
           Icon(Icons.chevron_right_rounded, color: _handInk.withValues(alpha: 0.6)),
         ] else if (category != null)
           Flexible(
@@ -116,14 +116,14 @@ class _DailyNoteState extends ConsumerState<_DailyNote> with TickerProviderState
                       textStyle: BookText.body(size: 15).copyWith(fontWeight: FontWeight.w600),
                     ),
                     icon: Icon(written ? Icons.menu_book_rounded : Icons.edit_rounded, size: 16),
-                    label: Text(written ? 'Relire' : 'Écrire ce souvenir'),
+                    label: Text(written ? tr('Relire') : tr('Écrire ce souvenir')),
                   ),
                   const Spacer(),
                   if (family.isNotEmpty && !written)
                     TextButton(
                       onPressed: () => context.openQuestion(question.id),
                       style: smallButton,
-                      child: Text('La famille (${family.length})'),
+                      child: Text(tr('La famille ({0})', [family.length])),
                     ),
                 ],
               ),

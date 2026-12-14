@@ -4,6 +4,7 @@ import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/models.dart';
 import 'media.dart' show StoredImage;
+import '../../core/i18n/i18n.dart';
 
 class PersonAvatar extends StatelessWidget {
   const PersonAvatar({super.key, required this.person, this.size = 34, this.onTap});
@@ -104,13 +105,13 @@ class AvatarStack extends StatelessWidget {
               Positioned(
                 left: left + i * step - badge * 0.35,
                 top: 0,
-                child: badgeIcon(Icons.mic_rounded, '${visible[i].displayName} a mis un vocal'),
+                child: badgeIcon(Icons.mic_rounded, tr('{0} a mis un vocal', [visible[i].displayName])),
               ),
             if (badges[visible[i].id]?.photo ?? false)
               Positioned(
                 left: left + i * step + size - badge * 0.65,
                 top: 0,
-                child: badgeIcon(Icons.photo_camera_rounded, '${visible[i].displayName} a mis des photos'),
+                child: badgeIcon(Icons.photo_camera_rounded, tr('{0} a mis des photos', [visible[i].displayName])),
               ),
           ],
           if (extra > 0)

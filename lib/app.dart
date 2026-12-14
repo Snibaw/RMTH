@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/api/api_exception.dart';
@@ -21,6 +22,7 @@ import 'ui/widgets/launch_cover.dart';
 import 'data/models/models.dart';
 import 'core/app_info.dart';
 import 'state/outbox.dart';
+import 'core/i18n/i18n.dart';
 
 class RmthApp extends ConsumerStatefulWidget {
   const RmthApp({super.key});
@@ -95,7 +97,7 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
 
   Future<void> _flushOutbox() async {
     final sent = await ref.read(outboxProvider).flush();
-    if (sent > 0) showBookToast(sent == 1 ? 'Ta page en attente est partie dans le livre.' : '$sent pages en attente sont parties dans le livre.');
+    if (sent > 0) showBookToast(sent == 1 ? tr('Ta page en attente est partie dans le livre.') : tr('{0} pages en attente sont parties dans le livre.', [sent]));
   }
 
   DateTime? _lastWritten() {
@@ -119,9 +121,9 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
     if (context == null) return;
     await showBookConfirm(
       context,
-      title: 'Une mise à jour t\'attend',
-      message: 'Cette version de l\'app est trop ancienne pour la bibliothèque. Demande la nouvelle version à la personne qui t\'a donné l\'app, puis installe-la pour continuer à écrire.',
-      confirmLabel: 'Compris',
+      title: tr('Une mise à jour t\'attend'),
+      message: tr('Cette version de l\'app est trop ancienne pour la bibliothèque. Demande la nouvelle version à la personne qui t\'a donné l\'app, puis installe-la pour continuer à écrire.'),
+      confirmLabel: tr('Compris'),
     );
   }
 
@@ -181,8 +183,12 @@ class _RmthAppState extends ConsumerState<RmthApp> with WidgetsBindingObserver {
 
     return MaterialApp.router(
       // La police de lecture est lue à la construction des styles : on reconstruit tout quand elle change.
-      key: ValueKey(settings.readingFont),
-      title: 'Raconte Moi Ton Histoire',
+      // Pareil pour la langue : tous les textes sont relus.
+      key: ValueKey((settings.readingFont, settings.language)),
+      title: tr('Raconte Moi Ton Histoire'),
+      locale: Locale(I18n.code),
+      supportedLocales: const [Locale('fr'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       theme: BookTheme.light(),
       routerConfig: appRouter,

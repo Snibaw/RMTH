@@ -7,6 +7,7 @@ import '../../core/theme/book_theme.dart';
 import '../../state/providers.dart';
 import 'ornaments.dart';
 import 'paper.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Demande de remonter en haut de la page principale d'un onglet (on touche l'onglet où l'on est déjà).
 /// La valeur porte la racine de l'onglet (« /accueil »…) et un compteur pour répéter la demande.
@@ -131,7 +132,7 @@ class BackHeader extends StatelessWidget {
             color: BookColors.paperLight,
             shape: const CircleBorder(side: BorderSide(color: BookColors.line)),
             child: IconButton(
-              tooltip: 'Retour',
+              tooltip: tr('Retour'),
               icon: const Icon(Icons.chevron_left_rounded, color: BookColors.inkSoft),
               onPressed: () => context.pop(),
             ),
@@ -172,7 +173,7 @@ class AsyncBook<T> extends ConsumerWidget {
           const SizedBox(height: 110),
           const Center(child: WaxSeal(size: 56, child: Icon(Icons.menu_book_rounded, color: BookColors.paperLight))),
           const SizedBox(height: 20),
-          Text('Une page manque à l\'appel', textAlign: TextAlign.center, style: BookText.display(size: 26)),
+          Text(tr('Une page manque à l\'appel'), textAlign: TextAlign.center, style: BookText.display(size: 26)),
           const SizedBox(height: 10),
           Text(describeError(error), textAlign: TextAlign.center, style: BookText.caption(size: 16)),
           const SizedBox(height: 24),
@@ -180,7 +181,7 @@ class AsyncBook<T> extends ConsumerWidget {
             child: FilledButton.icon(
               onPressed: () => retryEverything(ref),
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Réessayer'),
+              label: Text(tr('Réessayer')),
             ),
           ),
         ],
@@ -221,7 +222,7 @@ class _PseudoTextLoaderState extends State<PseudoTextLoader> with SingleTickerPr
   Widget build(BuildContext context) {
     final widths = [0.35, 0.8, 1.0, 0.95, 0.6, 0.0, 1.0, 0.92, 0.97, 0.4, 0.0, 0.88, 1.0, 0.7];
     return Semantics(
-      label: 'Chargement du livre',
+      label: tr('Chargement du livre'),
       // FadeTransition : seule l'opacité change à chaque image, les lignes ne sont pas reconstruites.
       child: FadeTransition(
         opacity: _opacity,
@@ -249,7 +250,7 @@ class _PseudoTextLoaderState extends State<PseudoTextLoader> with SingleTickerPr
                     ),
                   ),
                 const SizedBox(height: 10),
-                Center(child: Text('On feuillette le livre…', style: BookText.caption(size: 15))),
+                Center(child: Text(tr('On feuillette le livre…'), style: BookText.caption(size: 15))),
               ],
             ),
           ),

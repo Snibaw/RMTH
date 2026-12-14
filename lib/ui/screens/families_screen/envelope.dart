@@ -37,30 +37,30 @@ class _EnvelopeState extends ConsumerState<_Envelope> with SingleTickerProviderS
   Widget build(BuildContext context) {
     final actions = ref.read(bookActionsProvider);
     final invitation = widget.invitation;
-    final inviter = invitation.inviter.fullName.isEmpty ? 'Un proche' : invitation.inviter.fullName;
+    final inviter = invitation.inviter.fullName.isEmpty ? tr('Un proche') : invitation.inviter.fullName;
 
     final letter = PaperSheet(
       color: const Color(0xFFFFFCF4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('UNE LETTRE POUR TOI', style: BookText.label(size: 10.5)),
+          Text(tr('UNE LETTRE POUR TOI'), style: BookText.label(size: 10.5)),
           const SizedBox(height: 6),
           Text.rich(
             TextSpan(
               style: BookText.body(size: 16),
               children: [
                 TextSpan(text: inviter, style: const TextStyle(fontWeight: FontWeight.w700)),
-                const TextSpan(text: ' t\'invite à rejoindre '),
+                TextSpan(text: tr(' t\'invite à rejoindre ')),
                 TextSpan(text: '« ${invitation.familyName} »', style: const TextStyle(fontStyle: FontStyle.italic)),
                 const TextSpan(text: '.'),
               ],
             ),
           ),
           if (invitation.createdAt != null)
-            Text('Postée ${relativeFrenchDate(invitation.createdAt)}', style: BookText.caption(size: 13)),
+            Text(tr('Postée {0}', [relativeFrenchDate(invitation.createdAt)]), style: BookText.caption(size: 13)),
           const SizedBox(height: 6),
-          Text('En acceptant, tes pages partagées avec toutes tes familles lui seront aussi visibles.',
+          Text(tr('En acceptant, tes pages partagées avec toutes tes familles lui seront aussi visibles.'),
               style: BookText.caption(size: 13)),
           const SizedBox(height: 10),
           Wrap(
@@ -69,18 +69,18 @@ class _EnvelopeState extends ConsumerState<_Envelope> with SingleTickerProviderS
             children: [
               TextButton(
                 onPressed: () => runBookAction(() => actions.declineInvitation(invitation.id),
-                    successFallback: 'Invitation refusée.'),
-                child: const Text('Refuser'),
+                    successFallback: tr('Invitation refusée.')),
+                child: Text(tr('Refuser')),
               ),
               FilledButton(
                 onPressed: () async {
                   final ok = await runBookAction(
                     () => actions.acceptInvitation(invitation.id),
-                    successFallback: 'Bienvenue dans la famille ! Son livre est sur ton étagère.',
+                    successFallback: tr('Bienvenue dans la famille ! Son livre est sur ton étagère.'),
                   );
                   if (ok) BookFeedback.play(BookSound.chime);
                 },
-                child: const Text('Accepter'),
+                child: Text(tr('Accepter')),
               ),
             ],
           ),
@@ -150,7 +150,7 @@ class _EnvelopeState extends ConsumerState<_Envelope> with SingleTickerProviderS
                     Positioned(
                       bottom: 12,
                       child: Text(
-                        'Une lettre de ${inviter.split('@').first} · touche pour l\'ouvrir',
+                        tr('Une lettre de {0} · touche pour l\'ouvrir', [inviter.split('@').first]),
                         style: BookText.hand(size: 18, color: BookColors.inkSoft),
                       ),
                     ),

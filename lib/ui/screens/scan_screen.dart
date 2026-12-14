@@ -5,6 +5,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import 'reader_card_screen.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Scanne la carte de lecteur d'un proche et renvoie son code lecteur.
 class ScanScreen extends StatefulWidget {
@@ -43,7 +44,7 @@ class _ScanScreenState extends State<ScanScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(30),
                 child: Text(
-                  'L\'appareil photo n\'est pas disponible. Tu peux saisir le code à la main.',
+                  tr('L\'appareil photo n\'est pas disponible. Tu peux saisir le code à la main.'),
                   textAlign: TextAlign.center,
                   style: BookText.body(size: 17, color: Colors.white),
                 ),
@@ -66,7 +67,7 @@ class _ScanScreenState extends State<ScanScreen> {
               child: Align(
                 alignment: Alignment.topLeft,
                 child: IconButton(
-                  tooltip: 'Fermer',
+                  tooltip: tr('Fermer'),
                   onPressed: () => context.pop(),
                   icon: const Icon(Icons.close_rounded, color: Colors.white),
                 ),
@@ -82,7 +83,7 @@ class _ScanScreenState extends State<ScanScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                 decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(22)),
                 child: Text(
-                  'Vise le QR code de sa carte de lecteur',
+                  tr('Vise le QR code de sa carte de lecteur'),
                   textAlign: TextAlign.center,
                   style: BookText.body(size: 16, color: Colors.white),
                 ),

@@ -18,6 +18,7 @@ import '../widgets/media.dart' show MediaAvatarStack;
 import '../widgets/paper.dart';
 import '../widgets/chapter_icon.dart';
 import '../widgets/gamification.dart';
+import '../../core/i18n/i18n.dart';
 
 class ChapterScreen extends ConsumerWidget {
   const ChapterScreen({super.key, required this.categoryId});
@@ -28,11 +29,11 @@ class ChapterScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return AsyncBook<Library>(
       value: ref.watch(libraryProvider),
-      backLabel: 'Sommaire',
+      backLabel: tr('Sommaire'),
       builder: (library) {
         final category = library.category(categoryId);
         if (category == null) {
-          return const BookPage(backLabel: 'Sommaire', children: [EmptyNote('Ce chapitre est introuvable.')]);
+          return BookPage(backLabel: tr('Sommaire'), children: [EmptyNote(tr('Ce chapitre est introuvable.'))]);
         }
         return _ChapterContent(category: category, library: library);
       },
@@ -102,13 +103,13 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
     final next = index >= 0 && index < library.categories.length - 1 ? library.categories[index + 1] : null;
 
     final page = BookPage(
-      backLabel: 'Sommaire',
+      backLabel: tr('Sommaire'),
       tint: category.pageColor,
       onRefresh: () => refreshBook(ref),
       bottom: PageTurnerBar(
         color: color,
-        previousLabel: 'Chapitre précédent',
-        nextLabel: 'Chapitre suivant',
+        previousLabel: tr('Chapitre précédent'),
+        nextLabel: tr('Chapitre suivant'),
         onPrevious: previous == null ? null : () => _goTo(previous, back: true),
         onNext: next == null ? null : () => _goTo(next, back: false),
       ),
@@ -126,8 +127,8 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
         const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 16, horizontal: 40)),
         Text(
           done == 0
-              ? 'Aucune page écrite sur ${all.length} pour l\'instant.'
-              : '$done ${done == 1 ? 'page faite' : 'pages faites'} sur ${all.length}',
+              ? tr('Aucune page écrite sur {0} pour l\'instant.', [all.length])
+              : (done == 1 ? tr('{0} page faite sur {1}', [done, all.length]) : tr('{0} pages faites sur {1}', [done, all.length])),
           textAlign: TextAlign.center,
           style: BookText.caption(size: 15.5),
         ),
@@ -143,7 +144,7 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
             children: [
               GoldChapterSeal(size: 40, stamp: _confetti),
               const SizedBox(width: 10),
-              const GoldenBanner(text: 'CHAPITRE TERMINÉ'),
+              GoldenBanner(text: tr('CHAPITRE TERMINÉ')),
             ],
           ),
         ],
@@ -154,7 +155,7 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
             child: Wrap(
               spacing: 6,
               children: [
-                for (final (f, label) in [(_Filter.all, 'Toutes'), (_Filter.blank, 'Non répondues'), (_Filter.written, 'Déjà répondues')])
+                for (final (f, label) in [(_Filter.all, tr('Toutes')), (_Filter.blank, tr('Non répondues')), (_Filter.written, tr('Déjà répondues'))])
                   ChoiceChip(
                     label: Text(label),
                     selected: _filter == f,
@@ -169,9 +170,9 @@ class _ChapterContentState extends ConsumerState<_ChapterContent> {
               ],
             ),
           ),
-        if (all.isEmpty) const EmptyNote('Ce chapitre n\'a pas encore de questions.'),
+        if (all.isEmpty) EmptyNote(tr('Ce chapitre n\'a pas encore de questions.')),
         if (all.isNotEmpty && questions.isEmpty)
-          EmptyNote(_filter == _Filter.blank ? 'Toutes les pages de ce chapitre sont écrites !' : 'Aucune page écrite ici pour l\'instant.'),
+          EmptyNote(_filter == _Filter.blank ? tr('Toutes les pages de ce chapitre sont écrites !') : tr('Aucune page écrite ici pour l\'instant.')),
         for (final question in questions) _QuestionEntry(question: question, library: library, color: color),
       ],
     );
@@ -241,9 +242,9 @@ class _QuestionEntry extends StatelessWidget {
                 style: BookText.prose(size: 15.5, color: BookColors.inkSoft),
               )
             else if (library.isSkippedByMe(question.id))
-              Text('Pas concerné', style: BookText.caption(size: 15, color: BookColors.inkFaint))
+              Text(tr('Pas concerné'), style: BookText.caption(size: 15, color: BookColors.inkFaint))
             else
-              Text('Page encore blanche…', style: BookText.caption(size: 15, color: BookColors.inkFaint)),
+              Text(tr('Page encore blanche…'), style: BookText.caption(size: 15, color: BookColors.inkFaint)),
             const SizedBox(height: 12),
             Row(
               children: [

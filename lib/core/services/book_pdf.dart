@@ -7,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../data/models/book_layout.dart';
 import '../../data/models/models.dart';
 import '../utils/formatters.dart' show formatFrenchMonthYear;
+import '../../core/i18n/i18n.dart';
 
 /// Fabrique le PDF du livre de famille, page par page comme l'écran d'édition ([BookSpec]) :
 /// couverture, page de titre, sommaire, puis chaque chapitre (une page d'ouverture, et une
@@ -84,7 +85,7 @@ class BookPdf {
   pw.Document _document(List<int>? tocPages) {
     final doc = pw.Document(
       title: content.titleOf(layout),
-      author: 'Raconte Moi Ton Histoire',
+      author: tr('Raconte Moi Ton Histoire'),
       theme: pw.ThemeData.withFont(base: _regular, italic: _italic, bold: _semi),
     );
     final chapters = content.printed(layout);
@@ -203,12 +204,12 @@ class BookPdf {
           pw.Container(width: 40, height: 0.8, color: _gold),
           pw.SizedBox(height: 22),
           if (names.isNotEmpty) ...[
-            pw.Text('Raconté par', style: _t(10, color: _inkSoft)),
+            pw.Text(tr('Raconté par'), style: _t(10, color: _inkSoft)),
             pw.SizedBox(height: 4),
             pw.Text(names, textAlign: pw.TextAlign.center, style: _t(11)),
           ],
           pw.Spacer(),
-          pw.Text('Imprimé en ${formatFrenchMonthYear(DateTime.now())}', style: _t(8, color: _faint)),
+          pw.Text(tr('Imprimé en {0}', [formatFrenchMonthYear(DateTime.now())]), style: _t(8, color: _faint)),
         ],
       ),
     ));
@@ -219,7 +220,7 @@ class BookPdf {
         child: pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.stretch,
           children: [
-            pw.Text('Sommaire', style: _t(20, font: _semi)),
+            pw.Text(tr('Sommaire'), style: _t(20, font: _semi)),
             pw.SizedBox(height: 16),
             for (final (i, c) in chapters.indexed)
               pw.Container(
@@ -264,7 +265,7 @@ class BookPdf {
               children: [
                 pw.Text('$number', textAlign: pw.TextAlign.center, style: _t(64, font: _semi, color: deep)),
                 pw.SizedBox(height: 8),
-                pw.Text('CHAPITRE', textAlign: pw.TextAlign.center, style: _t(8, color: deep, spacing: 2)),
+                pw.Text(tr('CHAPITRE'), textAlign: pw.TextAlign.center, style: _t(8, color: deep, spacing: 2)),
                 pw.SizedBox(height: 10),
                 pw.Text(chapter.category.title, textAlign: pw.TextAlign.center, style: _t(26, font: _semi)),
                 pw.SizedBox(height: 14),
@@ -396,7 +397,7 @@ class BookPdf {
     for (final m in content.family.members) {
       if (m.id == id) return m.displayName;
     }
-    return 'un proche';
+    return tr('un proche');
   }
 
   pw.Page _colophon() => _page(pw.Center(
@@ -405,8 +406,8 @@ class BookPdf {
           children: [
             pw.SizedBox(width: 50, height: 50, child: pw.Image(_tree)),
             pw.SizedBox(height: 10),
-            pw.Text('Livre composé avec l\'application', style: _t(9, font: _italic, color: _faint)),
-            pw.Text('Raconte Moi Ton Histoire', style: _t(10, color: _inkSoft)),
+            pw.Text(tr('Livre composé avec l\'application'), style: _t(9, font: _italic, color: _faint)),
+            pw.Text(tr('Raconte Moi Ton Histoire'), style: _t(10, color: _inkSoft)),
           ],
         ),
       ));
@@ -414,11 +415,11 @@ class BookPdf {
 
 /// « 4 questions, 13 réponses, racontées par Jeanne, Henri et Claire. »
 String chapterSubtitle(int questions, int answers, List<String> authors) {
-  final q = questions > 1 ? '$questions questions' : '1 question';
-  final a = answers > 1 ? '$answers réponses' : '1 réponse';
+  final q = questions > 1 ? tr('{0} questions', [questions]) : tr('1 question');
+  final a = answers > 1 ? tr('{0} réponses', [answers]) : tr('1 réponse');
   if (authors.isEmpty) return '$q, $a.';
   final who = authors.length == 1
       ? authors.first
       : '${authors.sublist(0, authors.length - 1).join(', ')} et ${authors.last}';
-  return '$q, $a, racontées par $who.';
+  return tr('{0}, {1}, racontées par {2}.', [q, a, who]);
 }

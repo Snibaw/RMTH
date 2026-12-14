@@ -9,6 +9,7 @@ import '../../state/providers.dart';
 import 'family_features.dart';
 import 'memory_card.dart';
 import 'ornaments.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Bouton sous le profil d'un proche : notre lien de parenté.
 class ProfileActions extends ConsumerWidget {
@@ -30,7 +31,7 @@ class ProfileActions extends ConsumerWidget {
           OutlinedButton.icon(
               onPressed: () => editRelation(context, ref, person, relation),
               icon: const Icon(Icons.family_restroom_rounded, size: 19),
-              label: Text(relation ?? 'Notre lien'),
+              label: Text(relation ?? tr('Notre lien')),
             ),
         ],
       ),
@@ -61,33 +62,33 @@ class ProfileExtras extends ConsumerWidget {
             child: TextButton.icon(
               onPressed: () => askMyOwnQuestion(context, ref, person),
               icon: const Icon(Icons.add_comment_outlined, size: 19),
-              label: const Text('Me poser ma propre question'),
+              label: Text(tr('Me poser ma propre question')),
             ),
           ),
         ],
         if (asked.isNotEmpty) ...[
-          const OrnamentDivider(label: 'Mes questions à la famille', padding: EdgeInsets.only(top: 24, bottom: 10)),
+          OrnamentDivider(label: tr('Mes questions à la famille'), padding: EdgeInsets.only(top: 24, bottom: 10)),
           for (final q in asked)
             _Line(
               icon: library.answersFor(q.id).isNotEmpty ? Icons.mark_chat_read_outlined : Icons.schedule_rounded,
               text: '« ${q.fullTitle} »',
               trailing: switch (library.answersFor(q.id).length) {
-                0 => 'En attente',
-                1 => '1 réponse',
-                final n => '$n réponses',
+                0 => tr('En attente'),
+                1 => tr('1 réponse'),
+                final n => tr('{0} réponses', [n]),
               },
               onTap: () => context.openQuestion(q.id),
             ),
         ],
         if (mentions.isNotEmpty) ...[
           OrnamentDivider(
-            label: isMe ? 'Ce qu\'on raconte sur moi' : 'Ce qu\'on raconte sur ${person.firstname.isEmpty ? person.displayName : person.firstname}',
+            label: isMe ? tr('Ce qu\'on raconte sur moi') : tr('Ce qu\'on raconte sur {0}', [person.firstname.isEmpty ? person.displayName : person.firstname]),
             padding: const EdgeInsets.only(top: 26, bottom: 14),
           ),
           for (final a in mentions.take(5)) MemoryCard(answer: a, library: library),
         ],
         if (timeline.isNotEmpty) ...[
-          OrnamentDivider(label: isMe ? 'Ma vie en dates' : 'Sa vie en dates', padding: const EdgeInsets.only(top: 26, bottom: 12)),
+          OrnamentDivider(label: isMe ? tr('Ma vie en dates') : tr('Sa vie en dates'), padding: const EdgeInsets.only(top: 26, bottom: 12)),
           for (final a in timeline)
             _Line(
               icon: Icons.circle,
@@ -99,7 +100,7 @@ class ProfileExtras extends ConsumerWidget {
             ),
         ],
         if (places.isNotEmpty) ...[
-          OrnamentDivider(label: isMe ? 'Mes lieux' : 'Ses lieux', padding: const EdgeInsets.only(top: 26, bottom: 12)),
+          OrnamentDivider(label: isMe ? tr('Mes lieux') : tr('Ses lieux'), padding: const EdgeInsets.only(top: 26, bottom: 12)),
           Wrap(
             spacing: 6,
             runSpacing: 6,

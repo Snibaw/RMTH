@@ -1,3 +1,4 @@
+import '../i18n/i18n.dart';
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
@@ -71,7 +72,7 @@ class _TurnstileBoxState extends State<TurnstileBox> {
       if (!mounted) return;
       final options = JSObject()
         ..['sitekey'] = widget.siteKey.toJS
-        ..['language'] = 'fr'.toJS
+        ..['language'] = I18n.code.toJS
         ..['theme'] = 'light'.toJS
         ..['callback'] = ((JSString token) => widget.onToken(token.toDart)).toJS
         ..['error-callback'] = ((JSAny? code) => widget.onError('$code')).toJS;

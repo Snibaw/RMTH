@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/theme/book_theme.dart';
+import '../../core/i18n/i18n.dart';
 
 class _TabItem {
   const _TabItem(this.label, this.icon, this.color);
@@ -32,11 +33,11 @@ class BookTabs extends StatelessWidget {
   final Set<int> badges;
   final int shakeTick;
 
-  static const items = [
-    _TabItem('Accueil', Icons.home_outlined, Color(0xFFC9946C)),
-    _TabItem('Archives', Icons.search_rounded, Color(0xFF86A67C)),
-    _TabItem('Familles', Icons.people_outline_rounded, Color(0xFFC98293)),
-    _TabItem('Profil', Icons.person_outline_rounded, Color(0xFF7B99B7)),
+  static List<_TabItem> get items => [
+    _TabItem(tr('Accueil'), Icons.home_outlined, Color(0xFFC9946C)),
+    _TabItem(tr('Archives'), Icons.search_rounded, Color(0xFF86A67C)),
+    _TabItem(tr('Familles'), Icons.people_outline_rounded, Color(0xFFC98293)),
+    _TabItem(tr('Profil'), Icons.person_outline_rounded, Color(0xFF7B99B7)),
   ];
 
   /// Hauteur visible de la tranche de chaque page du dessous.

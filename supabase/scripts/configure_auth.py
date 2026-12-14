@@ -20,11 +20,14 @@ import sys
 import urllib.error
 import urllib.request
 
+# Mail en deux langues (l'app est en français et en anglais) : le français d'abord, puis l'anglais.
 TEMPLATE = """<div style="font-family: Georgia, serif; color: #3b2a1f; max-width: 480px">
-  <h2 style="font-weight: normal">Raconte Moi Ton Histoire</h2>
+  <h2 style="font-weight: normal">Raconte Moi Ton Histoire · Remember Me Through History</h2>
   <p>{intro}</p>
+  <p lang="en" style="color: #6b5a4a">{intro_en}</p>
   <p style="font-size: 32px; letter-spacing: 6px; font-weight: bold">{{{{ .Token }}}}</p>
-  <p style="color: #8a7a6a; font-size: 13px">Ce code est valable une heure. Si tu n'as rien demandé, ignore ce message.</p>
+  <p style="color: #8a7a6a; font-size: 13px">Ce code est valable une heure. Si tu n'as rien demandé, ignore ce message.<br>
+  <span lang="en">This code is valid for one hour. If you didn't ask for anything, ignore this message.</span></p>
 </div>"""
 
 SMTP_USER = os.environ.get("GMAIL_SMTP_USER", "").strip()
@@ -55,7 +58,7 @@ if HAS_SMTP:
             "smtp_user": SMTP_USER,
             "smtp_pass": SMTP_PASS,
             "smtp_admin_email": SMTP_USER,
-            "smtp_sender_name": "Raconte Moi Ton Histoire",
+            "smtp_sender_name": "Raconte Moi Ton Histoire (RMTH)",
             "smtp_max_frequency": 30,
             "rate_limit_email_sent": 100,
         }
@@ -90,21 +93,25 @@ if os.environ.get("GOOGLE_WEB_CLIENT_ID") and os.environ.get("GOOGLE_WEB_CLIENT_
 # Modèles d'e-mail : refusés par Supabase tant que le projet gratuit utilise l'envoi intégré.
 # Ils s'appliquent avec le SMTP personnalisé (Gmail de Snibaw).
 TEMPLATES = {
-    "mailer_subjects_confirmation": "Ton code pour ouvrir ton livre",
+    "mailer_subjects_confirmation": "Ton code pour ouvrir ton livre · Your code to open your book",
     "mailer_templates_confirmation_content": TEMPLATE.format(
-        intro="Bienvenue ! Voici le code à saisir dans l'app pour confirmer ton adresse :"
+        intro="Bienvenue ! Voici le code à saisir dans l'app pour confirmer ton adresse :",
+        intro_en="Welcome! Here is the code to enter in the app to confirm your address:",
     ),
-    "mailer_subjects_recovery": "Ton code pour changer de mot de passe",
+    "mailer_subjects_recovery": "Ton code pour changer de mot de passe · Your code to change your password",
     "mailer_templates_recovery_content": TEMPLATE.format(
-        intro="Voici le code à saisir dans l'app pour choisir un nouveau mot de passe :"
+        intro="Voici le code à saisir dans l'app pour choisir un nouveau mot de passe :",
+        intro_en="Here is the code to enter in the app to choose a new password:",
     ),
-    "mailer_subjects_magic_link": "Ton code pour retrouver ton livre",
+    "mailer_subjects_magic_link": "Ton code pour retrouver ton livre · Your code to find your book",
     "mailer_templates_magic_link_content": TEMPLATE.format(
-        intro="Voici le code à saisir dans l'app pour retrouver ton livre :"
+        intro="Voici le code à saisir dans l'app pour retrouver ton livre :",
+        intro_en="Here is the code to enter in the app to find your book:",
     ),
-    "mailer_subjects_email_change": "Ton code pour sauvegarder ton livre",
+    "mailer_subjects_email_change": "Ton code pour sauvegarder ton livre · Your code to save your book",
     "mailer_templates_email_change_content": TEMPLATE.format(
-        intro="Voici le code à saisir dans l'app pour relier cette adresse à ton livre :"
+        intro="Voici le code à saisir dans l'app pour relier cette adresse à ton livre :",
+        intro_en="Here is the code to enter in the app to link this address to your book:",
     ),
 }
 

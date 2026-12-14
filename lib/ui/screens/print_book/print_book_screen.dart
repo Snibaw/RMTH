@@ -20,6 +20,7 @@ import '../../widgets/book_page.dart' show AsyncBook;
 import 'book_plan.dart';
 import 'book_sheets.dart';
 import 'cover_editor.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// Petit badge doré : la fonction sera payante plus tard (elle est ouverte à tous pour l'instant).
 class VipBadge extends StatelessWidget {
@@ -30,7 +31,7 @@ class VipBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Fonction VIP',
+      label: tr('Fonction VIP'),
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: size * 0.7, vertical: size * 0.2),
         decoration: BoxDecoration(
@@ -205,14 +206,14 @@ class _PrintBookScreenState extends ConsumerState<PrintBookScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-                    child: Text('Dans tout le livre', style: BookText.heading(size: 20)),
+                    child: Text(tr('Dans tout le livre'), style: BookText.heading(size: 20)),
                   ),
-                  row('Post-it', 'Les petits mots laissés sur les pages', layout.showPostits, (l, v) => l.showPostits = v),
-                  row('Photos', '', layout.showPhotos, (l, v) => l.showPhotos = v),
-                  row('Nom de l\'auteur', 'Au-dessus de chaque réponse', layout.showAuthors, (l, v) => l.showAuthors = v),
-                  row('Date des souvenirs', '« été 1972 », « vers 1965 »', layout.showDates, (l, v) => l.showDates = v),
-                  row('Sommaire', '', layout.showToc, (l, v) => l.showToc = v),
-                  row('Grand texte', 'Plus facile à lire', layout.bigText, (l, v) => l.bigText = v),
+                  row(tr('Post-it'), tr('Les petits mots laissés sur les pages'), layout.showPostits, (l, v) => l.showPostits = v),
+                  row(tr('Photos'), '', layout.showPhotos, (l, v) => l.showPhotos = v),
+                  row(tr('Nom de l\'auteur'), tr('Au-dessus de chaque réponse'), layout.showAuthors, (l, v) => l.showAuthors = v),
+                  row(tr('Date des souvenirs'), tr('« été 1972 », « vers 1965 »'), layout.showDates, (l, v) => l.showDates = v),
+                  row(tr('Sommaire'), '', layout.showToc, (l, v) => l.showToc = v),
+                  row(tr('Grand texte'), tr('Plus facile à lire'), layout.bigText, (l, v) => l.bigText = v),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                     child: TextButton.icon(
@@ -223,10 +224,10 @@ class _PrintBookScreenState extends ConsumerState<PrintBookScreen> {
                           l.photoSizes.clear();
                         });
                         Navigator.pop(context);
-                        showBookToast('Tout est réaffiché, espaces et tailles d\'origine.');
+                        showBookToast(tr('Tout est réaffiché, espaces et tailles d\'origine.'));
                       },
                       icon: const Icon(Icons.restart_alt_rounded),
-                      label: const Text('Tout réafficher et remettre les espaces'),
+                      label: Text(tr('Tout réafficher et remettre les espaces')),
                     ),
                   ),
                 ],
@@ -242,7 +243,7 @@ class _PrintBookScreenState extends ConsumerState<PrintBookScreen> {
     final layout = _layout;
     if (layout == null || _pdfProgress != null) return;
     if (content.printed(layout).isEmpty) {
-      showBookToast('Le livre est vide : affiche au moins une question.', error: true);
+      showBookToast(tr('Le livre est vide : affiche au moins une question.'), error: true);
       return;
     }
     setState(() => _pdfProgress = 0);
@@ -262,7 +263,7 @@ class _PrintBookScreenState extends ConsumerState<PrintBookScreen> {
       ));
     } catch (e) {
       AppLog.warn('PDF du livre non créé', e);
-      showBookToast(kIsWeb ? 'Le PDF n\'a pas pu être créé sur le site.' : 'Le PDF n\'a pas pu être créé.', error: true);
+      showBookToast(kIsWeb ? tr('Le PDF n\'a pas pu être créé sur le site.') : tr('Le PDF n\'a pas pu être créé.'), error: true);
     } finally {
       if (mounted) setState(() => _pdfProgress = null);
     }
@@ -280,12 +281,12 @@ class _PrintBookScreenState extends ConsumerState<PrintBookScreen> {
       backgroundColor: const Color(0xFFE9E1CF),
       body: AsyncBook<Library>(
         value: ref.watch(libraryProvider),
-        backLabel: 'Famille',
+        backLabel: tr('Famille'),
         builder: (library) {
           final family = library.family(widget.familyId);
           final layout = _layout;
           if (family == null) {
-            return const Center(child: Text('Tu ne fais pas (ou plus) partie de cette famille.'));
+            return Center(child: Text(tr('Tu ne fais pas (ou plus) partie de cette famille.')));
           }
           if (layout == null) return const Center(child: CircularProgressIndicator());
           final social = ref.watch(socialProvider).valueOrNull;
@@ -306,7 +307,7 @@ class _PrintBookScreenState extends ConsumerState<PrintBookScreen> {
                           child: Padding(
                             padding: const EdgeInsets.all(32),
                             child: Text(
-                              'Le livre se remplira avec les pages écrites par les membres de « ${family.name} ».',
+                              tr('Le livre se remplira avec les pages écrites par les membres de « {0} ».', [family.name]),
                               textAlign: TextAlign.center,
                               style: BookText.prose(),
                             ),
@@ -321,7 +322,7 @@ class _PrintBookScreenState extends ConsumerState<PrintBookScreen> {
                 if (_loadError != null && _selected == null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Text('Réglages de la famille non chargés : la mise en page part de zéro.', style: BookText.caption(size: 12)),
+                    child: Text(tr('Réglages de la famille non chargés : la mise en page part de zéro.'), style: BookText.caption(size: 12)),
                   ),
               ],
             ),
@@ -346,7 +347,7 @@ class _PrintBookScreenState extends ConsumerState<PrintBookScreen> {
             title: content.titleOf(layout),
             subtitle: layout.subtitle,
             names: names,
-            printedOn: 'Imprimé en ${formatFrenchMonthYear(DateTime.now())}',
+            printedOn: tr('Imprimé en {0}', [formatFrenchMonthYear(DateTime.now())]),
           ),
           if (layout.showToc) TocSheet(scale: s, chapters: printed),
         ];
@@ -367,7 +368,7 @@ class _PrintBookScreenState extends ConsumerState<PrintBookScreen> {
                 number: shown == null ? i + 1 : printed.indexOf(shown) + 1,
                 chapter: chapter,
                 subtitle: shown == null
-                    ? 'Toutes les questions de ce chapitre sont masquées : il ne sera pas imprimé.'
+                    ? tr('Toutes les questions de ce chapitre sont masquées : il ne sera pas imprimé.')
                     : chapterSubtitle(shown.questions.length, answers, authors.toList()),
               ),
             ),
@@ -398,7 +399,7 @@ class _PrintBookScreenState extends ConsumerState<PrintBookScreen> {
               child: Column(
                 children: [
                   for (final sheet in sheets) Padding(padding: const EdgeInsets.only(bottom: 18), child: sheet),
-                  Text('Fin du livre', style: BookText.caption()),
+                  Text(tr('Fin du livre'), style: BookText.caption()),
                 ],
               ),
             ),
@@ -413,10 +414,10 @@ class _PrintBookScreenState extends ConsumerState<PrintBookScreen> {
     final kind = key.split(':').first;
     final hidden = layout.isHidden(key);
     final label = switch (kind) {
-      'q' => 'La question',
-      'a' => 'Une réponse',
-      'm' => 'Une photo',
-      'c' => 'Un post-it',
+      'q' => tr('La question'),
+      'a' => tr('Une réponse'),
+      'm' => tr('Une photo'),
+      'c' => tr('Un post-it'),
       _ => '',
     };
     final light = IconButton.styleFrom(foregroundColor: BookColors.paperLight);
@@ -428,15 +429,15 @@ class _PrintBookScreenState extends ConsumerState<PrintBookScreen> {
         children: [
           Expanded(child: Text(label, style: BookText.body(size: 14, color: BookColors.paperLight))),
           if (kind == 'm' && !hidden) ...[
-            IconButton(style: light, tooltip: 'Photo plus petite', onPressed: layout.photoSizeOf(key) > 0 ? () => _size(-1) : null, icon: const Icon(Icons.photo_size_select_small_rounded)),
-            IconButton(style: light, tooltip: 'Photo plus grande', onPressed: layout.photoSizeOf(key) < 3 ? () => _size(1) : null, icon: const Icon(Icons.photo_size_select_large_rounded)),
+            IconButton(style: light, tooltip: tr('Photo plus petite'), onPressed: layout.photoSizeOf(key) > 0 ? () => _size(-1) : null, icon: const Icon(Icons.photo_size_select_small_rounded)),
+            IconButton(style: light, tooltip: tr('Photo plus grande'), onPressed: layout.photoSizeOf(key) < 3 ? () => _size(1) : null, icon: const Icon(Icons.photo_size_select_large_rounded)),
           ],
           if (!hidden) ...[
-            IconButton(style: light, tooltip: kind == 'q' ? 'Moins d\'espace sous la question' : 'Moins d\'espace au-dessus', onPressed: layout.gapOf(key) > 0 ? () => _gap(-1) : null, icon: const Icon(Icons.compress_rounded)),
-            IconButton(style: light, tooltip: kind == 'q' ? 'Plus d\'espace sous la question' : 'Plus d\'espace au-dessus', onPressed: layout.gapOf(key) < 3 ? () => _gap(1) : null, icon: const Icon(Icons.expand_rounded)),
+            IconButton(style: light, tooltip: kind == 'q' ? tr('Moins d\'espace sous la question') : tr('Moins d\'espace au-dessus'), onPressed: layout.gapOf(key) > 0 ? () => _gap(-1) : null, icon: const Icon(Icons.compress_rounded)),
+            IconButton(style: light, tooltip: kind == 'q' ? tr('Plus d\'espace sous la question') : tr('Plus d\'espace au-dessus'), onPressed: layout.gapOf(key) < 3 ? () => _gap(1) : null, icon: const Icon(Icons.expand_rounded)),
           ],
           if (kind == 'q')
-            IconButton(style: light, tooltip: 'Déplacer la question', onPressed: () => _openPlan(content), icon: const Icon(Icons.swap_vert_rounded)),
+            IconButton(style: light, tooltip: tr('Déplacer la question'), onPressed: () => _openPlan(content), icon: const Icon(Icons.swap_vert_rounded)),
           TextButton(
             style: TextButton.styleFrom(
               foregroundColor: BookColors.paperLight,
@@ -444,9 +445,9 @@ class _PrintBookScreenState extends ConsumerState<PrintBookScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
             ),
             onPressed: () => _toggleHidden(key),
-            child: Text(hidden ? 'Afficher' : 'Masquer'),
+            child: Text(hidden ? tr('Afficher') : tr('Masquer')),
           ),
-          IconButton(style: light, tooltip: 'Fermer', onPressed: () => setState(() => _selected = null), icon: const Icon(Icons.close_rounded)),
+          IconButton(style: light, tooltip: tr('Fermer'), onPressed: () => setState(() => _selected = null), icon: const Icon(Icons.close_rounded)),
         ],
       ),
     );
@@ -472,7 +473,7 @@ class _TopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          IconButton(tooltip: 'Retour', onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back_rounded, color: BookColors.leatherDark)),
+          IconButton(tooltip: tr('Retour'), onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back_rounded, color: BookColors.leatherDark)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -480,7 +481,7 @@ class _TopBar extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text('LIVRE À IMPRIMER', style: BookText.label(size: 10.5)),
+                    Text(tr('LIVRE À IMPRIMER'), style: BookText.label(size: 10.5)),
                     const SizedBox(width: 6),
                     const VipBadge(size: 9),
                   ],
@@ -489,8 +490,8 @@ class _TopBar extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(tooltip: 'Toutes les pages : déplacer, masquer', onPressed: onPlan, icon: const Icon(Icons.view_list_rounded, color: BookColors.leatherDark)),
-          IconButton(tooltip: 'Réglages du livre', onPressed: onOptions, icon: const Icon(Icons.tune_rounded, color: BookColors.leatherDark)),
+          IconButton(tooltip: tr('Toutes les pages : déplacer, masquer'), onPressed: onPlan, icon: const Icon(Icons.view_list_rounded, color: BookColors.leatherDark)),
+          IconButton(tooltip: tr('Réglages du livre'), onPressed: onOptions, icon: const Icon(Icons.tune_rounded, color: BookColors.leatherDark)),
           const SizedBox(width: 2),
           FilledButton.icon(
             style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10)),

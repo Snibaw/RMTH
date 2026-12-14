@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
+import '../i18n/i18n.dart';
+
 enum ApiErrorKind { network, server, rejected, cancelled }
 
 class ApiException implements Exception {
-  const ApiException._(this.kind, this.userMessage, [this.details]);
+  const ApiException._(this.kind, this._message, [this.details]);
 
   const ApiException.network()
       : this._(
@@ -29,18 +31,22 @@ class ApiException implements Exception {
   }
 
   final ApiErrorKind kind;
-  final String userMessage;
+  /// Message en français (tel qu'écrit dans l'app ou renvoyé par le serveur).
+  final String _message;
+
+  /// Message à montrer, traduit si l'app est en anglais.
+  String get userMessage => tr(_message);
   final String? details;
 
   bool get isNetwork => kind == ApiErrorKind.network;
   bool get isCancelled => kind == ApiErrorKind.cancelled;
 
   @override
-  String toString() => 'ApiException(${kind.name}): $userMessage${details == null ? '' : ' [$details]'}';
+  String toString() => 'ApiException(${kind.name}): $_message${details == null ? '' : ' [$details]'}';
 }
 
 String describeError(Object error) =>
-    error is ApiException ? error.userMessage : 'Une erreur inattendue est survenue.';
+    error is ApiException ? error.userMessage : tr('Une erreur inattendue est survenue.');
 
 /// Message renvoyé par le serveur à un compte banni (voir la migration « semaine_propositions_bannis »).
 const bannedMarker = 'COMPTE_BANNI';
@@ -51,5 +57,5 @@ final accountBanned = ValueNotifier<bool>(false);
 /// Message renvoyé par le serveur quand un compte démo tente un échange (famille, post-it…).
 const demoMarker = 'COMPTE_DEMO';
 
-const demoMessage =
-    'En mode démo, ton livre reste privé. Crée ton compte (Réglages › Compte) pour le garder et partager avec ta famille.';
+String get demoMessage => tr(
+    'En mode démo, ton livre reste privé. Crée ton compte (Réglages › Compte) pour le garder et partager avec ta famille.');

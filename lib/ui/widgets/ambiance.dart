@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../core/theme/book_theme.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Petit mot en haut de l'écran quand on lit la copie gardée sur le téléphone.
 class OfflineRibbon extends StatelessWidget {
@@ -28,7 +29,7 @@ class OfflineRibbon extends StatelessWidget {
               children: [
                 const Icon(Icons.mark_email_unread_outlined, size: 15, color: BookColors.inkSoft),
                 const SizedBox(width: 6),
-                Text('Hors ligne : tu relis ta dernière copie', style: BookText.hand(size: 17, color: BookColors.inkSoft)),
+                Text(tr('Hors ligne : tu relis ta dernière copie'), style: BookText.hand(size: 17, color: BookColors.inkSoft)),
               ],
             ),
           ),
@@ -118,11 +119,11 @@ class _DustPainter extends CustomPainter {
 /// Petit mot manuscrit en marge, selon le moment.
 String marginWordFor(DateTime now, {required bool returning, required bool writtenToday}) {
   final h = now.hour;
-  if (writtenToday) return 'Une page de plus, bravo.';
-  if (returning) return 'Bon retour !';
-  if (h < 10) return 'Un café, et une page ?';
-  if (h < 14) return 'Une petite page avant de déjeuner ?';
-  if (h < 18) return 'Il pleut ? Parfait pour écrire.';
-  if (h < 22) return 'Un souvenir avant le dîner ?';
-  return 'Une page à la lueur de la lampe.';
+  if (writtenToday) return tr('Une page de plus, bravo.');
+  if (returning) return tr('Bon retour !');
+  if (h < 10) return tr('Un café, et une page ?');
+  if (h < 14) return tr('Une petite page avant de déjeuner ?');
+  if (h < 18) return tr('Il pleut ? Parfait pour écrire.');
+  if (h < 22) return tr('Un souvenir avant le dîner ?');
+  return tr('Une page à la lueur de la lampe.');
 }

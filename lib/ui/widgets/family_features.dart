@@ -13,23 +13,24 @@ import 'book_dialogs.dart';
 import 'book_page.dart';
 import 'book_rows.dart';
 import 'paper.dart';
+import '../../core/i18n/i18n.dart';
 
-const roleLabels = {'owner': 'créateur', 'admin': 'administrateur', 'member': 'membre', 'reader': 'lecteur seul'};
+Map<String, String> get roleLabels => {'owner': tr('créateur'), 'admin': tr('administrateur'), 'member': tr('membre'), 'reader': tr('lecteur seul')};
 
 /// Poser une question à un proche (B1), ou à soi-même (E3).
 Future<void> askMyOwnQuestion(BuildContext context, WidgetRef ref, Person me) async {
   final values = await showBookTextInput(
     context,
-    title: 'Ma propre question',
-    message: 'Un souvenir qui n\'est dans aucun chapitre ? Pose-toi la question : elle rejoindra « Questions sur mesure ».',
-    fields: const [BookField(label: 'Ta question', hint: 'La fois où…')],
-    confirmLabel: 'Ajouter',
+    title: tr('Ma propre question'),
+    message: tr('Un souvenir qui n\'est dans aucun chapitre ? Pose-toi la question : elle rejoindra « Questions sur mesure ».'),
+    fields: [BookField(label: tr('Ta question'), hint: tr('La fois où…'))],
+    confirmLabel: tr('Ajouter'),
   );
   final text = values?.first.trim() ?? '';
   if (text.isEmpty) return;
   await runBookAction(() async {
     await ref.read(bookActionsProvider).askQuestion(me.id, text);
-    return 'Question ajoutée à ton livre.';
+    return tr('Question ajoutée à ton livre.');
   });
 }
 
@@ -38,42 +39,42 @@ Future<void> askMyOwnQuestion(BuildContext context, WidgetRef ref, Person me) as
 Future<void> askFamilyQuestion(BuildContext context, WidgetRef ref, Library library, {int? familyId}) async {
   final families = library.families;
   if (families.isEmpty) {
-    showBookToast('Crée ou rejoins une famille pour lui poser une question.');
+    showBookToast(tr('Crée ou rejoins une famille pour lui poser une question.'));
     return;
   }
   final result = await showBookTextAndPicks<int>(
     context,
-    title: 'Une question pour la famille',
-    message: 'Chacun pourra y répondre dans son livre, au chapitre « La famille demande ». Tu seras prévenu des réponses.',
-    field: const BookField(label: 'Ta question', hint: 'Quel était le plat préféré de…'),
+    title: tr('Une question pour la famille'),
+    message: tr('Chacun pourra y répondre dans son livre, au chapitre « La famille demande ». Tu seras prévenu des réponses.'),
+    field: BookField(label: tr('Ta question'), hint: tr('Quel était le plat préféré de…')),
     options: [for (final f in families) (f.id, f.name)],
     selected: familyId == null ? null : {familyId},
-    pickLabel: 'À QUI ?',
-    allLabel: 'Toutes mes familles',
-    confirmLabel: 'Poser la question',
+    pickLabel: tr('À QUI ?'),
+    allLabel: tr('Toutes mes familles'),
+    confirmLabel: tr('Poser la question'),
   );
   if (result == null) return;
   final (text, ids) = result;
   await runBookAction(() async {
     await ref.read(bookActionsProvider).askFamilies(ids, text);
     return ids.length == 1 && families.length > 1
-        ? 'Question posée à « ${families.firstWhere((f) => f.id == ids.first).name} ».'
-        : (ids.length == 1 ? 'Question posée à ta famille.' : 'Question posée à ${ids.length} familles.');
+        ? tr('Question posée à « {0} ».', [families.firstWhere((f) => f.id == ids.first).name])
+        : (ids.length == 1 ? tr('Question posée à ta famille.') : tr('Question posée à {0} familles.', [ids.length]));
   });
 }
 
 /// Indiquer un lien de parenté (B9).
 Future<void> editRelation(BuildContext context, WidgetRef ref, Person other, String? current) async {
-  const suggestions = ['Mère', 'Père', 'Fille', 'Fils', 'Grand-mère', 'Grand-père', 'Petite-fille', 'Petit-fils',
-    'Sœur', 'Frère', 'Tante', 'Oncle', 'Cousine', 'Cousin', 'Épouse', 'Époux', 'Belle-fille', 'Gendre', 'Amie', 'Ami'];
+  final suggestions = [tr('Mère'), tr('Père'), tr('Fille'), tr('Fils'), tr('Grand-mère'), tr('Grand-père'), tr('Petite-fille'), tr('Petit-fils'),
+    tr('Sœur'), tr('Frère'), tr('Tante'), tr('Oncle'), tr('Cousine'), tr('Cousin'), tr('Épouse'), tr('Époux'), tr('Belle-fille'), tr('Gendre'), tr('Amie'), tr('Ami')];
   final choice = await showBookChoice<String>(
     context,
-    title: '${other.displayName}, c\'est mon / ma…',
+    title: tr('{0}, c\'est mon / ma…', [other.displayName]),
     selected: current,
     options: [
       for (final s in suggestions) (s, s, null),
-      ('__autre', 'Autre…', null),
-      if (current != null) ('', 'Retirer', null),
+      ('__autre', tr('Autre…'), null),
+      if (current != null) ('', tr('Retirer'), null),
     ],
   );
   if (choice == null || !context.mounted) return;
@@ -81,16 +82,16 @@ Future<void> editRelation(BuildContext context, WidgetRef ref, Person other, Str
   if (choice == '__autre') {
     final values = await showBookTextInput(
       context,
-      title: 'Lien de parenté',
-      fields: [BookField(label: '${other.displayName} est mon / ma…', initialValue: current ?? '')],
-      confirmLabel: 'Enregistrer',
+      title: tr('Lien de parenté'),
+      fields: [BookField(label: tr('{0} est mon / ma…', [other.displayName]), initialValue: current ?? '')],
+      confirmLabel: tr('Enregistrer'),
     );
     if (values == null) return;
     relation = values.first;
   }
   await runBookAction(() async {
     await ref.read(bookActionsProvider).setRelation(other.id, relation);
-    return relation.isEmpty ? 'Lien retiré.' : 'Lien enregistré.';
+    return relation.isEmpty ? tr('Lien retiré.') : tr('Lien enregistré.');
   });
 }
 
@@ -115,25 +116,25 @@ Future<void> showMemberActions(BuildContext context, WidgetRef ref, Family famil
           ),
           ListTile(
             leading: const Icon(Icons.menu_book_outlined),
-            title: const Text('Ouvrir son livre'),
+            title: Text(tr('Ouvrir son livre')),
             onTap: () => Navigator.pop(context, 'open'),
           ),
           if (member.id != me && !member.isManaged)
             ListTile(
               leading: const Icon(Icons.family_restroom_rounded),
-              title: Text(relation == null ? 'Indiquer notre lien de parenté' : 'Lien : $relation'),
+              title: Text(relation == null ? tr('Indiquer notre lien de parenté') : tr('Lien : {0}', [relation])),
               onTap: () => Navigator.pop(context, 'relation'),
             ),
           if (canManage)
             ListTile(
               leading: const Icon(Icons.admin_panel_settings_outlined),
-              title: const Text('Changer son rôle'),
+              title: Text(tr('Changer son rôle')),
               onTap: () => Navigator.pop(context, 'role'),
             ),
           if (canManage)
             ListTile(
               leading: const Icon(Icons.person_remove_outlined, color: BookColors.seal),
-              title: const Text('Retirer de la famille', style: TextStyle(color: BookColors.seal)),
+              title: Text(tr('Retirer de la famille'), style: TextStyle(color: BookColors.seal)),
               onTap: () => Navigator.pop(context, 'remove'),
             ),
         ],
@@ -149,29 +150,29 @@ Future<void> showMemberActions(BuildContext context, WidgetRef ref, Family famil
     case 'role':
       final next = await showBookChoice<String>(
         context,
-        title: 'Rôle de ${member.displayName}',
+        title: tr('Rôle de {0}', [member.displayName]),
         selected: role,
-        options: const [
-          ('admin', 'Administrateur', 'Invite, retire des membres et change les rôles'),
-          ('member', 'Membre', 'Lit, écrit et invite'),
-          ('reader', 'Lecteur seul', 'Lit et réagit, mais n\'invite personne'),
+        options: [
+          ('admin', tr('Administrateur'), tr('Invite, retire des membres et change les rôles')),
+          ('member', tr('Membre'), tr('Lit, écrit et invite')),
+          ('reader', tr('Lecteur seul'), tr('Lit et réagit, mais n\'invite personne')),
         ],
       );
       if (next == null || next == role) return;
       await runBookAction(() async {
         await ref.read(bookActionsProvider).setMemberRole(family.id, member.id, next);
-        return 'Rôle mis à jour.';
+        return tr('Rôle mis à jour.');
       });
     case 'remove':
       final ok = await showBookConfirm(
         context,
-        title: 'Retirer ${member.displayName} ?',
-        message: 'Cette personne ne fera plus partie de « ${family.name} ».',
-        confirmLabel: 'Retirer',
+        title: tr('Retirer {0} ?', [member.displayName]),
+        message: tr('Cette personne ne fera plus partie de « {0} ».', [family.name]),
+        confirmLabel: tr('Retirer'),
         destructive: true,
       );
       if (!ok) return;
-      await runBookAction(() => ref.read(bookActionsProvider).removeMember(family.id, member.id), successFallback: 'Membre retiré.');
+      await runBookAction(() => ref.read(bookActionsProvider).removeMember(family.id, member.id), successFallback: tr('Membre retiré.'));
   }
 }
 
@@ -195,7 +196,7 @@ class WeeklyQuestionCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionLabel('Question de la semaine', color: BookColors.terracotta),
+          SectionLabel(tr('Question de la semaine'), color: BookColors.terracotta),
           const SizedBox(height: 8),
           Text(question.fullTitle, style: BookText.heading(size: 19)),
           const SizedBox(height: 8),
@@ -206,14 +207,14 @@ class WeeklyQuestionCard extends ConsumerWidget {
               Expanded(
                 child: Text(
                   answered.isEmpty
-                      ? 'Personne n\'a encore répondu cette semaine. À toi d\'ouvrir le bal !'
+                      ? tr('Personne n\'a encore répondu cette semaine. À toi d\'ouvrir le bal !')
                       : mine
-                          ? '${answered.length} réponse(s) : va les lire.'
-                          : '${answered.length} réponse(s). Réponds pour les découvrir.',
+                          ? tr('{0} réponse(s) : va les lire.', [answered.length])
+                          : tr('{0} réponse(s). Réponds pour les découvrir.', [answered.length]),
                   style: BookText.caption(size: 14),
                 ),
               ),
-              Text(mine ? 'Lire' : 'Répondre', style: BookText.label(size: 11, color: BookColors.leather)),
+              Text(mine ? tr('Lire') : tr('Répondre'), style: BookText.label(size: 11, color: BookColors.leather)),
             ],
           ),
         ],
@@ -245,10 +246,10 @@ class BirthdaysCard extends ConsumerWidget {
           for (final (person, date, left) in list)
             BookTile(
               icon: Icons.cake_outlined,
-              title: left == 0 ? 'C\'est l\'anniversaire de ${person.displayName} !' : 'Anniversaire de ${person.displayName}',
+              title: left == 0 ? tr('C\'est l\'anniversaire de {0} !', [person.displayName]) : tr('Anniversaire de {0}', [person.displayName]),
               subtitle: left == 0
-                  ? 'Un petit mot dans son livre pour l\'occasion ?'
-                  : '${left == 1 ? 'Demain' : 'Dans $left jours'}, le ${formatFrenchDate(date)}',
+                  ? tr('Un petit mot dans son livre pour l\'occasion ?')
+                  : tr('{0}, le {1}', [left == 1 ? tr('Demain') : tr('Dans {0} jours', [left]), formatFrenchDate(date)]),
               onTap: () => context.openReader(person.id),
             ),
         ],
@@ -274,7 +275,7 @@ class PendingQuestionsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SectionLabel(pending.length == 1 ? 'Ta famille te pose une question' : 'Ta famille te pose ${pending.length} questions',
+            SectionLabel(pending.length == 1 ? tr('Ta famille te pose une question') : tr('Ta famille te pose {0} questions', [pending.length]),
                 color: BookColors.rose),
             const SizedBox(height: 6),
             for (final q in pending.take(3))
@@ -287,7 +288,7 @@ class PendingQuestionsCard extends StatelessWidget {
                       PersonAvatar(person: library.person(q.askerId!), size: 28),
                       const SizedBox(width: 10),
                       Expanded(child: Text(q.fullTitle, style: BookText.body(size: 15.5))),
-                      Text('Répondre', style: BookText.label(size: 11, color: BookColors.leather)),
+                      Text(tr('Répondre'), style: BookText.label(size: 11, color: BookColors.leather)),
                     ],
                   ),
                 ),
@@ -295,7 +296,7 @@ class PendingQuestionsCard extends StatelessWidget {
             if (pending.length > 3)
               TextButton(
                 onPressed: () => context.openChapter(Category.familyAskId),
-                child: Text('Voir les ${pending.length} questions'),
+                child: Text(tr('Voir les {0} questions', [pending.length])),
               ),
           ],
         ),

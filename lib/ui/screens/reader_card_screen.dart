@@ -17,6 +17,7 @@ import '../../state/providers.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Contenu du QR code d'une carte de lecteur : un lien que l'appareil photo sait ouvrir
 /// (l'app si elle est installée, sinon le site). Le scanner accepte aussi un code seul
@@ -57,13 +58,12 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
       final bytes = await _capture();
       await SharePlus.instance.share(
         ShareParams(
-          text: 'Mon code lecteur dans « Raconte Moi Ton Histoire » : ${me.readerCode}. '
-              'Invite-moi dans ta famille avec ce code, ou par ce lien : ${readerQrData(me.readerCode)}',
+          text: tr('Mon code lecteur dans « Raconte Moi Ton Histoire » : {0}. Invite-moi dans ta famille avec ce code, ou par ce lien : {1}', [me.readerCode, readerQrData(me.readerCode)]),
           files: bytes == null ? null : [XFile.fromData(bytes, mimeType: 'image/png', name: 'carte-lecteur-${me.readerCode}.png')],
         ),
       );
     } catch (_) {
-      showBookToast('Le partage n\'a pas pu s\'ouvrir.', error: true);
+      showBookToast(tr('Le partage n\'a pas pu s\'ouvrir.'), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -80,9 +80,9 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
       }
       if (!await Gal.hasPermission()) await Gal.requestPermission();
       await Gal.putImageBytes(bytes, name: 'carte-lecteur-${me.id}');
-      showBookToast('Carte enregistrée dans tes photos.');
+      showBookToast(tr('Carte enregistrée dans tes photos.'));
     } catch (_) {
-      showBookToast('La carte n\'a pas pu être enregistrée.', error: true);
+      showBookToast(tr('La carte n\'a pas pu être enregistrée.'), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -93,16 +93,15 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
     final me = ref.watch(sessionProvider).valueOrNull;
     return Scaffold(
       body: BookPage(
-        backLabel: 'Ma carte de lecteur',
+        backLabel: tr('Ma carte de lecteur'),
         children: [
           if (me == null)
-            const EmptyNote('On cherche ta carte…')
+            EmptyNote(tr('On cherche ta carte…'))
           else ...[
             Center(child: RepaintBoundary(key: _cardKey, child: ReaderCard(person: me))),
             const SizedBox(height: 22),
             Text(
-              'Donne ce code à tes proches, ou fais-leur scanner le QR code (avec l\'appareil photo de leur téléphone '
-              'ou depuis l\'app) : ils pourront t\'inviter dans leur famille.',
+              tr('Donne ce code à tes proches, ou fais-leur scanner le QR code (avec l\'appareil photo de leur téléphone ou depuis l\'app) : ils pourront t\'inviter dans leur famille.'),
               textAlign: TextAlign.center,
               style: BookText.caption(size: 15),
             ),
@@ -117,20 +116,20 @@ class _ReaderCardScreenState extends ConsumerState<ReaderCardScreen> {
                 FilledButton.icon(
                   onPressed: _busy ? null : () => _share(me),
                   icon: const Icon(Icons.ios_share_rounded),
-                  label: const Text('Partager'),
+                  label: Text(tr('Partager')),
                 ),
                 OutlinedButton.icon(
                   onPressed: _busy ? null : () => _save(me),
                   icon: const Icon(Icons.download_rounded),
-                  label: Text(kIsWeb ? 'Télécharger la carte' : 'Enregistrer une copie'),
+                  label: Text(kIsWeb ? tr('Télécharger la carte') : tr('Enregistrer une copie')),
                 ),
                 TextButton.icon(
                   onPressed: () async {
                     await Clipboard.setData(ClipboardData(text: me.readerCode));
-                    showBookToast('Code lecteur copié.');
+                    showBookToast(tr('Code lecteur copié.'));
                   },
                   icon: const Icon(Icons.copy_rounded, size: 18),
-                  label: const Text('Copier le code'),
+                  label: Text(tr('Copier le code')),
                 ),
               ],
             ),
@@ -166,9 +165,9 @@ class ReaderCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Text('CARTE DE LECTEUR', style: BookText.label(size: 12, color: BookColors.terracotta).copyWith(letterSpacing: 4)),
+            Text(tr('CARTE DE LECTEUR'), style: BookText.label(size: 12, color: BookColors.terracotta).copyWith(letterSpacing: 4)),
             const SizedBox(height: 4),
-            Text('Raconte Moi Ton Histoire', style: BookText.caption(size: 14)),
+            Text(tr('Raconte Moi Ton Histoire'), style: BookText.caption(size: 14)),
             const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 10, horizontal: 40)),
             QrImageView(
               data: readerQrData(person.readerCode),

@@ -64,7 +64,7 @@ class _TopBar extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Fermer',
+            tooltip: tr('Fermer'),
             onPressed: onClose,
             icon: const Icon(Icons.close_rounded, color: BookColors.inkSoft),
           ),
@@ -91,7 +91,7 @@ class _TopBar extends StatelessWidget {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2, color: BookColors.paperLight),
                   )
-                : const Text('Enregistrer'),
+                : Text(tr('Enregistrer')),
           ),
         ],
       ),
@@ -127,7 +127,7 @@ class _BottomBar extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              voice ? Answer.toldAloudLabel : (words == 0 ? 'Page blanche' : pluralize(words, 'mot')),
+              voice ? Answer.toldAloudLabel : (words == 0 ? tr('Page blanche') : pluralize(words, 'mot')),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: BookText.caption(size: 13.5),
@@ -139,13 +139,13 @@ class _BottomBar extends StatelessWidget {
               builder: (context, value, _) => Row(
                 children: [
                   IconButton(
-                    tooltip: 'Annuler',
+                    tooltip: tr('Annuler'),
                     onPressed: value.canUndo ? undo.undo : null,
                     icon: const Icon(Icons.undo_rounded),
                     color: BookColors.inkSoft,
                   ),
                   IconButton(
-                    tooltip: 'Rétablir',
+                    tooltip: tr('Rétablir'),
                     onPressed: value.canRedo ? undo.redo : null,
                     icon: const Icon(Icons.redo_rounded),
                     color: BookColors.inkSoft,
@@ -154,14 +154,14 @@ class _BottomBar extends StatelessWidget {
               ),
             ),
           IconButton(
-            tooltip: 'Ajouter une photo',
+            tooltip: tr('Ajouter une photo'),
             onPressed: onPhoto,
             icon: const Icon(Icons.add_a_photo_outlined),
             color: BookColors.inkSoft,
           ),
           if (!voice)
             IconButton(
-              tooltip: 'Tout effacer',
+              tooltip: tr('Tout effacer'),
               onPressed: onErase,
               icon: const Icon(Icons.auto_fix_normal_outlined),
               color: BookColors.inkSoft,
@@ -227,8 +227,8 @@ class _ModeSwitch extends StatelessWidget {
 
     return Row(
       children: [
-        tab(false, Icons.edit_outlined, 'Écrire'),
-        tab(true, Icons.mic_none_rounded, 'Raconter à voix haute'),
+        tab(false, Icons.edit_outlined, tr('Écrire')),
+        tab(true, Icons.mic_none_rounded, tr('Raconter à voix haute')),
       ],
     );
   }
@@ -269,13 +269,13 @@ class _VoicePanel extends StatelessWidget {
             Icon(Icons.record_voice_over_outlined, size: 46, color: BookColors.deepen(color, 0.2)),
             const SizedBox(height: 10),
             Text(
-              'Raconte ce souvenir avec ta voix, comme si tu parlais à tes petits-enfants.',
+              tr('Raconte ce souvenir avec ta voix, comme si tu parlais à tes petits-enfants.'),
               textAlign: TextAlign.center,
               style: BookText.prose(size: 17, color: BookColors.inkSoft),
             ),
             const SizedBox(height: 6),
             Text(
-              'Tu peux faire une pause en cours de route. La page portera la mention « ${Answer.toldAloudLabel} ».',
+              tr('Tu peux faire une pause en cours de route. La page portera la mention « {0} ».', [Answer.toldAloudLabel]),
               textAlign: TextAlign.center,
               style: BookText.caption(size: 14),
             ),
@@ -286,7 +286,7 @@ class _VoicePanel extends StatelessWidget {
                 localPath: voice.localPath,
                 durationMs: voice.durationMs,
                 waveform: voice.waveform,
-                label: 'Nouvel enregistrement',
+                label: tr('Nouvel enregistrement'),
               )
             else
               VoicePlayer(item: saved, label: Answer.toldAloudLabel),
@@ -300,7 +300,7 @@ class _VoicePanel extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onRecord,
                 icon: Icon(has ? Icons.replay_rounded : Icons.mic_rounded),
-                label: Text(has ? 'Recommencer' : 'Commencer à raconter'),
+                label: Text(has ? tr('Recommencer') : tr('Commencer à raconter')),
                 style: FilledButton.styleFrom(
                   backgroundColor: BookColors.terracotta,
                   padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
@@ -311,7 +311,7 @@ class _VoicePanel extends StatelessWidget {
                 TextButton.icon(
                   onPressed: onDiscard,
                   icon: const Icon(Icons.undo_rounded, size: 18),
-                  label: Text(saved != null ? 'Garder l\'ancien' : 'Effacer'),
+                  label: Text(saved != null ? tr('Garder l\'ancien') : tr('Effacer')),
                 ),
             ],
           ),
@@ -374,7 +374,7 @@ class _RuledEditor extends StatelessWidget {
           focusedBorder: InputBorder.none,
           disabledBorder: InputBorder.none,
           contentPadding: const EdgeInsets.only(left: 18, top: topPadding),
-          hintText: 'Raconte ce souvenir comme tu le raconterais à voix haute…',
+          hintText: tr('Raconte ce souvenir comme tu le raconterais à voix haute…'),
           hintMaxLines: 3,
           hintStyle: BookText.prose(size: fontSize, color: BookColors.inkFaint).copyWith(height: lineFactor),
         ),
@@ -472,7 +472,7 @@ class _SealStamp extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(Icons.auto_stories_rounded, color: Colors.white, size: 30),
-                        Text('SCELLÉ', style: BookText.label(size: 10, color: Colors.white)),
+                        Text(tr('SCELLÉ'), style: BookText.label(size: 10, color: Colors.white)),
                       ],
                     ),
                   ),

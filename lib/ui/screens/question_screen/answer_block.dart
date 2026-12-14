@@ -37,10 +37,10 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> {
         if (mine)
           Row(
             children: [
-              Expanded(child: SectionLabel('Ta page', color: ink)),
+              Expanded(child: SectionLabel(tr('Ta page'), color: ink)),
               Icon(Icons.edit_outlined, size: 18, color: ink),
               const SizedBox(width: 4),
-              Text('Toucher pour réécrire', style: BookText.caption(size: 12.5, color: ink)),
+              Text(tr('Toucher pour réécrire'), style: BookText.caption(size: 12.5, color: ink)),
             ],
           )
         else
@@ -77,7 +77,7 @@ class _AnswerBlockState extends ConsumerState<_AnswerBlock> {
             child: Align(
               alignment: Alignment.centerRight,
               child: Text(
-                '— ${library.me.displayName}, le ${formatWrittenOn(answer.lastUpdated)}',
+                tr('— {0}, le {1}', [library.me.displayName, formatWrittenOn(answer.lastUpdated)]),
                 style: BookText.caption(size: 14.5),
               ),
             ),
@@ -172,15 +172,15 @@ class _WaitingPage extends ConsumerWidget {
             children: [
               const Icon(Icons.schedule_send_outlined, size: 20, color: BookColors.leather),
               const SizedBox(width: 8),
-              Expanded(child: Text('En attente d\'envoi', style: BookText.label(size: 12, color: BookColors.leather))),
+              Expanded(child: Text(tr('En attente d\'envoi'), style: BookText.label(size: 12, color: BookColors.leather))),
               TextButton(
                 onPressed: () async {
                   final sent = await ref.read(outboxProvider).flush();
                   showBookToast(sent > 0
-                      ? 'Ta page est partie dans le livre.'
-                      : 'Toujours pas de réseau : on réessaiera tout seuls.');
+                      ? tr('Ta page est partie dans le livre.')
+                      : tr('Toujours pas de réseau : on réessaiera tout seuls.'));
                 },
-                child: const Text('Réessayer'),
+                child: Text(tr('Réessayer')),
               ),
             ],
           ),
@@ -193,7 +193,7 @@ class _WaitingPage extends ConsumerWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Ta page est gardée sur ce téléphone et partira toute seule dès que la connexion reviendra.',
+            tr('Ta page est gardée sur ce téléphone et partira toute seule dès que la connexion reviendra.'),
             style: BookText.caption(size: 13.5),
           ),
         ],
@@ -284,7 +284,7 @@ class _BlankPage extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      skipped ? 'Tu n\'es pas concerné par cette question.' : 'Cette page t\'attend…',
+                      skipped ? tr('Tu n\'es pas concerné par cette question.') : tr('Cette page t\'attend…'),
                       style: BookText.prose(size: 19, color: BookColors.inkSoft),
                     ),
                   ),
@@ -305,12 +305,12 @@ class _BlankPage extends ConsumerWidget {
                   if (skipped)
                     TextButton(
                       onPressed: () => _setSkipped(ref, false),
-                      child: const Text('Finalement, je suis concerné'),
+                      child: Text(tr('Finalement, je suis concerné')),
                     ),
                   FilledButton.icon(
                     onPressed: () => context.openWriter(questionId),
                     icon: const Icon(Icons.edit_outlined, size: 19),
-                    label: const Text('Écrire ma page'),
+                    label: Text(tr('Écrire ma page')),
                   ),
                 ],
               ),
@@ -329,8 +329,8 @@ Future<void> setQuestionSkipped(WidgetRef ref, int questionId, bool skipped) => 
         return null;
       },
       successFallback: skipped
-          ? 'Question mise de côté : elle compte comme faite pour toi.'
-          : 'La question est de nouveau à écrire.',
+          ? tr('Question mise de côté : elle compte comme faite pour toi.')
+          : tr('La question est de nouveau à écrire.'),
     );
 
 /// Menu ⋮ discret en haut de la page, à côté du chapitre : « Je ne suis pas concerné ».
@@ -346,19 +346,19 @@ class _SkipMenu extends ConsumerWidget {
       width: 32,
       height: 24,
       child: PopupMenuButton<String>(
-        tooltip: 'Plus d\'options',
+        tooltip: tr('Plus d\'options'),
         padding: EdgeInsets.zero,
         iconSize: 20,
         icon: const Icon(Icons.more_vert_rounded, color: BookColors.inkFaint),
         onSelected: (_) => setQuestionSkipped(ref, questionId, true),
-        itemBuilder: (context) => const [
+        itemBuilder: (context) => [
           PopupMenuItem(
             value: 'skip',
             child: Row(
               children: [
                 Icon(Icons.do_not_disturb_on_outlined, size: 20, color: BookColors.inkSoft),
                 SizedBox(width: 10),
-                Text('Je ne suis pas concerné'),
+                Text(tr('Je ne suis pas concerné')),
               ],
             ),
           ),

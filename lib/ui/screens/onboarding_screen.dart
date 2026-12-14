@@ -23,6 +23,7 @@ import '../widgets/paper.dart';
 import '../widgets/papy.dart';
 import '../../core/router/app_router.dart' show pendingLink;
 import '../../core/router/routes.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Accueil de bienvenue : une seule page (Papy, « Comment ça marche », la connexion).
 /// Trois façons d'ouvrir son livre : Google (principale), e-mail + mot de passe, ou essai sans compte.
@@ -75,12 +76,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _startDemo() async {
     final ok = await showBookConfirm(
       context,
-      title: 'Essayer sans compte',
-      message: 'Tu peux écrire ton livre et répondre aux questions, en texte seulement.\n\n'
-          'Ton livre reste privé : pas de famille, pas de post-it, pas de photo ni de voix. '
-          'Tu pourras créer ton compte plus tard (Réglages) sans rien perdre.\n\n'
-          'Un livre d\'essai laissé sans visite pendant 30 jours est effacé.',
-      confirmLabel: 'C\'est parti',
+      title: tr('Essayer sans compte'),
+      message: tr('Tu peux écrire ton livre et répondre aux questions, en texte seulement.\n\nTon livre reste privé : pas de famille, pas de post-it, pas de photo ni de voix. Tu pourras créer ton compte plus tard (Réglages) sans rien perdre.\n\nUn livre d\'essai laissé sans visite pendant 30 jours est effacé.'),
+      confirmLabel: tr('C\'est parti'),
     );
     if (!ok || !mounted) return;
     setState(() => _saving = true);
@@ -104,7 +102,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     {
       await ref.read(localStoreProvider).clearReaderData();
       if (me.firstname.trim().isNotEmpty) {
-        showBookToast('Bon retour, ${me.displayName} !');
+        showBookToast(tr('Bon retour, {0} !', [me.displayName]));
         await _complete();
         return;
       }
@@ -120,7 +118,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final first = _first.text.trim();
     final last = _last.text.trim();
     if (first.isEmpty) {
-      showBookToast('Dis-moi au moins ton prénom.', error: true);
+      showBookToast(tr('Dis-moi au moins ton prénom.'), error: true);
       return;
     }
     setState(() => _saving = true);
@@ -178,11 +176,11 @@ extension on _OnboardingScreenState {
               vertical: 28,
             ),
             children: [
-              Center(child: Image.asset('assets/images/logo.png', height: 140, semanticLabel: 'Arbre de famille')),
+              Center(child: Image.asset('assets/images/logo.png', height: 140, semanticLabel: tr('Arbre de famille'))),
               const SizedBox(height: 10),
-              Text('Raconte Moi Ton Histoire', textAlign: TextAlign.center, style: BookText.display(size: 32)),
+              Text(tr('Raconte Moi Ton Histoire'), textAlign: TextAlign.center, style: BookText.display(size: 32)),
               const SizedBox(height: 4),
-              Text('Le livre de souvenirs de la famille', textAlign: TextAlign.center, style: BookText.caption(size: 16)),
+              Text(tr('Le livre de souvenirs de la famille'), textAlign: TextAlign.center, style: BookText.caption(size: 16)),
               const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 16, horizontal: 60)),
               if (_signedIn) ..._name() else ..._signInSection(),
             ],
@@ -194,27 +192,27 @@ extension on _OnboardingScreenState {
 
   List<Widget> _signInSection() {
     return [
-      const Row(
+      Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Papy(size: 82, animated: false),
           SizedBox(width: 10),
           Expanded(
             child: _MiniBubble(
-              'Bonjour, moi c\'est Papy ! Ici, chacun écrit le livre de sa vie, et sa famille le lit.',
+              tr('Bonjour, moi c\'est Papy ! Ici, chacun écrit le livre de sa vie, et sa famille le lit.'),
             ),
           ),
         ],
       ),
-      const OrnamentDivider(label: 'Comment ça marche', padding: EdgeInsets.only(top: 18, bottom: 6)),
-      const _WebStep(1, 'Connecte-toi avec Google ou ton e-mail. Ton livre t\'attend, sur ordinateur comme sur téléphone.'),
-      const _WebStep(2, 'Réponds à une question par jour : quelques lignes, une photo, ou ta voix.'),
-      const _WebStep(3, 'Invite tes proches dans ta famille (code lecteur ou QR code), et lisez vos livres les uns des autres.'),
+      OrnamentDivider(label: tr('Comment ça marche'), padding: EdgeInsets.only(top: 18, bottom: 6)),
+      _WebStep(1, tr('Connecte-toi avec Google ou ton e-mail. Ton livre t\'attend, sur ordinateur comme sur téléphone.')),
+      _WebStep(2, tr('Réponds à une question par jour : quelques lignes, une photo, ou ta voix.')),
+      _WebStep(3, tr('Invite tes proches dans ta famille (code lecteur ou QR code), et lisez vos livres les uns des autres.')),
       const SizedBox(height: 24),
-      Text('Ouvrir mon livre', textAlign: TextAlign.center, style: BookText.display(size: 28)),
+      Text(tr('Ouvrir mon livre'), textAlign: TextAlign.center, style: BookText.display(size: 28)),
       const SizedBox(height: 6),
       Text(
-        'Si tu as déjà un livre, tu le retrouves. Sinon, on t\'en ouvre un tout neuf.',
+        tr('Si tu as déjà un livre, tu le retrouves. Sinon, on t\'en ouvre un tout neuf.'),
         textAlign: TextAlign.center,
         style: BookText.caption(size: 15),
       ),
@@ -226,12 +224,12 @@ extension on _OnboardingScreenState {
                 ? GoogleWebButton(
                     clientId: defaultGoogleWebClientId,
                     onToken: (token) => _signIn(idToken: token),
-                    onError: (_) => showBookToast('La connexion Google n\'a pas abouti.', error: true),
+                    onError: (_) => showBookToast(tr('La connexion Google n\'a pas abouti.'), error: true),
                   )
                 : FilledButton.icon(
                     onPressed: _signIn,
                     icon: const Icon(Icons.login_rounded),
-                    label: const Text('Continuer avec Google'),
+                    label: Text(tr('Continuer avec Google')),
                   ),
       ),
       const SizedBox(height: 12),
@@ -240,7 +238,7 @@ extension on _OnboardingScreenState {
           child: OutlinedButton.icon(
             onPressed: _toggleEmail,
             icon: const Icon(Icons.mail_outline_rounded),
-            label: const Text('Avec mon e-mail'),
+            label: Text(tr('Avec mon e-mail')),
           ),
         ),
       if (_showEmail && !_saving)
@@ -253,7 +251,7 @@ extension on _OnboardingScreenState {
         Center(
           child: TextButton(
             onPressed: _startDemo,
-            child: const Text('Essayer sans compte'),
+            child: Text(tr('Essayer sans compte')),
           ),
         ),
       const SizedBox(height: 14),
@@ -263,7 +261,7 @@ extension on _OnboardingScreenState {
           // Lien à venir (Play Store) : pour l'instant le bouton ne fait rien (choix de Snibaw).
           onPressed: () {},
           icon: const Icon(Icons.android_rounded),
-          label: const Text('Télécharger l\'app Android'),
+          label: Text(tr('Télécharger l\'app Android')),
         ),
       ),
       const SizedBox(height: 26),
@@ -271,7 +269,7 @@ extension on _OnboardingScreenState {
       Center(
         child: TextButton(
           onPressed: () => openInNewTab(privacyPolicyUrl),
-          child: const Text('Politique de confidentialité'),
+          child: Text(tr('Politique de confidentialité')),
         ),
       ),
     ];
@@ -279,22 +277,22 @@ extension on _OnboardingScreenState {
 
   List<Widget> _name() {
     return [
-      const Row(
+      Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Papy(size: 82, animated: false),
           SizedBox(width: 10),
-          Expanded(child: _MiniBubble('Bienvenue ! Vérifie ton prénom, et ton livre est prêt.')),
+          Expanded(child: _MiniBubble(tr('Bienvenue ! Vérifie ton prénom, et ton livre est prêt.'))),
         ],
       ),
-      Text('Ce livre appartient à…', textAlign: TextAlign.center, style: BookText.display(size: 28)),
+      Text(tr('Ce livre appartient à…'), textAlign: TextAlign.center, style: BookText.display(size: 28)),
       const SizedBox(height: 14),
       TextField(
         controller: _first,
         textCapitalization: TextCapitalization.words,
         style: BookText.hand(size: 30),
         textAlign: TextAlign.center,
-        decoration: const InputDecoration(labelText: 'Ton prénom'),
+        decoration: InputDecoration(labelText: tr('Ton prénom')),
       ),
       const SizedBox(height: 8),
       TextField(
@@ -302,14 +300,14 @@ extension on _OnboardingScreenState {
         textCapitalization: TextCapitalization.words,
         style: BookText.hand(size: 26),
         textAlign: TextAlign.center,
-        decoration: const InputDecoration(labelText: 'Ton nom (facultatif)'),
+        decoration: InputDecoration(labelText: tr('Ton nom (facultatif)')),
         onSubmitted: (_) => _saving ? null : _finish(),
       ),
       const SizedBox(height: 22),
       Center(
         child: FilledButton(
           onPressed: _saving ? null : _finish,
-          child: const Text('Ouvrir mon livre'),
+          child: Text(tr('Ouvrir mon livre')),
         ),
       ),
     ];

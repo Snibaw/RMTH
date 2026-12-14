@@ -8,6 +8,7 @@ import '../data/library.dart';
 import '../data/models/models.dart';
 import '../data/rmth_api.dart';
 import 'outbox.dart';
+import '../core/i18n/i18n.dart';
 
 /// Surchargé dans main.dart une fois SharedPreferences chargé.
 final sharedPrefsProvider = Provider<SharedPreferences>((ref) => throw UnimplementedError());
@@ -53,7 +54,7 @@ class SessionNotifier extends AsyncNotifier<Person> {
   @override
   Future<Person> build() async {
     final api = ref.watch(apiProvider);
-    if (!api.isSignedIn) throw ApiException.rejected(userMessage: 'Connecte-toi pour ouvrir ton livre.');
+    if (!api.isSignedIn) throw ApiException.rejected(userMessage: tr('Connecte-toi pour ouvrir ton livre.'));
     return api.getMe();
   }
 
@@ -496,7 +497,7 @@ class BookActions {
   Future<String?> deleteAnswer(int answerId) async {
     final message = await _api.deleteAnswer(answerId);
     await _reload([answersProvider]);
-    return message ?? 'Page mise à la corbeille : tu peux la récupérer pendant 30 jours.';
+    return message ?? tr('Page mise à la corbeille : tu peux la récupérer pendant 30 jours.');
   }
 
   Future<String?> rename(String firstname, String lastname) =>

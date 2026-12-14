@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide Family;
 
+import '../core/i18n/i18n.dart';
 import '../core/services/book_feedback.dart';
 import '../core/theme/book_theme.dart';
 import 'providers.dart';
@@ -20,6 +21,7 @@ class AppSettings {
     this.reminderMinute = 0,
     this.familyNotify = false,
     this.weeklySummary = true,
+    this.language = 'auto',
   });
 
   /// Multiplicateur de la taille du texte, de 0,9 à 1,5, en plus du réglage du téléphone.
@@ -39,7 +41,8 @@ class AppSettings {
   /// Résumé de la semaine des familles, le lundi.
   final bool weeklySummary;
 
-  /// Accord pour envoyer le texte d'une page à l'assistant d'écriture.
+  /// Langue de l'app : « auto » (celle du téléphone), « fr » ou « en ».
+  final String language;
 
   /// La tâche de fond tourne si l'une des notifications serveur est demandée.
   bool get wantsBackgroundChecks => familyNotify || weeklySummary;
@@ -54,6 +57,7 @@ class AppSettings {
     int? reminderMinute,
     bool? familyNotify,
     bool? weeklySummary,
+    String? language,
   }) =>
       AppSettings(
         textScale: textScale ?? this.textScale,
@@ -65,6 +69,7 @@ class AppSettings {
         reminderMinute: reminderMinute ?? this.reminderMinute,
         familyNotify: familyNotify ?? this.familyNotify,
         weeklySummary: weeklySummary ?? this.weeklySummary,
+        language: language ?? this.language,
       );
 
   Map<String, Object> toJson() => {
@@ -77,6 +82,7 @@ class AppSettings {
         'reminderMinute': reminderMinute,
         'familyNotify': familyNotify,
         'weeklySummary': weeklySummary,
+        'language': language,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -94,6 +100,7 @@ class AppSettings {
       reminderMinute: (json['reminderMinute'] as num?)?.toInt() ?? d.reminderMinute,
       familyNotify: json['familyNotify'] as bool? ?? d.familyNotify,
       weeklySummary: json['weeklySummary'] as bool? ?? d.weeklySummary,
+      language: switch (json['language']) { 'fr' => 'fr', 'en' => 'en', _ => 'auto' },
     );
   }
 }
@@ -128,6 +135,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
     BookFeedback.sounds = s.sounds;
     if (s.sounds) BookFeedback.preload();
     BookFeedback.haptics = s.haptics;
+    I18n.lang = I18n.resolve(s.language);
   }
 }
 

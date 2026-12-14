@@ -12,6 +12,7 @@ import '../../state/providers.dart';
 import '../widgets/book_page.dart';
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
+import '../../core/i18n/i18n.dart';
 
 enum _Whose { all, mine, relatives }
 
@@ -67,11 +68,11 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
         final searching = _query.trim().isNotEmpty || _hasFilters;
 
         final header = <Widget>[
-          const SectionLabel('Archives', color: BookColors.sage),
+          SectionLabel(tr('Archives'), color: BookColors.sage),
           const SizedBox(height: 6),
-          Text('L\'index des souvenirs', style: BookText.display(size: 33)),
+          Text(tr('L\'index des souvenirs'), style: BookText.display(size: 33)),
           const SizedBox(height: 6),
-          Text('Retrouve une histoire par un mot, un lieu ou un prénom.', style: BookText.caption(size: 15)),
+          Text(tr('Retrouve une histoire par un mot, un lieu ou un prénom.'), style: BookText.caption(size: 15)),
           const SizedBox(height: 20),
         ];
 
@@ -93,12 +94,12 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
         textInputAction: TextInputAction.search,
         style: BookText.body(size: 17),
         decoration: InputDecoration(
-          hintText: 'Chercher dans le livre…',
+          hintText: tr('Chercher dans le livre…'),
           prefixIcon: _MagnifierIcon(active: _query.isNotEmpty),
           suffixIcon: _query.isEmpty
               ? null
               : IconButton(
-                  tooltip: 'Effacer',
+                  tooltip: tr('Effacer'),
                   icon: const Icon(Icons.close_rounded, color: BookColors.inkFaint),
                   onPressed: () {
                     _controller.clear();
@@ -127,7 +128,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                   _search(r);
                 },
               ),
-            TextButton(onPressed: store.clearRecentSearches, child: const Text('Oublier')),
+            TextButton(onPressed: store.clearRecentSearches, child: Text(tr('Oublier'))),
           ],
         ),
       ],
@@ -135,21 +136,21 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
       Wrap(
         runSpacing: 6,
         children: [
-          _Chip('Tout', _whose == _Whose.all, () => setState(() => _whose = _Whose.all)),
-          _Chip('Mes pages', _whose == _Whose.mine, () => setState(() => _whose = _Whose.mine)),
-          _Chip('Mes proches', _whose == _Whose.relatives, () => setState(() => _whose = _Whose.relatives)),
+          _Chip(tr('Tout'), _whose == _Whose.all, () => setState(() => _whose = _Whose.all)),
+          _Chip(tr('Mes pages'), _whose == _Whose.mine, () => setState(() => _whose = _Whose.mine)),
+          _Chip(tr('Mes proches'), _whose == _Whose.relatives, () => setState(() => _whose = _Whose.relatives)),
         ],
       ),
       OrnamentDivider(
-        label: searching ? pluralize(results.length, 'page trouvée', 'pages trouvées') : 'Derniers souvenirs',
+        label: searching ? pluralize(results.length, tr('page trouvée'), tr('pages trouvées')) : tr('Derniers souvenirs'),
         padding: const EdgeInsets.only(top: 22, bottom: 18),
       ),
       if (results.isEmpty)
         IllustratedEmpty(
           icon: Icons.inventory_2_outlined,
           text: searching
-              ? 'Le tiroir est vide : aucune fiche ne parle de « ${_query.trim()} ».'
-              : 'Aucun souvenir n\'a encore été écrit. La première page t\'attend !',
+              ? tr('Le tiroir est vide : aucune fiche ne parle de « {0} ».', [_query.trim()])
+              : tr('Aucun souvenir n\'a encore été écrit. La première page t\'attend !'),
         ),
       for (final answer in shown) MemoryCard(answer: answer, library: library, highlight: _query),
       if (results.length > shown.length)
@@ -157,7 +158,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
           child: OutlinedButton.icon(
             onPressed: () => setState(() => _limit += _pageSize),
             icon: const Icon(Icons.expand_more_rounded),
-            label: Text('Voir plus (${results.length - shown.length})'),
+            label: Text(tr('Voir plus ({0})', [results.length - shown.length])),
           ),
         ),
     ];

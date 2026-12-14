@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/book_theme.dart';
 import '../../../data/models/book_layout.dart';
 import '../../widgets/media.dart' show StoredImage;
+import '../../../core/i18n/i18n.dart';
 
 /// Réglages de la couverture, ouverts en touchant la couverture : modèle, couleur de la toile,
 /// titre, sous-titre, prénoms, photo. Chaque changement se voit aussitôt sur la page.
@@ -65,7 +66,7 @@ class _CoverEditorState extends State<_CoverEditor> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('La couverture', style: BookText.heading(size: 20)),
+              Text(tr('La couverture'), style: BookText.heading(size: 20)),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -81,7 +82,7 @@ class _CoverEditorState extends State<_CoverEditor> {
                 ],
               ),
               const SizedBox(height: 14),
-              Text('Couleur de la toile', style: BookText.caption()),
+              Text(tr('Couleur de la toile'), style: BookText.caption()),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 10,
@@ -113,22 +114,22 @@ class _CoverEditorState extends State<_CoverEditor> {
               const SizedBox(height: 10),
               TextField(
                 controller: _title,
-                decoration: const InputDecoration(labelText: 'Titre'),
+                decoration: InputDecoration(labelText: tr('Titre')),
                 onChanged: (v) => _set(() => _l.title = v),
               ),
               TextField(
                 controller: _subtitle,
-                decoration: const InputDecoration(labelText: 'Sous-titre (facultatif)', hintText: 'Souvenirs racontés de 1948 à aujourd\'hui'),
+                decoration: InputDecoration(labelText: tr('Sous-titre (facultatif)'), hintText: tr('Souvenirs racontés de 1948 à aujourd\'hui')),
                 onChanged: (v) => _set(() => _l.subtitle = v),
               ),
               TextField(
                 controller: _names,
-                decoration: const InputDecoration(labelText: 'Prénoms (sous l\'arbre et sur la page de titre)'),
+                decoration: InputDecoration(labelText: tr('Prénoms (sous l\'arbre et sur la page de titre)')),
                 onChanged: (v) => _set(() => _l.names = v),
               ),
               if (needsPhoto) ...[
                 const SizedBox(height: 14),
-                Text(photos.isEmpty ? 'Aucune photo dans le livre pour l\'instant.' : 'Photo de couverture', style: BookText.caption()),
+                Text(photos.isEmpty ? tr('Aucune photo dans le livre pour l\'instant.') : tr('Photo de couverture'), style: BookText.caption()),
                 const SizedBox(height: 6),
                 if (photos.isNotEmpty)
                   SizedBox(
@@ -143,7 +144,7 @@ class _CoverEditorState extends State<_CoverEditor> {
                         return Semantics(
                           button: true,
                           selected: on,
-                          label: 'Photo ${i + 1}',
+                          label: tr('Photo {0}', [i + 1]),
                           child: GestureDetector(
                             onTap: () => _set(() => _l.coverPhoto = p.path),
                             child: Container(

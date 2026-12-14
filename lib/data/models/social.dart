@@ -12,10 +12,11 @@ enum ReactionKind {
   merci('🙏', 'Merci'),
   bravo('👏', 'Bravo');
 
-  const ReactionKind(this.emoji, this.label);
+  const ReactionKind(this.emoji, this._label);
 
   final String emoji;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static ReactionKind? fromName(String? name) {
     for (final v in values) {

@@ -25,9 +25,9 @@ mixin _FamilyApi on _ApiCore {
         () => _db.rpc('invite_to_family', params: {'p_family_id': familyId, 'p_reader_code': readerCode}));
     switch (result?.toString()) {
       case 'inconnu':
-        throw ApiException.rejected(userMessage: 'Aucun lecteur avec ce code.');
+        throw ApiException.rejected(userMessage: tr('Aucun lecteur avec ce code.'));
       case 'deja':
-        throw ApiException.rejected(userMessage: 'Ce lecteur fait déjà partie de la famille.');
+        throw ApiException.rejected(userMessage: tr('Ce lecteur fait déjà partie de la famille.'));
     }
     return null;
   }

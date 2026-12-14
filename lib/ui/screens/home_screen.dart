@@ -21,6 +21,7 @@ import '../widgets/family_features.dart';
 import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
+import '../../core/i18n/i18n.dart';
 
 part 'home_screen/contents.dart';
 part 'home_screen/daily_note.dart';
@@ -83,9 +84,9 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SectionLabel('Bienvenue, $firstName'),
+                  SectionLabel(tr('Bienvenue, {0}', [firstName])),
                   const SizedBox(height: 6),
-                  Text('Le livre de ton héritage', style: BookText.display(size: 34)),
+                  Text(tr('Le livre de ton héritage'), style: BookText.display(size: 34)),
                 ],
               ),
             ),
@@ -117,7 +118,7 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
                   Text('$familyPages', style: BookText.number(size: 48)),
                   const SizedBox(height: 2),
                   Text(
-                    familyPages <= 1 ? 'page écrite ensemble' : 'pages écrites ensemble',
+                    familyPages <= 1 ? tr('page écrite ensemble') : tr('pages écrites ensemble'),
                     style: BookText.caption(),
                   ),
                 ],
@@ -134,12 +135,12 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
                 TextSpan(
                   style: BookText.body(size: 15, color: BookColors.inkSoft),
                   children: [
-                    const TextSpan(text: 'Tu as écrit '),
+                    TextSpan(text: tr('Tu as écrit ')),
                     TextSpan(
                       text: '${library.myPagesCount}',
                       style: const TextStyle(fontWeight: FontWeight.w700, color: BookColors.ink),
                     ),
-                    TextSpan(text: ' des ${library.totalPages} pages de ton livre.'),
+                    TextSpan(text: tr(' des {0} pages de ton livre.', [library.totalPages])),
                   ],
                 ),
               ),
@@ -161,11 +162,11 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
         const _DailyNote(),
         _ContinueShortcut(library: library, store: store),
         if (yearAgo.isNotEmpty) ...[
-          const OrnamentDivider(label: 'Il y a un an', padding: EdgeInsets.only(top: 44, bottom: 16)),
+          OrnamentDivider(label: tr('Il y a un an'), padding: EdgeInsets.only(top: 44, bottom: 16)),
           _YearAgo(answer: yearAgo.first, library: library),
         ],
-        const OrnamentDivider(label: 'Sommaire', padding: EdgeInsets.only(top: 44, bottom: 14)),
-        if (library.categories.isEmpty) const EmptyNote('Le sommaire est encore vide.'),
+        OrnamentDivider(label: tr('Sommaire'), padding: EdgeInsets.only(top: 44, bottom: 14)),
+        if (library.categories.isEmpty) EmptyNote(tr('Le sommaire est encore vide.')),
         for (final c in started)
           TableOfContentsEntry(category: c, number: library.chapterNumber(c.id), library: library),
         if (done.isNotEmpty) ...[
@@ -173,8 +174,8 @@ class _HomeContentState extends ConsumerState<_HomeContent> {
             onPressed: () => setState(() => _showDone = !_showDone),
             icon: Icon(_showDone ? Icons.expand_less_rounded : Icons.expand_more_rounded),
             label: Text(_showDone
-                ? 'Replier les chapitres terminés'
-                : pluralize(done.length, 'chapitre terminé', 'chapitres terminés')),
+                ? tr('Replier les chapitres terminés')
+                : pluralize(done.length, tr('chapitre terminé'), tr('chapitres terminés'))),
           ),
           if (_showDone)
             for (final c in done)
@@ -252,10 +253,10 @@ class _NewsSinceLastVisitState extends State<_NewsSinceLastVisit> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('DEPUIS TA DERNIÈRE VISITE', style: BookText.label(size: 10.5, color: BookColors.deepen(BookColors.rose, 0.3))),
+                    Text(tr('DEPUIS TA DERNIÈRE VISITE'), style: BookText.label(size: 10.5, color: BookColors.deepen(BookColors.rose, 0.3))),
                     const SizedBox(height: 4),
                     Text(
-                      '${pluralize(widget.news.length, 'nouvelle page', 'nouvelles pages')} dans la famille',
+                      tr('{0} dans la famille', [pluralize(widget.news.length, tr('nouvelle page'), tr('nouvelles pages'))]),
                       style: BookText.heading(size: 20),
                     ),
                   ],
@@ -297,14 +298,14 @@ class _ContinueShortcut extends StatelessWidget {
     final (icon, title, subtitle, onTap) = draftQuestion != null
         ? (
             Icons.edit_note_rounded,
-            'Reprendre ton brouillon',
+            tr('Reprendre ton brouillon'),
             draftQuestion.fullTitle,
             () => context.openWriter(draftQuestion.id),
           )
         : (
             Icons.bookmark_outline_rounded,
-            'Continuer la lecture',
-            'Chapitre ${toRoman(library.chapterNumber(chapter!.id))} · ${chapter.title}',
+            tr('Continuer la lecture'),
+            tr('Chapitre {0} · {1}', [toRoman(library.chapterNumber(chapter!.id)), chapter.title]),
             () => context.openChapter(chapter.id),
           );
 
@@ -350,7 +351,7 @@ class _YearAgo extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Il y a ${years <= 1 ? 'un an' : '$years ans'}, ${author.displayName} écrivait…',
+            tr('Il y a {0}, {1} écrivait…', [years <= 1 ? tr('un an') : tr('{0} ans', [years]), author.displayName]),
             style: BookText.hand(size: 22, color: BookColors.terracotta),
           ),
           const SizedBox(height: 6),
