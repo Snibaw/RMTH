@@ -40,8 +40,8 @@ Les packs et le profil de questions (`traits`) ne sont plus utilisés par l'app 
 
 Rien n'est lisible sans compte : pas de lien de lecture public ni d'assistant IA (retirés le 2026-12-06).
 
-**Sauvegarde** : l'offre gratuite n'en fait aucune, d'où l'Action « Supabase - sauvegarde nocturne »
-(chaque nuit, archive `sauvegarde.7z` gardée 90 jours dans l'onglet Actions, voir plus bas).
+**Sauvegarde** : l'offre gratuite n'en fait aucune, d'où l'Action « Supabase - sauvegarde hebdomadaire »
+(chaque dimanche, archive chiffrée `sauvegarde.tar.gz.age` gardée 90 jours dans l'onglet Actions, voir plus bas).
 
 **Attention (offre gratuite)** : 1 Go de stockage pour les photos et les voix (quota par livre ci-dessous).
 
@@ -62,14 +62,23 @@ de limite. Plus d'e-mail ni de Resend.
 
 ## Sauvegardes
 
-Chaque nuit, l'Action « Supabase - sauvegarde nocturne » produit un artefact `sauvegarde-AAAA-MM-JJ`
-(onglet **Actions** › le run › **Artifacts**), gardé 90 jours. Dedans, `sauvegarde.7z`, chiffré
-avec le **mot de passe de la base** (`SUPABASE_DB_PASSWORD`) ; il s'ouvre avec 7-Zip :
+Chaque dimanche (et à la demande), l'Action « Supabase - sauvegarde hebdomadaire » produit un artefact
+`sauvegarde-AAAA-MM-JJ` (onglet **Actions** › le run › **Artifacts**), gardé 90 jours. Dedans,
+`sauvegarde.tar.gz.age`, chiffré avec [age](https://github.com/FiloSottile/age) pour une clé publique
+(écrite dans le workflow). Le dépôt est public : seule la **clé privée** `cle-sauvegarde.txt`, gardée hors
+de GitHub, peut l'ouvrir. Sans elle, les sauvegardes sont perdues.
+
+Ouvrir une sauvegarde (Windows : `winget install FiloSottile.age`) :
+
+```
+age -d -i cle-sauvegarde.txt sauvegarde.tar.gz.age > sauvegarde.tar.gz
+tar -xzf sauvegarde.tar.gz
+```
+
+Dedans :
 
 - `base/1_roles.sql`, `base/2_schema.sql`, `base/3_donnees.sql` : la base complète (comptes compris) ;
 - `fichiers/media/...` : photos et voix.
-
-Si le mot de passe de la base change, les anciennes archives gardent l'ancien.
 
 Restauration (dans un projet Supabase vide) :
 

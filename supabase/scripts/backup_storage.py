@@ -1,6 +1,6 @@
 """Copie tous les fichiers Storage du projet (photos, voix...) dans un dossier local.
 
-Utilisé par l'Action « Supabase - sauvegarde nocturne ». La clé service_role est lue
+Utilisé par l'Action « Supabase - sauvegarde hebdomadaire ». La clé service_role est lue
 par l'API de gestion avec SUPABASE_ACCESS_TOKEN : elle n'est jamais écrite nulle part.
 
 Variables : SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF. Argument : dossier de destination.
