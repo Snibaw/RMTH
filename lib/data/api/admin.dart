@@ -134,4 +134,10 @@ mixin _AdminApi on _ApiCore {
   }
 
   Future<void> adminUnban(int id) => _guard(() => _db.rpc('admin_unban', params: {'p_id': id}));
+
+  /// Top 10 des écrivains (de tous les temps, ou de la semaine en cours, heure de Paris).
+  Future<List<LeaderboardEntry>> adminLeaderboard({required bool week}) async {
+    final rows = await _guard(() => _db.rpc('admin_leaderboard', params: {'p_week': week}));
+    return asJsonList(rows).map(LeaderboardEntry.fromJson).toList();
+  }
 }

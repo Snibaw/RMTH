@@ -97,6 +97,16 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       path: Routes.reports,
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, const AdminScreen()),
+      routes: [
+        GoRoute(
+          path: ':section',
+          parentNavigatorKey: rootNavigatorKey,
+          pageBuilder: (context, state) {
+            final section = AdminSection.fromSlug(state.pathParameters['section']);
+            return pageTurnPage(state, section == null ? const AdminScreen() : AdminSectionScreen(section: section));
+          },
+        ),
+      ],
     ),
     GoRoute(
       path: Routes.createAccount,

@@ -185,9 +185,9 @@ class SettingsScreen extends ConsumerWidget {
           if (isAdmin) ...[
             const _Section('Administration'),
             _Tile(
-              icon: Icons.flag_outlined,
-              title: 'Signalements',
-              subtitle: 'Petits mots signalés, plantages et place utilisée',
+              icon: Icons.admin_panel_settings_outlined,
+              title: 'Tableau de bord',
+              subtitle: 'Signalements, questions, comptes, classement…',
               onTap: () => context.push(Routes.reports),
             ),
           ],
