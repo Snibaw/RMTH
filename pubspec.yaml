@@ -1,7 +1,7 @@
 name: raconte_moi_ton_histoire
 description: "Raconte Moi Ton Histoire : le livre de souvenirs de la famille."
 publish_to: 'none'
-version: 0.9.9+1
+version: 0.9.10+1
 
 environment:
   sdk: ^3.5.0
@@ -54,6 +54,9 @@ flutter:
     - assets/sounds/
     - assets/images/
     - assets/fonts/livre/
+    # Polices de l'app (Lora, Nunito, Caveat, Atkinson) livrées avec l'app : pas de téléchargement
+    # au démarrage, donc pas de saut de police sur le site, et elles marchent hors ligne.
+    - assets/google_fonts/
   # Polices du livre à imprimer : les mêmes fichiers à l'écran et dans le PDF.
   fonts:
     - family: LivreLora

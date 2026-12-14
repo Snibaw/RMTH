@@ -26,9 +26,41 @@ mixin _AccountApi on _ApiCore {
     }
   }
 
+  static const _useGoogle =
+      'Cette adresse est reliée à un compte Google : connecte-toi avec le bouton « Continuer avec Google ».';
+  static const _usePassword =
+      'Cette adresse a un compte avec mot de passe : connecte-toi avec ton e-mail et ton mot de passe.';
+
+  /// Une adresse = un seul mode de connexion : 'google', 'email' ou null (pas de compte).
+  Future<String?> _loginKind(String email) async {
+    final kind = await _guard(() => _db.rpc('email_login_kind', params: {'p_email': _clean(email)}));
+    return kind is String ? kind : null;
+  }
+
+  Future<void> _refuseIfGoogle(String email) async {
+    if (await _loginKind(email) == 'google') throw ApiException.rejected(userMessage: _useGoogle);
+  }
+
+  /// Adresse e-mail contenue dans un jeton Google (partie centrale du JWT).
+  static String? _tokenEmail(String idToken) {
+    try {
+      final part = idToken.split('.')[1];
+      final json = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(part)))) as Map;
+      return json['email'] as String?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _refuseIfPassword(String idToken) async {
+    final email = _tokenEmail(idToken);
+    if (email != null && await _loginKind(email) == 'email') throw ApiException.rejected(userMessage: _usePassword);
+  }
+
   /// Inscription par e-mail : un code à 6 chiffres part par mail. Renvoie faux si l'adresse a déjà un livre.
   Future<bool> signUpWithEmail(String email, String password, {String? captcha}) async {
     await checkEmail(email);
+    await _refuseIfGoogle(email);
     await dropGuestSession();
     final res = await _guard(() => _auth.signUp(email: _clean(email), password: password, captchaToken: captcha));
     // Supabase ne dit pas « adresse déjà prise » : il renvoie un compte sans identité.
@@ -49,6 +81,7 @@ mixin _AccountApi on _ApiCore {
 
   /// Connexion par e-mail + mot de passe.
   Future<void> signInWithEmail(String email, String password, {String? captcha}) async {
+    await _refuseIfGoogle(email);
     await dropGuestSession();
     await _guard(
         () => _auth.signInWithPassword(email: _clean(email), password: password, captchaToken: captcha));
@@ -57,8 +90,10 @@ mixin _AccountApi on _ApiCore {
   }
 
   /// Mot de passe oublié : un code part par mail.
-  Future<void> sendPasswordCode(String email, {String? captcha}) =>
-      _guard(() => _auth.resetPasswordForEmail(_clean(email), captchaToken: captcha));
+  Future<void> sendPasswordCode(String email, {String? captcha}) async {
+    await _refuseIfGoogle(email);
+    await _guard(() => _auth.resetPasswordForEmail(_clean(email), captchaToken: captcha));
+  }
 
   /// Code « mot de passe oublié » + nouveau mot de passe : le compte est ouvert.
   Future<void> resetPassword(String email, String code, String password) async {
@@ -78,6 +113,7 @@ mixin _AccountApi on _ApiCore {
   /// Démo → compte e-mail, étape 1 : un code part à cette adresse (le livre reste le même).
   Future<void> upgradeDemoWithEmail(String email) async {
     await checkEmail(email);
+    await _refuseIfGoogle(email);
     await _guard(() => _auth.updateUser(UserAttributes(email: _clean(email))));
   }
 
@@ -94,6 +130,7 @@ mixin _AccountApi on _ApiCore {
   /// Si ce compte Google a déjà un livre, lève [GoogleHasBook] (le choix revient au lecteur).
   Future<void> upgradeDemoWithGoogle(String webClientId, {String? idToken}) async {
     final token = idToken ?? await _googleIdToken(webClientId);
+    await _refuseIfPassword(token);
     try {
       await _auth.linkIdentityWithIdToken(provider: OAuthProvider.google, idToken: token);
     } on AuthException catch (e) {
@@ -154,6 +191,7 @@ mixin _AccountApi on _ApiCore {
   /// Même chose avec un jeton déjà obtenu (site web : bouton officiel de Google).
   Future<void> signInWithGoogleToken(String webClientId, String? idToken) async {
     final token = idToken ?? await _googleIdToken(webClientId);
+    await _refuseIfPassword(token);
     // Un livre démo ouvert sur ce téléphone est quitté (il sera effacé par le ménage).
     await dropGuestSession();
     try {

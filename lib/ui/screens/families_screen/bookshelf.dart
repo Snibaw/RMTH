@@ -179,8 +179,10 @@ class _Bookshelf extends ConsumerWidget {
                     if (available - rows[r].fold<double>(0, (s, b) => s + b.$1 + _gap) > 70)
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
-                        child: Text(r.isEven ? '🪴' : '🕯️',
-                            style: const TextStyle(fontSize: 34), textScaler: TextScaler.noScaling),
+                        child: CustomPaint(
+                          size: const Size(36, 46),
+                          painter: r.isEven ? const _PlantPainter() : const _CandlePainter(),
+                        ),
                       ),
                     const _Bookend(),
                   ],
@@ -194,6 +196,92 @@ class _Bookshelf extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Petite plante en pot, dessinée (et non un emoji) : le pot repose exactement sur la planche,
+/// identique sur tous les téléphones et sur le site.
+class _PlantPainter extends CustomPainter {
+  const _PlantPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    // Feuilles : ovales inclinés qui partent du centre du pot.
+    final base = Offset(w / 2, h * 0.58);
+    final dark = Paint()..color = const Color(0xFF5E8A57);
+    final light = Paint()..color = BookColors.sage;
+    void leaf(double angle, double length, Paint paint) {
+      canvas.save();
+      canvas.translate(base.dx, base.dy);
+      canvas.rotate(angle);
+      canvas.drawOval(Rect.fromCenter(center: Offset(0, -length / 2), width: length * 0.42, height: length), paint);
+      canvas.restore();
+    }
+
+    leaf(-1.05, h * 0.42, dark);
+    leaf(1.05, h * 0.42, dark);
+    leaf(-0.55, h * 0.5, light);
+    leaf(0.55, h * 0.5, light);
+    leaf(0, h * 0.56, dark);
+    // Pot en terre cuite, plus large en haut, avec un rebord.
+    final top = h * 0.56;
+    final pot = Path()
+      ..moveTo(w * 0.2, top)
+      ..lineTo(w * 0.8, top)
+      ..lineTo(w * 0.7, h)
+      ..lineTo(w * 0.3, h)
+      ..close();
+    canvas.drawPath(pot, Paint()..color = BookColors.terracotta);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.5, top)
+        ..lineTo(w * 0.8, top)
+        ..lineTo(w * 0.7, h)
+        ..lineTo(w * 0.5, h)
+        ..close(),
+      Paint()..color = Colors.black.withValues(alpha: 0.08),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.14, top - 2, w * 0.72, h * 0.12), const Radius.circular(2)),
+      Paint()..color = const Color(0xFFC07A55),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Petite bougie sur son bougeoir, dessinée elle aussi.
+class _CandlePainter extends CustomPainter {
+  const _CandlePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    // Bougeoir en laiton (soucoupe), posé sur la planche.
+    canvas.drawOval(Rect.fromLTWH(w * 0.12, h - 7, w * 0.76, 7), Paint()..color = BookColors.gold);
+    canvas.drawRect(Rect.fromLTWH(w * 0.32, h - 9, w * 0.36, 4), Paint()..color = const Color(0xFFB07F57));
+    // Cire.
+    final wax = Rect.fromLTWH(w * 0.36, h * 0.34, w * 0.28, h - 9 - h * 0.34);
+    canvas.drawRRect(RRect.fromRectAndRadius(wax, const Radius.circular(2)), Paint()..color = BookColors.paperLight);
+    canvas.drawRect(Rect.fromLTWH(wax.center.dx, wax.top, wax.width / 2, wax.height),
+        Paint()..color = Colors.black.withValues(alpha: 0.06));
+    // Mèche et flamme.
+    canvas.drawLine(Offset(w / 2, wax.top), Offset(w / 2, wax.top - 3),
+        Paint()
+          ..color = BookColors.ink
+          ..strokeWidth = 1.2);
+    final flame = Path()
+      ..moveTo(w / 2, h * 0.06)
+      ..quadraticBezierTo(w * 0.66, h * 0.2, w / 2, wax.top - 2)
+      ..quadraticBezierTo(w * 0.34, h * 0.2, w / 2, h * 0.06)
+      ..close();
+    canvas.drawCircle(Offset(w / 2, h * 0.2), w * 0.24, Paint()..color = BookColors.ochre.withValues(alpha: 0.18));
+    canvas.drawPath(flame, Paint()..color = BookColors.ochre);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _Bookend extends StatelessWidget {
