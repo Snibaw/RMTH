@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:google_sign_in_web/web_only.dart' as gsi;
 
+import '../services/google_nonce.dart';
+
 /// Bouton officiel de Google (le navigateur n'a pas de fenêtre de connexion comme Android).
 /// Une fois la personne connectée, [onToken] reçoit le jeton d'identité à passer à Supabase.
 class GoogleWebButton extends StatefulWidget {
@@ -19,7 +21,7 @@ class GoogleWebButton extends StatefulWidget {
 
 class _GoogleWebButtonState extends State<GoogleWebButton> {
   static Future<void>? _init;
-  late final Future<void> _ready = _init ??= GoogleSignIn.instance.initialize(clientId: widget.clientId);
+  late final Future<void> _ready = _init ??= GoogleSignIn.instance.initialize(clientId: widget.clientId, nonce: GoogleNonce.hashed);
   StreamSubscription<GoogleSignInAuthenticationEvent>? _events;
 
   @override

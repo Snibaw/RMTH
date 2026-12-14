@@ -11,9 +11,18 @@
 
 import nodemailer from "npm:nodemailer@6.9.16";
 
+// Comparaison en temps constant (ne révèle pas, par la durée, combien de caractères sont justes).
+function sameSecret(given: string | null, expected: string): boolean {
+  const a = new TextEncoder().encode(given ?? "");
+  const b = new TextEncoder().encode(expected);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < b.length; i++) diff |= (a[i] ?? 0) ^ b[i];
+  return diff === 0;
+}
+
 Deno.serve(async (req) => {
   const secret = Deno.env.get("MAIL_HOOK_SECRET");
-  if (req.method !== "POST" || !secret || req.headers.get("x-mail-secret") !== secret) {
+  if (req.method !== "POST" || !secret || !sameSecret(req.headers.get("x-mail-secret"), secret)) {
     return new Response("Refusé", { status: 403 });
   }
   let subject = "";

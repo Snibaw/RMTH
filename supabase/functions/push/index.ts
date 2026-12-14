@@ -67,9 +67,20 @@ async function forget(tokens: string[]) {
   }
 }
 
+// Comparaison en temps constant (ne révèle pas, par la durée, combien de caractères sont justes).
+function sameSecret(given: string | null, expected: string): boolean {
+  const a = new TextEncoder().encode(given ?? "");
+  const b = new TextEncoder().encode(expected);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < b.length; i++) diff |= (a[i] ?? 0) ^ b[i];
+  return diff === 0;
+}
+
+const BATCH = 25; // envois simultanés au plus
+
 Deno.serve(async (req) => {
   const secret = Deno.env.get("PUSH_HOOK_SECRET");
-  if (req.method !== "POST" || !secret || req.headers.get("x-push-secret") !== secret) {
+  if (req.method !== "POST" || !secret || !sameSecret(req.headers.get("x-push-secret"), secret)) {
     return new Response("Refusé", { status: 403 });
   }
   let tokens: string[] = [];
@@ -88,28 +99,43 @@ Deno.serve(async (req) => {
   const auth = await accessToken(sa);
   const dead: string[] = [];
   let sent = 0;
-  await Promise.all(tokens.map(async (token) => {
-    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth}` },
-      body: JSON.stringify({
-        message: {
-          token,
-          data: { type: "reveil" },
-          // Priorité haute : le téléphone est réveillé même en veille. Inutile après 1 heure
-          // (la vérification horaire aura pris le relais).
-          android: { priority: "high", ttl: "3600s" },
-        },
-      }),
-    });
-    if (res.ok) {
-      sent++;
+  const sendOne = async (token: string) => {
+    // Google qui freine (429) ou panne passagère (5xx) : jusqu'à 3 essais, de plus en plus espacés.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth}` },
+        body: JSON.stringify({
+          message: {
+            token,
+            data: { type: "reveil" },
+            // Priorité haute : le téléphone est réveillé même en veille. Inutile après 1 heure
+            // (la vérification horaire aura pris le relais).
+            android: { priority: "high", ttl: "3600s" },
+          },
+        }),
+      });
+      if (res.ok) {
+        sent++;
+        return;
+      }
+      const text = await res.text();
+      if (res.status === 404 || text.includes("UNREGISTERED")) {
+        dead.push(token);
+        return;
+      }
+      if (res.status === 429 || res.status >= 500) {
+        await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
+        continue;
+      }
+      console.warn("FCM", res.status, text.slice(0, 300));
       return;
     }
-    const text = await res.text();
-    if (res.status === 404 || text.includes("UNREGISTERED")) dead.push(token);
-    else console.warn("FCM", res.status, text.slice(0, 300));
-  }));
+    console.warn("FCM : abandon après 3 essais");
+  };
+  for (let i = 0; i < tokens.length; i += BATCH) {
+    await Promise.all(tokens.slice(i, i + BATCH).map((t) => sendOne(t).catch((e) => console.warn("FCM", String(e)))));
+  }
   await forget(dead);
   return new Response(JSON.stringify({ sent, forgotten: dead.length }), {
     headers: { "Content-Type": "application/json" },

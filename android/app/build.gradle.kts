@@ -40,8 +40,8 @@ android {
     }
 
     // Clé de signature définitive : android/key.properties (jamais commité), écrit par le workflow
-    // à partir des secrets UPLOAD_KEYSTORE_*. Sans ce fichier, on signe avec la clé de debug
-    // (celle qui est utilisée aujourd'hui), donc rien ne change tant que la clé n'est pas prête.
+    // à partir des secrets UPLOAD_KEYSTORE_*. Sans ce fichier (build local seulement), on signe avec la
+    // clé de debug ; le workflow de publication, lui, refuse de construire sans la clé définitive.
     val keyProperties = Properties().apply {
         val file = rootProject.file("key.properties")
         if (file.exists()) file.inputStream().use { load(it) }

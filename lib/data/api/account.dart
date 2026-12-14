@@ -134,7 +134,7 @@ mixin _AccountApi on _ApiCore {
     final google = GoogleSignIn.instance;
     try {
       if (!_googleReady) {
-        await google.initialize(serverClientId: webClientId);
+        await google.initialize(serverClientId: webClientId, nonce: GoogleNonce.hashed);
         _googleReady = true;
       }
       final account = await google.authenticate();
@@ -156,7 +156,16 @@ mixin _AccountApi on _ApiCore {
     final token = idToken ?? await _googleIdToken(webClientId);
     // Un livre démo ouvert sur ce téléphone est quitté (il sera effacé par le ménage).
     await dropGuestSession();
-    await _guard(() => _auth.signInWithIdToken(provider: OAuthProvider.google, idToken: token));
+    try {
+      await _guard(
+          () => _auth.signInWithIdToken(provider: OAuthProvider.google, idToken: token, nonce: GoogleNonce.raw));
+    } on ApiException catch (e) {
+      // Jeton sans nonce (ancienne version d'un service Google) : Supabase refuse un nonce qu'il ne
+      // trouve pas dans le jeton. On réessaie sans ; un jeton qui en contient un reste vérifié par le serveur.
+      if (!(e.details ?? '').toLowerCase().contains('nonce')) rethrow;
+      AppLog.warn('Connexion Google sans nonce', e);
+      await _guard(() => _auth.signInWithIdToken(provider: OAuthProvider.google, idToken: token));
+    }
     await clearCache();
     unawaited(Push.register());
   }
@@ -186,9 +195,28 @@ mixin _AccountApi on _ApiCore {
   Future<void> deleteMyAccount() async {
     final id = myId;
     try {
-      final files = await _db.storage.from(RmthApi.mediaBucket).list(path: id);
-      if (files.isNotEmpty)
-        await _db.storage.from(RmthApi.mediaBucket).remove([for (final f in files) '$id/${f.name}']);
+      // Tous les fichiers du dossier, par pages de 100 (list() n'en renvoie que 100 à la fois),
+      // sous-dossiers compris.
+      final bucket = _db.storage.from(RmthApi.mediaBucket);
+      final paths = <String>[];
+      final folders = <String>[id];
+      while (folders.isNotEmpty) {
+        final folder = folders.removeLast();
+        for (var offset = 0;; offset += 100) {
+          final page = await bucket.list(path: folder, searchOptions: SearchOptions(limit: 100, offset: offset));
+          for (final f in page) {
+            if (f.id == null) {
+              folders.add('$folder/${f.name}'); // un dossier n'a pas d'id
+            } else {
+              paths.add('$folder/${f.name}');
+            }
+          }
+          if (page.length < 100) break;
+        }
+      }
+      for (var i = 0; i < paths.length; i += 100) {
+        await bucket.remove(paths.sublist(i, i + 100 > paths.length ? paths.length : i + 100));
+      }
     } catch (e) {
       AppLog.warn('Fichiers non effacés', e);
     }

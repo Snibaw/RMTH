@@ -123,7 +123,9 @@ class Outbox extends ChangeNotifier {
   List<PageToSend> get _mine {
     final me = _me;
     if (me == null) return const [];
-    return [for (final p in _pages) if (p.owner == null || p.owner == me) p];
+    // Une très vieille page sans propriétaire (enregistrée avant le 8 décembre) n'est attribuée à
+    // personne : sur un téléphone partagé, elle pourrait partir avec le mauvais compte.
+    return [for (final p in _pages) if (p.owner == me) p];
   }
 
   List<PageToSend> get pages => List.unmodifiable(_mine);
@@ -235,7 +237,7 @@ class Outbox extends ChangeNotifier {
   Future<void> remove(int questionId) async {
     final before = _pages.length;
     final me = _me;
-    _pages.removeWhere((p) => p.questionId == questionId && (p.owner == null || p.owner == me));
+    _pages.removeWhere((p) => p.questionId == questionId && p.owner == me);
     if (_pages.length == before) return;
     await _save();
     _arm();
@@ -263,8 +265,11 @@ class Outbox extends ChangeNotifier {
           _ref.read(localStoreProvider).clearDraft(page.questionId);
           _ref.read(apiProvider).saveDraft(page.questionId, '').catchError((_) {});
         } on ApiException catch (e) {
-          if (e.isNetwork) break; // toujours pas de réseau : on réessaiera plus tard
-          // Refus du serveur (page trop longue, droits…) : on ne la renverra pas en boucle.
+          // Pas de réseau, ou panne passagère du serveur : la page est gardée, on réessaiera plus tard.
+          if (e.kind != ApiErrorKind.rejected) break;
+          // Compte suspendu 24 h ou trop d'envois d'un coup : refus passager, la page est gardée.
+          if (e.userMessage.contains('suspendu') || e.userMessage.startsWith('Trop d')) break;
+          // Refus définitif du serveur (page trop longue, droits…) : on ne la renverra pas en boucle.
           AppLog.warn('Page en attente refusée', e);
           _pages.remove(page);
         }

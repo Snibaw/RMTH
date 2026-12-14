@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/api/api_exception.dart';
 import '../core/limits.dart';
+import '../core/services/google_nonce.dart';
 import '../core/services/push.dart';
 import '../core/utils/app_log.dart';
 import '../core/utils/photo_privacy.dart';
@@ -185,7 +186,16 @@ abstract class _ApiCore {
     final cached = cache?.getString(cacheKey);
     try {
       final json = await _guard(fetch, silent: cached != null);
-      await cache?.setString(cacheKey, await _encode(json));
+      try {
+        await cache?.setString(cacheKey, await _encode(json));
+      } catch (e) {
+        // Copie locale pleine (site web : le navigateur plafonne vers 5 Mo) : on s'en passe,
+        // le livre reste lu depuis le serveur. L'ancienne copie, périmée, est retirée.
+        AppLog.warn('Copie locale impossible ($key)', e);
+        try {
+          await cache?.remove(cacheKey);
+        } catch (_) {}
+      }
       onOnline?.call();
       return parse(json);
     } on ApiException catch (e) {
