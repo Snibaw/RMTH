@@ -75,14 +75,15 @@ else:
     BASE["security_captcha_enabled"] = False
 
 # Connexion Google : activée dès que les secrets GOOGLE_WEB_CLIENT_ID et GOOGLE_WEB_CLIENT_SECRET
-# existent dans GitHub. L'app envoie un jeton Google natif, d'où le saut de la vérification du nonce.
+# existent dans GitHub. L'app glisse un nonce dans le jeton Google (empreinte SHA-256) et envoie la
+# valeur d'origine à Supabase, qui vérifie : un jeton intercepté ne peut pas être rejoué.
 if os.environ.get("GOOGLE_WEB_CLIENT_ID") and os.environ.get("GOOGLE_WEB_CLIENT_SECRET"):
     BASE.update(
         {
             "external_google_enabled": True,
             "external_google_client_id": os.environ["GOOGLE_WEB_CLIENT_ID"],
             "external_google_secret": os.environ["GOOGLE_WEB_CLIENT_SECRET"],
-            "external_google_skip_nonce_check": True,
+            "external_google_skip_nonce_check": False,
         }
     )
 

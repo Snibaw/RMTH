@@ -37,14 +37,7 @@
     <img src="icons/Icon-512.png" alt="">
     <p>Le livre s'ouvre…</p>
   </div>
-  <script>
-    window.addEventListener('flutter-first-frame', function () {
-      var el = document.getElementById('chargement');
-      if (!el) return;
-      el.style.opacity = '0';
-      setTimeout(function () { el.remove(); }, 450);
-    });
-  </script>
+  <script src="chargement.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

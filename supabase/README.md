@@ -65,13 +65,13 @@ de limite. Plus d'e-mail ni de Resend.
 Chaque dimanche (et à la demande), l'Action « Supabase - sauvegarde hebdomadaire » produit un artefact
 `sauvegarde-AAAA-MM-JJ` (onglet **Actions** › le run › **Artifacts**), gardé 90 jours. Dedans,
 `sauvegarde.tar.gz.age`, chiffré avec [age](https://github.com/FiloSottile/age) pour une clé publique
-(écrite dans le workflow). Le dépôt est public : seule la **clé privée** `cle-sauvegarde.txt`, gardée hors
+(écrite dans le workflow). Le dépôt est public : seule la **clé privée** `cle-sauvegarde-age.txt`, gardée hors
 de GitHub, peut l'ouvrir. Sans elle, les sauvegardes sont perdues.
 
 Ouvrir une sauvegarde (Windows : `winget install FiloSottile.age`) :
 
 ```
-age -d -i cle-sauvegarde.txt sauvegarde.tar.gz.age > sauvegarde.tar.gz
+age -d -i cle-sauvegarde-age.txt sauvegarde.tar.gz.age > sauvegarde.tar.gz
 tar -xzf sauvegarde.tar.gz
 ```
 

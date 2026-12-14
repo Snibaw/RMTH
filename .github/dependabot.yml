@@ -1,0 +1,8 @@
+# Prévient (par une PR) quand une action GitHub utilisée par les workflows a une nouvelle version :
+# les actions sont épinglées par SHA, Dependabot met le SHA à jour.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
