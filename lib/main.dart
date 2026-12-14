@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -17,6 +18,27 @@ import 'data/rmth_api.dart';
 import 'state/providers.dart';
 import 'core/utils/app_log.dart';
 import 'core/router/routes.dart';
+
+/// Charge les polices de l'app (livrées dans assets/google_fonts) avant la première image : sans
+/// ça, le site affichait d'abord une police de secours puis sautait sur la vraie une demi-seconde
+/// plus tard. L'écran « Le livre s'ouvre… » du site reste affiché pendant ce temps.
+Future<void> _preloadFonts() async {
+  for (final w in [FontWeight.w400, FontWeight.w500, FontWeight.w600, FontWeight.w700]) {
+    GoogleFonts.lora(fontWeight: w);
+    GoogleFonts.lora(fontWeight: w, fontStyle: FontStyle.italic);
+  }
+  for (final w in [FontWeight.w400, FontWeight.w600, FontWeight.w700, FontWeight.w800]) {
+    GoogleFonts.nunito(fontWeight: w);
+  }
+  GoogleFonts.caveat(fontWeight: FontWeight.w600);
+  GoogleFonts.atkinsonHyperlegible();
+  GoogleFonts.atkinsonHyperlegible(fontWeight: FontWeight.w700);
+  try {
+    await GoogleFonts.pendingFonts().timeout(const Duration(seconds: 4));
+  } catch (_) {
+    // Trop long ou introuvable : l'app démarre quand même avec la police de secours.
+  }
+}
 
 Future<void> main() async {
   // Site web : de vraies adresses (rmth.pages.dev/lecteur/CODE) plutôt que des « #/… ».
@@ -37,6 +59,7 @@ Future<void> main() async {
 
   final prefs = await SharedPreferences.getInstance();
   await loadAppInfo();
+  await _preloadFonts();
   await RmthApi.init();
   // Le site web n'a pas de notifications (ni rappels, ni réveils Firebase).
   if (!kIsWeb) {
