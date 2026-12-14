@@ -59,7 +59,7 @@ class ChapterIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final body = _drawings[chapterDrawingFor(category.title)]!;
+    final body = _drawings[chapterDrawingFor(category.iconTitle)]!;
     // Trait un peu plus épais en petit, pour rester lisible.
     final stroke = size < 24 ? 3.0 : 2.0;
     return ExcludeSemantics(

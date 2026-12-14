@@ -8,6 +8,7 @@ import 'dart:ui';
 
 import '../../core/utils/formatters.dart';
 import 'json.dart';
+import '../../core/i18n/i18n.dart';
 
 part 'catalog.dart';
 part 'page.dart';

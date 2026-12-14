@@ -179,13 +179,13 @@ class _TextSizeCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text('Taille du texte', style: BookText.body(size: 16.5))),
+              Expanded(child: Text(tr('Taille du texte'), style: BookText.body(size: 16.5))),
               Text('${(value * 100).round()} %', style: BookText.label(size: 13, color: BookColors.leather)),
             ],
           ),
           const SizedBox(height: 8),
           Text(
-            'Il était une fois, dans la cuisine de grand-mère, une odeur de confiture qui flottait jusqu\'au jardin…',
+            tr('Il était une fois, dans la cuisine de grand-mère, une odeur de confiture qui flottait jusqu\'au jardin…'),
             style: BookText.prose(size: 16.5),
           ),
           Row(

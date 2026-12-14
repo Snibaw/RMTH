@@ -7,7 +7,7 @@ class MediaSpace {
   final int used;
   final int limit;
   bool get ok => status == 'ok';
-  static String mb(int bytes) => '${(bytes / 1048576).round()} Mo';
+  static String mb(int bytes) => tr('{0} Mo', [(bytes / 1048576).round()]);
 }
 
 /// Un signalement, vu par l'administrateur.
@@ -135,7 +135,7 @@ class SecurityAlert {
   factory SecurityAlert.fromJson(Json json) => SecurityAlert(
         id: asInt(json['id']),
         userId: asString(json['user_id']),
-        who: asString(json['who'], 'Compte supprimé'),
+        who: asString(json['who'], tr('Compte supprimé')),
         action: asString(json['action']),
         hits: asInt(json['hits'], 0),
         createdAt: asDate(json['created_at']),
@@ -158,18 +158,18 @@ class SecurityAlert {
   bool get isBlocked => blockedUntil != null && blockedUntil!.isAfter(DateTime.now());
 
   String get actionLabel => switch (action) {
-        'answers' => 'pages enregistrées',
-        'comments' => 'petits mots',
-        'reactions' => 'réactions',
-        'join' => 'codes de famille essayés',
+        'answers' => tr('pages enregistrées'),
+        'comments' => tr('petits mots'),
+        'reactions' => tr('réactions'),
+        'join' => tr('codes de famille essayés'),
         'invite' => 'invitations',
-        'media' => 'photos ou voix',
-        'custom_questions' => 'questions posées',
-        'family_code' => 'codes de famille demandés',
-        'create_family' => 'familles créées',
-        'media_quota' || 'media_day' => 'Mo de photos et de voix',
+        'media' => tr('photos ou voix'),
+        'custom_questions' => tr('questions posées'),
+        'family_code' => tr('codes de famille demandés'),
+        'create_family' => tr('familles créées'),
+        'media_quota' || 'media_day' => tr('Mo de photos et de voix'),
         'drafts' => 'brouillons',
-        'family_preview' => 'codes de famille regardés',
+        'family_preview' => tr('codes de famille regardés'),
         _ => action,
       };
 }
@@ -180,7 +180,7 @@ class AccountUsage {
 
   factory AccountUsage.fromJson(Json json) => AccountUsage(
         userId: asString(json['user_id']),
-        who: asString(json['who'], 'Sans nom'),
+        who: asString(json['who'], tr('Sans nom')),
         usedBytes: asInt(json['used_bytes'], 0),
         files: asInt(json['files'], 0),
         limitBytes: asInt(json['limit_bytes'], 0),
@@ -202,6 +202,8 @@ class QuestionSuggestion {
     required this.id,
     required this.who,
     required this.text,
+    this.textEn = '',
+    this.lang = 'fr',
     required this.status,
     this.createdAt,
     this.queueRank,
@@ -211,6 +213,8 @@ class QuestionSuggestion {
         id: asInt(json['id']),
         who: asString(json['who']),
         text: asString(json['text']),
+        textEn: asString(json['text_en']),
+        lang: asString(json['lang'], 'fr'),
         status: asString(json['status'], 'pending'),
         createdAt: asDate(json['created_at']),
         queueRank: json['queue_rank'] == null ? null : asInt(json['queue_rank']),
@@ -219,6 +223,12 @@ class QuestionSuggestion {
   final int id;
   final String who;
   final String text;
+
+  /// Version anglaise (vide tant qu'elle n'est pas faite).
+  final String textEn;
+
+  /// Langue dans laquelle le lecteur l'a proposée : « fr » ou « en ».
+  final String lang;
 
   /// pending, accepted (dans la file), published.
   final String status;
@@ -246,7 +256,7 @@ class LeaderboardEntry {
 
   factory LeaderboardEntry.fromJson(Json json) => LeaderboardEntry(
         userId: asString(json['user_id']),
-        who: asString(json['who'], 'Sans nom'),
+        who: asString(json['who'], tr('Sans nom')),
         answers: asInt(json['answers'], 0),
       );
 

@@ -3,6 +3,7 @@ import 'dart:ui' show Color;
 import '../library.dart';
 import '../../state/providers.dart' show Social;
 import 'models.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Format du livre imprimé, en points PDF (1 pt = 1/72 de pouce) : 6 × 9 pouces (15,2 × 22,9 cm).
 /// L'écran d'édition dessine les pages à la même échelle, pour que le rendu soit le même.
@@ -28,7 +29,7 @@ abstract final class BookSpec {
     Color(0xFF7A5230),
     Color(0xFFFBE9D1),
   ];
-  static const coverColorNames = ['Bordeaux', 'Vert sapin', 'Bleu nuit', 'Prune', 'Noisette', 'Crème'];
+  static List<String> get coverColorNames => [tr('Bordeaux'), tr('Vert sapin'), tr('Bleu nuit'), tr('Prune'), tr('Noisette'), tr('Crème')];
 
   static bool isLightCover(int color) => color == coverColors.length - 1;
 }
@@ -40,8 +41,9 @@ enum CoverModel {
   full('Photo pleine page'),
   tree('Arbre de famille');
 
-  const CoverModel(this.label);
-  final String label;
+  const CoverModel(this._label);
+  final String _label;
+  String get label => tr(_label);
 
   static CoverModel fromName(String? name) => values.firstWhere((v) => v.name == name, orElse: () => CoverModel.tree);
 }
@@ -281,7 +283,7 @@ class BookContent {
 
   String titleOf(BookLayout layout) {
     final t = layout.title?.trim() ?? '';
-    return t.isEmpty ? 'Le livre des ${family.name}' : t;
+    return t.isEmpty ? tr('Le livre des {0}', [family.name]) : t;
   }
 
   String namesOf(BookLayout layout) {

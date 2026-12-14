@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/book_theme.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Glisser le doigt vers la gauche tourne la page suivante, vers la droite la page précédente.
 class HorizontalPageSwipe extends StatefulWidget {
@@ -44,14 +45,15 @@ class _HorizontalPageSwipeState extends State<HorizontalPageSwipe> {
 
 /// Les deux flèches « précédente / suivante », discrètes, posées en bas de la page sur le papier.
 class PageTurnerBar extends StatelessWidget {
-  const PageTurnerBar({
+  PageTurnerBar({
     super.key,
     required this.color,
     this.onPrevious,
     this.onNext,
-    this.previousLabel = 'Page précédente',
-    this.nextLabel = 'Page suivante',
-  });
+    String? previousLabel,
+    String? nextLabel,
+  }) : previousLabel = previousLabel ?? tr('Page précédente'),
+       nextLabel = nextLabel ?? tr('Page suivante');
 
   final Color color;
   final VoidCallback? onPrevious;

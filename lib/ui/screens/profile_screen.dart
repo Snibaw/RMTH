@@ -20,6 +20,7 @@ import '../widgets/memory_card.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/profile_features.dart';
 import '../../core/router/routes.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Profil du lecteur courant ([userId] nul) ou d'un membre de la famille.
 class ProfileScreen extends ConsumerWidget {
@@ -29,7 +30,7 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final backLabel = userId == null ? null : 'Retour';
+    final backLabel = userId == null ? null : tr('Retour');
     return AsyncBook<Library>(
       value: ref.watch(libraryProvider),
       backLabel: backLabel,
@@ -56,11 +57,11 @@ class ProfileScreen extends ConsumerWidget {
             const SizedBox(height: 20),
             Row(
               children: [
-                Expanded(child: StatTile(label: 'Pages écrites', value: '${library.pagesWrittenBy(person.id)}', color: BookColors.slate)),
+                Expanded(child: StatTile(label: tr('Pages écrites'), value: '${library.pagesWrittenBy(person.id)}', color: BookColors.slate)),
                 const SizedBox(width: 10),
-                Expanded(child: StatTile(label: 'Familles', value: families > 0 ? '$families' : '—', color: BookColors.slate)),
+                Expanded(child: StatTile(label: tr('Familles'), value: families > 0 ? '$families' : '—', color: BookColors.slate)),
                 const SizedBox(width: 10),
-                Expanded(child: StatTile(label: 'Jours', value: days?.toString() ?? '—', color: BookColors.slate)),
+                Expanded(child: StatTile(label: tr('Jours'), value: days?.toString() ?? '—', color: BookColors.slate)),
               ],
             ),
             const SizedBox(height: 12),
@@ -68,7 +69,7 @@ class ProfileScreen extends ConsumerWidget {
             ProfileExtras(person: person, library: library, isMe: isMe),
             if (!isMe) ..._unread(context, ref, library, person),
             if (isMe) ...[
-              const OrnamentDivider(label: 'Mes chapitres', padding: EdgeInsets.only(top: 26, bottom: 12)),
+              OrnamentDivider(label: tr('Mes chapitres'), padding: EdgeInsets.only(top: 26, bottom: 12)),
               for (final c in library.categories)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -89,12 +90,12 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
-              const OrnamentDivider(label: 'Carnet de timbres', padding: EdgeInsets.only(top: 22, bottom: 12)),
+              OrnamentDivider(label: tr('Carnet de timbres'), padding: EdgeInsets.only(top: 22, bottom: 12)),
               StampBook(library: library),
             ],
             if (isMe) ...[
-              const OrnamentDivider(label: 'Tes derniers souvenirs', padding: EdgeInsets.only(top: 28, bottom: 18)),
-              if (memories.isEmpty) const EmptyNote('Tu n\'as encore écrit aucune page.'),
+              OrnamentDivider(label: tr('Tes derniers souvenirs'), padding: EdgeInsets.only(top: 28, bottom: 18)),
+              if (memories.isEmpty) EmptyNote(tr('Tu n\'as encore écrit aucune page.')),
               for (final answer in memories) MemoryCard(answer: answer, library: library),
             ] else ...[
               const SizedBox(height: 22),
@@ -103,8 +104,8 @@ class ProfileScreen extends ConsumerWidget {
                   onPressed: library.pagesWrittenBy(person.id) == 0 ? null : () => context.openMemoriesOf(person.id),
                   icon: const Icon(Icons.auto_stories_rounded),
                   label: Text(library.pagesWrittenBy(person.id) == 0
-                      ? 'Aucun souvenir écrit pour l\'instant'
-                      : 'Lire ses souvenirs (${library.pagesWrittenBy(person.id)})'),
+                      ? tr('Aucun souvenir écrit pour l\'instant')
+                      : tr('Lire ses souvenirs ({0})', [library.pagesWrittenBy(person.id)])),
                 ),
               ),
             ],
@@ -120,7 +121,7 @@ class ProfileScreen extends ConsumerWidget {
     final unread = library.answersBy(person.id).where((a) => !store.isSeen(a.id, a.lastUpdated)).toList();
     if (unread.isEmpty) return const [];
     return [
-      OrnamentDivider(label: 'Pas encore lues (${unread.length})', padding: const EdgeInsets.only(top: 26, bottom: 14)),
+      OrnamentDivider(label: tr('Pas encore lues ({0})', [unread.length]), padding: const EdgeInsets.only(top: 26, bottom: 14)),
       for (final a in unread.take(5)) MemoryCard(answer: a, library: library),
     ];
   }
@@ -156,16 +157,16 @@ class _RichStats extends StatelessWidget {
         );
     return Column(
       children: [
-        line(Icons.edit_note_rounded, '${pluralize(words, 'mot écrit', 'mots écrits')}, environ ${readingTime('x ' * words).replaceAll(' de lecture', '')} de lecture'),
-        if (favorite != null) line(Icons.favorite_border_rounded, 'Chapitre préféré : ${favorite.title}'),
+        line(Icons.edit_note_rounded, tr('{0}, environ {1} de lecture', [pluralize(words, tr('mot écrit'), tr('mots écrits')), readingTime('x ' * words, short: true)])),
+        if (favorite != null) line(Icons.favorite_border_rounded, tr('Chapitre préféré : {0}', [favorite.title])),
         if (longest != null)
           line(
             Icons.straighten_rounded,
-            'Plus longue page : « ${library.question(longest.questionId)?.fullTitle ?? ''} »',
+            tr('Plus longue page : « {0} »', [library.question(longest.questionId)?.fullTitle ?? '']),
             onTap: () => context.openQuestion(longest.questionId),
           ),
-        if (first != null) line(Icons.flag_outlined, 'Première page écrite ${relativeFrenchDate(first.lastUpdated)}'),
-        if (streak >= 2) line(Icons.local_fire_department_outlined, '$streak jours d\'affilée'),
+        if (first != null) line(Icons.flag_outlined, tr('Première page écrite {0}', [relativeFrenchDate(first.lastUpdated)])),
+        if (streak >= 2) line(Icons.local_fire_department_outlined, tr('{0} jours d\'affilée', [streak])),
         // Le rang d'écrivain : touche pour savoir comment le livre s'épaissit.
         Builder(builder: (context) {
           final pages = library.pagesWrittenBy(person.id);
@@ -174,7 +175,7 @@ class _RichStats extends StatelessWidget {
             Icons.auto_stories_outlined,
             '${WriterRank.nameFor(pages)}${next == null ? '' : ' · encore ${pluralize(next.$1 - pages, 'page')} pour « ${next.$2} »'}',
             onTap: () => showBookToast(
-                'Chaque page écrite épaissit le livre sur l\'étagère de la famille, et chaque rang ajoute une dorure sur sa tranche.'),
+                tr('Chaque page écrite épaissit le livre sur l\'étagère de la famille, et chaque rang ajoute une dorure sur sa tranche.')),
           );
         }),
       ],
@@ -195,7 +196,7 @@ class _ExLibris extends StatelessWidget {
 
   Future<void> _copyId() async {
     await Clipboard.setData(ClipboardData(text: person.readerCode));
-    showBookToast('Code lecteur copié.');
+    showBookToast(tr('Code lecteur copié.'));
   }
 
   @override
@@ -222,20 +223,20 @@ class _ExLibris extends StatelessWidget {
                   child: onCard == null
                       ? null
                       : IconButton(
-                          tooltip: 'Ma carte de lecteur',
+                          tooltip: tr('Ma carte de lecteur'),
                           onPressed: onCard,
                           icon: const Icon(Icons.qr_code_2_rounded, size: 21, color: BookColors.inkSoft),
                         ),
                 ),
                 Expanded(
-                  child: Text('CE LIVRE APPARTIENT À', textAlign: TextAlign.center, style: BookText.label(size: 12).copyWith(letterSpacing: 2.5)),
+                  child: Text(tr('CE LIVRE APPARTIENT À'), textAlign: TextAlign.center, style: BookText.label(size: 12).copyWith(letterSpacing: 2.5)),
                 ),
                 SizedBox(
                   width: 44,
                   child: onSettings == null
                       ? null
                       : IconButton(
-                          tooltip: 'Réglages',
+                          tooltip: tr('Réglages'),
                           onPressed: onSettings,
                           icon: const Icon(Icons.settings_outlined, size: 21, color: BookColors.inkSoft),
                         ),
@@ -275,7 +276,7 @@ class _ExLibris extends StatelessWidget {
                 ),
                 if (onRename != null)
                   IconButton(
-                    tooltip: 'Modifier mon nom',
+                    tooltip: tr('Modifier mon nom'),
                     onPressed: onRename,
                     icon: const Icon(Icons.edit_outlined, size: 20, color: BookColors.inkSoft),
                   ),
@@ -290,7 +291,7 @@ class _ExLibris extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Code lecteur ${person.readerCode}', style: BookText.caption(size: 15)),
+                    Text(tr('Code lecteur {0}', [person.readerCode]), style: BookText.caption(size: 15)),
                     const SizedBox(width: 6),
                     const Icon(Icons.copy_rounded, size: 14, color: BookColors.inkFaint),
                   ],
@@ -302,7 +303,7 @@ class _ExLibris extends StatelessWidget {
             if (isMe) ...[
               const SizedBox(height: 6),
               Text(
-                'Donne ce code à tes proches pour qu\'ils t\'invitent dans leur famille.',
+                tr('Donne ce code à tes proches pour qu\'ils t\'invitent dans leur famille.'),
                 textAlign: TextAlign.center,
                 style: BookText.caption(size: 13, color: BookColors.inkFaint),
               ),
@@ -324,14 +325,14 @@ class PersonMemoriesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return AsyncBook<Library>(
       value: ref.watch(libraryProvider),
-      backLabel: 'Retour',
+      backLabel: tr('Retour'),
       builder: (library) {
         final person = library.person(userId);
         final order = {for (final (i, q) in library.questions.indexed) q.id: i};
         final answers = library.answersBy(userId)
           ..sort((a, b) => (order[a.questionId] ?? 1 << 30).compareTo(order[b.questionId] ?? 1 << 30));
         return BookPage(
-          backLabel: 'Retour',
+          backLabel: tr('Retour'),
           onRefresh: () => refreshBook(ref),
           children: [
             Row(
@@ -342,7 +343,7 @@ class PersonMemoriesScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Les souvenirs de', style: BookText.caption(size: 14)),
+                      Text(tr('Les souvenirs de'), style: BookText.caption(size: 14)),
                       Text(person.displayName, style: BookText.display(size: 28)),
                     ],
                   ),
@@ -350,7 +351,7 @@ class PersonMemoriesScreen extends ConsumerWidget {
               ],
             ),
             const OrnamentDivider(padding: EdgeInsets.symmetric(vertical: 18, horizontal: 40)),
-            if (answers.isEmpty) const EmptyNote('Aucune page écrite pour l\'instant.'),
+            if (answers.isEmpty) EmptyNote(tr('Aucune page écrite pour l\'instant.')),
             for (final answer in answers) MemoryCard(answer: answer, library: library),
           ],
         );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Filet typographique avec losange central, et un intitulé facultatif.
 class OrnamentDivider extends StatelessWidget {
@@ -75,7 +76,7 @@ class ChapterLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = 'CHAPITRE ${toRoman(number)}${suffix == null ? '' : '  ·  $suffix'}';
+    final text = tr('CHAPITRE {0}{1}', [toRoman(number), suffix == null ? '' : '  ·  $suffix']);
     return Text(text, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: BookText.label(color: BookColors.deepen(color, 0.3)));
   }
 }

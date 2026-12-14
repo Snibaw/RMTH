@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import '../../core/theme/book_theme.dart';
 import '../../data/library.dart';
 import '../../data/models/models.dart';
+import '../../core/i18n/i18n.dart';
 
 extension PageDetailsText on PageDetails {
   bool get isSealedInFuture => sealedUntil != null && sealedUntil!.isAfter(DateTime.now());
 
   /// Résumé court pour le titre du panneau.
   String get summary => [
-        if (visibility != PageVisibility.families) visibility == PageVisibility.private ? 'seulement moi' : 'une famille',
+        if (visibility != PageVisibility.families) visibility == PageVisibility.private ? tr('seulement moi') : tr('une famille'),
         if (memoryYear != null) memoryDateLabel(memoryYear, memoryPrecision, memorySeason),
         if (memoryPlace.trim().isNotEmpty) memoryPlace.trim(),
       ].join(' · ');
@@ -47,7 +48,7 @@ class _PageDetailsEditorState extends State<PageDetailsEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _Label('Qui peut lire cette page ?'),
+        _Label(tr('Qui peut lire cette page ?')),
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -64,11 +65,11 @@ class _PageDetailsEditorState extends State<PageDetailsEditor> {
         if (d.visibility == PageVisibility.family)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('Pour l\'instant, une seule de tes familles lit cette page. Choisis l\'une des deux options.',
+            child: Text(tr('Pour l\'instant, une seule de tes familles lit cette page. Choisis l\'une des deux options.'),
                 style: BookText.caption(size: 13)),
           ),
         const SizedBox(height: 14),
-        const _Label('Quand et où ?'),
+        _Label(tr('Quand et où ?')),
         Row(
           children: [
             SizedBox(
@@ -77,7 +78,7 @@ class _PageDetailsEditorState extends State<PageDetailsEditor> {
                 controller: _year,
                 keyboardType: TextInputType.number,
                 maxLength: 4,
-                decoration: const InputDecoration(labelText: 'Année', counterText: '', hintText: '1965'),
+                decoration: InputDecoration(labelText: tr('Année'), counterText: '', hintText: '1965'),
                 onChanged: (v) {
                   final year = int.tryParse(v.trim());
                   _set(d.copyWith(memoryYear: () => year != null && year >= 1850 && year <= 2100 ? year : null));
@@ -90,7 +91,7 @@ class _PageDetailsEditorState extends State<PageDetailsEditor> {
                 controller: _place,
                 maxLength: 120,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Lieu', counterText: '', hintText: 'Quimper, la ferme…'),
+                decoration: InputDecoration(labelText: tr('Lieu'), counterText: '', hintText: tr('Quimper, la ferme…')),
                 onChanged: (v) => _set(d.copyWith(memoryPlace: v)),
               ),
             ),
@@ -128,7 +129,7 @@ class _PageDetailsEditorState extends State<PageDetailsEditor> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'Dans le livre : ${memoryDateLabel(d.memoryYear, d.memoryPrecision, d.memorySeason)}',
+              tr('Dans le livre : {0}', [memoryDateLabel(d.memoryYear, d.memoryPrecision, d.memorySeason)]),
               style: BookText.caption(size: 13),
             ),
           ),

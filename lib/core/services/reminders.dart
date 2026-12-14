@@ -13,6 +13,7 @@ import '../../data/models/json.dart';
 import '../../state/settings.dart';
 import '../../data/rmth_api.dart';
 import '../utils/app_log.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Notifications locales :
 /// - le rappel quotidien, une fois par jour à l'heure choisie, tant que le souvenir du jour n'est pas écrit ;
@@ -38,11 +39,11 @@ abstract final class Reminders {
   /// Pages déjà connues (identifiants), pour ne prévenir que des nouvelles.
   static const knownAnswersKey = 'notify_known_answers';
 
-  static const _dailyDetails = NotificationDetails(
+  static NotificationDetails get _dailyDetails => NotificationDetails(
     android: AndroidNotificationDetails(
       'souvenir_du_jour_clochette',
-      'Rappel quotidien',
-      channelDescription: 'Le petit rappel pour écrire la question de la semaine.',
+      tr('Rappel quotidien'),
+      channelDescription: tr('Le petit rappel pour écrire la question de la semaine.'),
       // La clochette du livre plutôt que le son du téléphone (nouveau canal : le son d'un canal
       // Android ne peut plus changer une fois créé).
       sound: RawResourceAndroidNotificationSound('chime'),
@@ -58,11 +59,11 @@ abstract final class Reminders {
   static const _feedbackKey = 'admin_feedback_checked';
   static const _quotaKey = 'admin_quota_checked';
 
-  static const _familyDetails = NotificationDetails(
+  static NotificationDetails get _familyDetails => NotificationDetails(
     android: AndroidNotificationDetails(
       'pages_des_proches_clochette',
-      'Pages de mes proches',
-      channelDescription: 'Quand quelqu\'un de ta famille écrit une nouvelle page.',
+      tr('Pages de mes proches'),
+      channelDescription: tr('Quand quelqu\'un de ta famille écrit une nouvelle page.'),
       sound: RawResourceAndroidNotificationSound('chime'),
       // Petite icône : silhouette de l'arbre (Android n'en garde que la forme) ; grande icône :
       // le logo en couleurs, visible notification repliée comme dépliée.
@@ -141,9 +142,9 @@ abstract final class Reminders {
         scheduledDate: at,
         notificationDetails: _dailyDetails,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        title: thisWeek && !todayWritten ? 'La question de la semaine t\'attend' : 'Une nouvelle question t\'attend',
+        title: thisWeek && !todayWritten ? tr('La question de la semaine t\'attend') : tr('Une nouvelle question t\'attend'),
         body: (thisWeek && !todayWritten ? question : null) ??
-            'La question de la semaine t\'attend sur ton post-it. Quelques lignes suffisent.',
+            tr('La question de la semaine t\'attend sur ton post-it. Quelques lignes suffisent.'),
         payload: '/accueil',
       );
     }
@@ -190,6 +191,7 @@ abstract final class Reminders {
     final settings = settingsRaw == null
         ? const AppSettings()
         : AppSettings.fromJson(jsonDecode(settingsRaw) as Map<String, dynamic>);
+    I18n.lang = I18n.resolve(settings.language);
     if (!settings.wantsBackgroundChecks) return;
     // Économie de batterie et de requêtes : rien la nuit, et rien si l'app vient d'être
     // ouverte (elle a déjà tout rechargé, l'utilisateur a vu les nouvelles pages).
@@ -215,10 +217,10 @@ abstract final class Reminders {
       if (alerts > 0) {
         await _plugin.show(
           id: 9100,
-          title: 'Alerte de sécurité',
+          title: tr('Alerte de sécurité'),
           body: alerts == 1
-              ? 'Un compte a été suspendu. À voir dans Signalements.'
-              : '$alerts comptes suspendus. À voir dans Signalements.',
+              ? tr('Un compte a été suspendu. À voir dans Signalements.')
+              : tr('{0} comptes suspendus. À voir dans Signalements.', [alerts]),
           notificationDetails: _familyDetails,
           payload: '/signalements',
         );
@@ -234,8 +236,8 @@ abstract final class Reminders {
       if (count > 0) {
         await _plugin.show(
           id: 9101,
-          title: count == 1 ? 'Une idée ou un souci' : '$count idées ou soucis',
-          body: 'Un message est arrivé depuis l\'app. À lire dans Signalements.',
+          title: count == 1 ? tr('Une idée ou un souci') : tr('{0} idées ou soucis', [count]),
+          body: tr('Un message est arrivé depuis l\'app. À lire dans Signalements.'),
           notificationDetails: _familyDetails,
           payload: '/signalements',
         );
@@ -252,10 +254,10 @@ abstract final class Reminders {
         final names = rows.map((r) => asString(r['who'])).toSet().toList();
         await _plugin.show(
           id: 9102,
-          title: 'Limite atteinte',
+          title: tr('Limite atteinte'),
           body: names.length == 1
-              ? '${names.first} a atteint sa limite de photos et voix. À voir dans Signalements.'
-              : '${names.length} comptes ont atteint leur limite de photos et voix. À voir dans Signalements.',
+              ? tr('{0} a atteint sa limite de photos et voix. À voir dans Signalements.', [names.first])
+              : tr('{0} comptes ont atteint leur limite de photos et voix. À voir dans Signalements.', [names.length]),
           notificationDetails: _familyDetails,
           payload: '/signalements',
         );
@@ -289,7 +291,7 @@ abstract final class Reminders {
         titles[asInt(q['id'])] = asString(q['full_title'], asString(q['short_title']));
       }
     }
-    String who(String id) => names[id] ?? 'Un de tes proches';
+    String who(String id) => names[id] ?? tr('Un de tes proches');
 
     if (settings.familyNotify) {
       final since = DateTime.tryParse(prefs.getString(lastCheckKey) ?? '');
@@ -314,13 +316,13 @@ abstract final class Reminders {
         final social = events.where((e) => const {'reaction', 'comment', 'version'}.contains(e['kind'])).length;
         if (pages + asked + social > 0) {
           final parts = [
-            if (pages > 0) pages == 1 ? '1 nouvelle page' : '$pages nouvelles pages',
-            if (asked > 0) asked == 1 ? '1 question pour la famille' : '$asked questions pour la famille',
-            if (social > 0) social == 1 ? '1 réaction à tes pages' : '$social réactions et petits mots',
+            if (pages > 0) pages == 1 ? tr('1 nouvelle page') : tr('{0} nouvelles pages', [pages]),
+            if (asked > 0) asked == 1 ? tr('1 question pour la famille') : tr('{0} questions pour la famille', [asked]),
+            if (social > 0) social == 1 ? tr('1 réaction à tes pages') : tr('{0} réactions et petits mots', [social]),
           ];
           await _plugin.show(
             id: _familyBase + 5,
-            title: 'Ta semaine en famille',
+            title: tr('Ta semaine en famille'),
             body: '${_names(parts)}.',
             notificationDetails: _familyDetails,
             payload: '/familles/activite',
@@ -355,47 +357,47 @@ abstract final class Reminders {
     if (pages.length == 1) {
       final a = pages.single;
       final title = titles[asInt(a['question_id'])] ?? asString(a['detail']);
-      await show('${who(asString(a['actor_id']))} a écrit une nouvelle page',
-          title.isEmpty ? 'Viens la lire dans ton livre.' : title, questionRoute(a) ?? '/familles');
+      await show(tr('{0} a écrit une nouvelle page', [who(asString(a['actor_id']))]),
+          title.isEmpty ? tr('Viens la lire dans ton livre.') : title, questionRoute(a) ?? '/familles');
     } else if (pages.length > 1) {
       final writers = pages.map((a) => who(asString(a['actor_id']))).toSet().toList();
-      await show('${pages.length} nouvelles pages dans ta famille', 'Écrites par ${_names(writers)}.', '/familles/activite');
+      await show(tr('{0} nouvelles pages dans ta famille', [pages.length]), tr('Écrites par {0}.', [_names(writers)]), '/familles/activite');
     }
     for (final e in byKind['question'] ?? const <Json>[]) {
-      await show('${who(asString(e['actor_id']))} pose une question à la famille', asString(e['detail']), questionRoute(e) ?? '/accueil');
+      await show(tr('{0} pose une question à la famille', [who(asString(e['actor_id']))]), asString(e['detail']), questionRoute(e) ?? '/accueil');
     }
     for (final e in byKind['answered'] ?? const <Json>[]) {
-      await show('${who(asString(e['actor_id']))} a répondu à ta question', asString(e['detail']), questionRoute(e) ?? '/familles');
+      await show(tr('{0} a répondu à ta question', [who(asString(e['actor_id']))]), asString(e['detail']), questionRoute(e) ?? '/familles');
     }
     final social = [...?byKind['reaction'], ...?byKind['comment'], ...?byKind['version']];
     if (social.length == 1) {
       final e = social.single;
       final name = who(asString(e['actor_id']));
       final text = switch (asString(e['kind'])) {
-        'reaction' => '$name a réagi à ta page',
-        'version' => '$name a raconté sa version de ton souvenir',
-        _ => '$name t\'a laissé un petit mot',
+        'reaction' => tr('{0} a réagi à ta page', [name]),
+        'version' => tr('{0} a raconté sa version de ton souvenir', [name]),
+        _ => tr('{0} t\'a laissé un petit mot', [name]),
       };
-      await show(text, asString(e['kind']) == 'reaction' ? 'Viens voir.' : asString(e['detail']),
+      await show(text, asString(e['kind']) == 'reaction' ? tr('Viens voir.') : asString(e['detail']),
           questionRoute(e) ?? '/familles/activite');
     } else if (social.length > 1) {
-      await show('Tes pages font réagir', '${social.length} réactions et petits mots t\'attendent.', '/familles/activite');
+      await show(tr('Tes pages font réagir'), tr('{0} réactions et petits mots t\'attendent.', [social.length]), '/familles/activite');
     }
     for (final e in byKind['mention'] ?? const <Json>[]) {
-      await show('${who(asString(e['actor_id']))} parle de toi dans une page', 'Viens lire ce qu\'on raconte sur toi.',
+      await show(tr('{0} parle de toi dans une page', [who(asString(e['actor_id']))]), tr('Viens lire ce qu\'on raconte sur toi.'),
           questionRoute(e) ?? '/familles/activite');
     }
     for (final e in byKind['capsule'] ?? const <Json>[]) {
-      await show('Une capsule vient de s\'ouvrir', '${who(asString(e['actor_id']))} l\'avait scellée pour aujourd\'hui.',
+      await show(tr('Une capsule vient de s\'ouvrir'), tr('{0} l\'avait scellée pour aujourd\'hui.', [who(asString(e['actor_id']))]),
           questionRoute(e) ?? '/familles/activite');
     }
     for (final e in byKind['join'] ?? const <Json>[]) {
       final family = asString(e['detail']);
-      await show('${who(asString(e['actor_id']))} a rejoint ${family.isEmpty ? 'ta famille' : '« $family »'}',
-          'Si tu ne connais pas cette personne, préviens l\'administrateur de la famille.', '/familles');
+      await show(tr('{0} a rejoint {1}', [who(asString(e['actor_id'])), family.isEmpty ? tr('ta famille') : '« $family »']),
+          tr('Si tu ne connais pas cette personne, préviens l\'administrateur de la famille.'), '/familles');
     }
     for (final e in byKind['invitation'] ?? const <Json>[]) {
-      await show('${who(asString(e['actor_id']))} t\'invite dans une famille', 'Accepte l\'invitation pour lire leur livre.', '/familles');
+      await show(tr('{0} t\'invite dans une famille', [who(asString(e['actor_id']))]), tr('Accepte l\'invitation pour lire leur livre.'), '/familles');
     }
   }
 
@@ -418,8 +420,8 @@ abstract final class Reminders {
       sent.add(key);
       await _plugin.show(
         id: _familyBase + 40 + (entry.key.hashCode % 50).abs(),
-        title: left == 0 ? 'C\'est l\'anniversaire de ${who(entry.key)} !' : 'Demain, c\'est l\'anniversaire de ${who(entry.key)}',
-        body: 'Pourquoi ne pas lui écrire un petit mot, ou raconter un souvenir avec elle ou lui ?',
+        title: left == 0 ? tr('C\'est l\'anniversaire de {0} !', [who(entry.key)]) : tr('Demain, c\'est l\'anniversaire de {0}', [who(entry.key)]),
+        body: tr('Pourquoi ne pas lui écrire un petit mot, ou raconter un souvenir avec elle ou lui ?'),
         notificationDetails: _familyDetails,
         payload: '/familles/lecteur/${entry.key}',
       );

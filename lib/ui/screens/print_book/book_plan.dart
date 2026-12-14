@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/book_theme.dart';
 import '../../../data/models/book_layout.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// Toutes les pages du livre, rangées par chapitre : on glisse une question (même vers un autre
 /// chapitre), on monte ou descend un chapitre, on masque d'un geste. Toucher une question
@@ -96,15 +97,14 @@ class _BookPlanScreenState extends State<BookPlanScreen> {
       backgroundColor: BookColors.paperLight,
       appBar: AppBar(
         backgroundColor: BookColors.paper,
-        title: Text('Toutes les pages', style: BookText.heading(size: 20)),
+        title: Text(tr('Toutes les pages'), style: BookText.heading(size: 20)),
       ),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
             child: Text(
-              '$shown questions imprimées sur $questions. Glisse une question par sa poignée pour la changer de place, '
-              'même dans un autre chapitre.',
+              tr('{0} questions imprimées sur {1}. Glisse une question par sa poignée pour la changer de place, même dans un autre chapitre.', [shown, questions]),
               style: BookText.caption(),
             ),
           ),
@@ -131,8 +131,8 @@ class _BookPlanScreenState extends State<BookPlanScreen> {
                       children: [
                         const SizedBox(width: 12),
                         Expanded(child: Text(r.chapter.category.title, style: BookText.heading(size: 17))),
-                        IconButton(tooltip: 'Monter le chapitre', onPressed: first ? null : () => _moveChapter(i, -1), icon: const Icon(Icons.arrow_upward_rounded)),
-                        IconButton(tooltip: 'Descendre le chapitre', onPressed: last ? null : () => _moveChapter(i, 1), icon: const Icon(Icons.arrow_downward_rounded)),
+                        IconButton(tooltip: tr('Monter le chapitre'), onPressed: first ? null : () => _moveChapter(i, -1), icon: const Icon(Icons.arrow_upward_rounded)),
+                        IconButton(tooltip: tr('Descendre le chapitre'), onPressed: last ? null : () => _moveChapter(i, 1), icon: const Icon(Icons.arrow_downward_rounded)),
                       ],
                     ),
                   );
@@ -159,12 +159,12 @@ class _BookPlanScreenState extends State<BookPlanScreen> {
                       ),
                     ),
                     subtitle: Text(
-                      hidden ? 'Masquée dans le livre' : '$answers réponse${answers > 1 ? 's' : ''}',
+                      hidden ? tr('Masquée dans le livre') : tr('{0} réponse{1}', [answers, answers > 1 ? 's' : '']),
                       style: BookText.caption(size: 12.5),
                     ),
                     onTap: () => Navigator.pop(context, q.key),
                     trailing: IconButton(
-                      tooltip: _layout.isHidden(q.key) ? 'Afficher dans le livre' : 'Masquer dans le livre',
+                      tooltip: _layout.isHidden(q.key) ? tr('Afficher dans le livre') : tr('Masquer dans le livre'),
                       onPressed: () => _toggle(q.key),
                       icon: Icon(
                         _layout.isHidden(q.key) ? Icons.visibility_off_outlined : Icons.visibility_outlined,

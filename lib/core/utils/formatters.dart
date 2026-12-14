@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import '../i18n/i18n.dart';
+
 const _frenchMonths = [
   'janvier',
   'février',
@@ -14,6 +16,39 @@ const _frenchMonths = [
   'novembre',
   'décembre',
 ];
+
+const _englishMonths = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const _englishShortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _frenchShortMonths = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
+/// Nom du mois dans la langue de l'app (« décembre » ou « December »).
+String monthName(int month) => (I18n.isEn ? _englishMonths : _frenchMonths)[month - 1];
+
+/// « 3 déc. » ou « Dec 3 ».
+String formatDayMonthShort(DateTime date) =>
+    I18n.isEn ? '${_englishShortMonths[date.month - 1]} ${date.day}' : '${date.day} ${_frenchShortMonths[date.month - 1]}';
+
+/// Heure : « 18 h 05 » ou « 6:05 PM ».
+String formatTime(int hour, int minute) {
+  final mm = minute.toString().padLeft(2, '0');
+  if (!I18n.isEn) return '$hour h $mm';
+  final h12 = hour % 12 == 0 ? 12 : hour % 12;
+  return '$h12:$mm ${hour < 12 ? 'AM' : 'PM'}';
+}
 
 String toRoman(int number) {
   if (number <= 0) return '';
@@ -31,19 +66,21 @@ String toRoman(int number) {
 }
 
 /// « décembre 2026 ».
-String formatFrenchMonthYear(DateTime date) => '${_frenchMonths[date.month - 1]} ${date.year}';
+String formatFrenchMonthYear(DateTime date) => '${monthName(date.month)} ${date.year}';
 
 String formatFrenchDate(DateTime? date) {
   if (date == null) return '';
   final local = date.toLocal();
-  return '${local.day} ${_frenchMonths[local.month - 1]} ${local.year}';
+  return I18n.isEn
+      ? '${monthName(local.month)} ${local.day}, ${local.year}'
+      : '${local.day} ${monthName(local.month)} ${local.year}';
 }
 
 /// Date et heure complètes, à l'heure du téléphone : « 9 décembre 2026 à 11 h 05 ».
 String formatFrenchDateTime(DateTime? date) {
   if (date == null) return '';
   final local = date.toLocal();
-  return '${formatFrenchDate(local)} à ${local.hour} h ${local.minute.toString().padLeft(2, '0')}';
+  return tr('{0} à {1}', [formatFrenchDate(local), formatTime(local.hour, local.minute)]);
 }
 
 /// Date d'une page ou d'un post-it, toujours avec l'heure : « 3 janvier à 18 h 10 »
@@ -51,8 +88,11 @@ String formatFrenchDateTime(DateTime? date) {
 String formatWrittenOn(DateTime? date, {DateTime? now}) {
   if (date == null) return '';
   final local = date.toLocal();
-  final year = local.year == (now ?? DateTime.now()).year ? '' : ' ${local.year}';
-  return '${local.day} ${_frenchMonths[local.month - 1]}$year à ${local.hour} h ${local.minute.toString().padLeft(2, '0')}';
+  final sameYear = local.year == (now ?? DateTime.now()).year;
+  final day = I18n.isEn
+      ? '${monthName(local.month)} ${local.day}${sameYear ? '' : ', ${local.year}'}'
+      : '${local.day} ${monthName(local.month)}${sameYear ? '' : ' ${local.year}'}';
+  return tr('{0} à {1}', [day, formatTime(local.hour, local.minute)]);
 }
 
 int? daysSince(DateTime? date, {DateTime? now}) {
@@ -94,20 +134,22 @@ String relativeFrenchDate(DateTime? date, {DateTime? now}) {
   final d0 = DateTime(today.year, today.month, today.day);
   final d1 = DateTime(local.year, local.month, local.day);
   final days = d0.difference(d1).inDays;
-  if (days <= 0) return 'aujourd\'hui';
-  if (days == 1) return 'hier';
-  if (days < 7) return 'il y a $days jours';
-  if (days < 14) return 'il y a une semaine';
-  if (days < 31) return 'il y a ${days ~/ 7} semaines';
+  if (days <= 0) return tr('aujourd\'hui');
+  if (days == 1) return tr('hier');
+  if (days < 7) return tr('il y a {0} jours', [days]);
+  if (days < 14) return tr('il y a une semaine');
+  if (days < 31) return tr('il y a {0} semaines', [days ~/ 7]);
   return formatFrenchDate(date);
 }
 
 int wordCount(String text) => RegExp(r"[\p{L}\p{N}'’-]+", unicode: true).allMatches(text).length;
 
 /// Temps de lecture à voix basse (environ 200 mots par minute).
-String readingTime(String text) {
+/// Avec [short] : seulement la durée (« 3 min »).
+String readingTime(String text, {bool short = false}) {
   final minutes = (wordCount(text) / 200).ceil();
-  return minutes <= 1 ? '1 min de lecture' : '$minutes min de lecture';
+  final m = minutes <= 1 ? 1 : minutes;
+  return short ? '$m min' : tr('{0} min de lecture', [m]);
 }
 
-String frenchMonthYear(DateTime date) => '${_frenchMonths[date.month - 1]} ${date.year}';
+String frenchMonthYear(DateTime date) => '${monthName(date.month)} ${date.year}';

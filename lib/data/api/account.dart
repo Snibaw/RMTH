@@ -22,14 +22,14 @@ mixin _AccountApi on _ApiCore {
     final ok = await _guard(() => _db.rpc('email_allowed', params: {'p_email': _clean(email)}));
     if (ok != true) {
       throw ApiException.rejected(
-          userMessage: 'Cette adresse n\'est pas acceptée. Utilise ton adresse e-mail habituelle (pas d\'adresse jetable).');
+          userMessage: tr('Cette adresse n\'est pas acceptée. Utilise ton adresse e-mail habituelle (pas d\'adresse jetable).'));
     }
   }
 
-  static const _useGoogle =
-      'Cette adresse est reliée à un compte Google : connecte-toi avec le bouton « Continuer avec Google ».';
-  static const _usePassword =
-      'Cette adresse a un compte avec mot de passe : connecte-toi avec ton e-mail et ton mot de passe.';
+  static String get _useGoogle =>
+      tr('Cette adresse est reliée à un compte Google : connecte-toi avec le bouton « Continuer avec Google ».');
+  static String get _usePassword =>
+      tr('Cette adresse a un compte avec mot de passe : connecte-toi avec ton e-mail et ton mot de passe.');
 
   /// Une adresse = un seul mode de connexion : 'google', 'email' ou null (pas de compte).
   Future<String?> _loginKind(String email) async {
@@ -165,7 +165,7 @@ mixin _AccountApi on _ApiCore {
   Future<String> _googleIdToken(String webClientId) async {
     if (webClientId.isEmpty) {
       throw ApiException.rejected(
-        userMessage: 'La connexion Google n\'est pas encore configurée. Réessaie après la prochaine mise à jour.',
+        userMessage: tr('La connexion Google n\'est pas encore configurée. Réessaie après la prochaine mise à jour.'),
       );
     }
     final google = GoogleSignIn.instance;
@@ -176,12 +176,12 @@ mixin _AccountApi on _ApiCore {
       }
       final account = await google.authenticate();
       final token = account.authentication.idToken;
-      if (token == null) throw ApiException.rejected(userMessage: 'Google n\'a pas renvoyé d\'identité.');
+      if (token == null) throw ApiException.rejected(userMessage: tr('Google n\'a pas renvoyé d\'identité.'));
       return token;
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) throw const ApiException.cancelled();
       throw ApiException.rejected(
-          userMessage: 'La connexion Google n\'a pas abouti.', details: '${e.code} ${e.description}');
+          userMessage: tr('La connexion Google n\'a pas abouti.'), details: '${e.code} ${e.description}');
     }
   }
 

@@ -12,6 +12,7 @@ import '../../state/providers.dart';
 import '../widgets/book_dialogs.dart';
 import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
+import '../../core/i18n/i18n.dart';
 
 final _reportsProvider = FutureProvider.autoDispose<List<AdminReport>>((ref) => ref.watch(apiProvider).adminReports());
 final _crashesProvider = FutureProvider.autoDispose<List<CrashReport>>((ref) => ref.watch(apiProvider).adminCrashes());
@@ -36,10 +37,11 @@ enum AdminSection {
   feedback('messages', 'Idées et soucis', Icons.mail_outline_rounded),
   technical('technique', 'Technique', Icons.build_outlined);
 
-  const AdminSection(this.slug, this.title, this.icon);
+  const AdminSection(this.slug, this._title, this.icon);
 
   final String slug;
-  final String title;
+  final String _title;
+  String get title => tr(_title);
   final IconData icon;
 
   static AdminSection? fromSlug(String? slug) {
@@ -50,8 +52,8 @@ enum AdminSection {
   }
 }
 
-const _notAdmin = Scaffold(
-    body: BookPage(backLabel: 'Administration', children: [EmptyNote('Cette page est réservée à l\'administrateur.')]));
+Widget get _notAdmin => Scaffold(
+    body: BookPage(backLabel: tr('Administration'), children: [EmptyNote(tr('Cette page est réservée à l\'administrateur.'))]));
 
 void _refreshAll(WidgetRef ref) {
   ref.invalidate(_reportsProvider);
@@ -89,18 +91,18 @@ class AdminScreen extends ConsumerWidget {
 
     String subtitle(AdminSection s) => switch (s) {
           AdminSection.reports =>
-            openReports == 0 ? 'Rien à traiter' : '${pluralize(openReports, 'signalement')} à traiter',
+            openReports == 0 ? tr('Rien à traiter') : tr('{0} à traiter', [pluralize(openReports, 'signalement')]),
           AdminSection.questions =>
-            '${pluralize(pending, 'proposition')} en attente · ${pluralize(queue, 'question')} dans la file',
+            tr('{0} en attente · {1} dans la file', [pluralize(pending, 'proposition'), pluralize(queue, 'question')]),
           AdminSection.accounts =>
             '${pluralize(alerts.length, 'alerte')} · ${pluralize(banned.length, 'compte banni', 'comptes bannis')}',
           AdminSection.leaderboard => week.isEmpty
-              ? 'Top 10 de tous les temps et de la semaine'
-              : 'En tête cette semaine : ${week.first.who} (${week.first.answers})',
-          AdminSection.feedback => feedback.isEmpty ? 'Aucun message' : pluralize(feedback.length, 'message'),
+              ? tr('Top 10 de tous les temps et de la semaine')
+              : tr('En tête cette semaine : {0} ({1})', [week.first.who, week.first.answers]),
+          AdminSection.feedback => feedback.isEmpty ? tr('Aucun message') : pluralize(feedback.length, 'message'),
           AdminSection.technical => stats == null
-              ? 'Stockage, plantages, journal'
-              : '${(stats.usedShare * 100).toStringAsFixed(0)} % du stockage · ${pluralize(crashes.length, 'plantage')}',
+              ? tr('Stockage, plantages, journal')
+              : tr('{0} % du stockage · {1}', [(stats.usedShare * 100).toStringAsFixed(0), pluralize(crashes.length, 'plantage')]),
         };
 
     int badge(AdminSection s) => switch (s) {
@@ -115,7 +117,7 @@ class AdminScreen extends ConsumerWidget {
 
     return Scaffold(
       body: BookPage(
-        backLabel: 'Administration',
+        backLabel: tr('Administration'),
         onRefresh: () async => _refreshAll(ref),
         children: [
           for (final s in AdminSection.values)
@@ -223,13 +225,13 @@ class AdminSectionScreen extends ConsumerWidget {
     final handled = reports.valueOrNull?.where((r) => !r.isOpen).toList() ?? const <AdminReport>[];
     Future<void> refresh() async => _refreshAll(ref);
     return [
-      const OrnamentDivider(label: 'À traiter', padding: EdgeInsets.only(top: 6, bottom: 10)),
+      OrnamentDivider(label: tr('À traiter'), padding: EdgeInsets.only(top: 6, bottom: 10)),
       if (reports.isLoading && !reports.hasValue) const PseudoTextLoader(lines: 4),
       if (reports.hasError) EmptyNote(describeErrorText(reports.error)),
-      if (reports.hasValue && open.isEmpty) const EmptyNote('Aucun signalement en attente.'),
+      if (reports.hasValue && open.isEmpty) EmptyNote(tr('Aucun signalement en attente.')),
       for (final r in open) _ReportCard(report: r, onDone: refresh),
       if (handled.isNotEmpty) ...[
-        const OrnamentDivider(label: 'Déjà traités', padding: EdgeInsets.only(top: 22, bottom: 10)),
+        OrnamentDivider(label: tr('Déjà traités'), padding: EdgeInsets.only(top: 22, bottom: 10)),
         for (final r in handled.take(20)) _ReportCard(report: r, onDone: refresh),
       ],
     ];
@@ -244,30 +246,59 @@ class AdminSectionScreen extends ConsumerWidget {
     final published =
         suggestions.valueOrNull?.where((s) => s.status == 'published').toList() ?? const <QuestionSuggestion>[];
 
+    /// Accepter, ou modifier une question déjà dans la file : les deux versions, française et
+    /// anglaise. Celle qui manque est traduite automatiquement, à relire avant d'enregistrer.
     Future<void> decide(QuestionSuggestion s, {required bool accept}) async {
       String? text;
+      String? textEn;
       if (accept) {
+        final api = ref.read(apiProvider);
+        var fr = s.lang == 'en' && s.textEn.isEmpty ? '' : s.text;
+        var en = s.lang == 'en' && s.textEn.isEmpty ? s.text : s.textEn;
+        var note = '';
+        if (fr.isEmpty || en.isEmpty) {
+          final translated = fr.isEmpty
+              ? await api.translateText(en, from: 'en', to: 'fr')
+              : await api.translateText(fr, from: 'fr', to: 'en');
+          if (!context.mounted) return;
+          if (translated == null) {
+            note = tr('\n\nTraduction automatique indisponible : écris l\'autre version toi-même.');
+          } else if (fr.isEmpty) {
+            fr = translated;
+          } else {
+            en = translated;
+          }
+        }
+        final editing = s.status == 'accepted';
         final values = await showBookTextInput(
           context,
-          title: 'Accepter cette question',
-          message: 'Corrige-la si besoin : elle rejoindra la file des questions de la semaine.',
-          fields: [BookField(label: 'Question', initialValue: s.text)],
-          confirmLabel: 'Accepter',
+          title: editing ? tr('Modifier cette question') : tr('Accepter cette question'),
+          message: (editing
+                  ? tr('Elle garde sa place dans la file. Relis bien la version traduite automatiquement.')
+                  : tr('Corrige-la si besoin : elle rejoindra la file des questions de la semaine. Relis bien la version traduite automatiquement.')) +
+              note,
+          fields: [
+            BookField(label: tr('Question en français'), initialValue: fr, multiline: true),
+            BookField(label: tr('Question en anglais'), initialValue: en, multiline: true, optional: true),
+          ],
+          confirmLabel: editing ? tr('Enregistrer') : tr('Accepter'),
         );
         if (values == null) return;
-        text = values.first.trim();
+        text = values[0].trim();
+        textEn = values[1].trim();
       }
       await runBookAction(() async {
-        await ref.read(apiProvider).adminDecideSuggestion(s.id, accept: accept, text: text);
+        await ref.read(apiProvider).adminDecideSuggestion(s.id, accept: accept, text: text, textEn: textEn);
         ref.invalidate(_suggestionsProvider);
-        return accept ? 'Ajoutée à la file.' : (s.status == 'accepted' ? 'Retirée de la file.' : 'Question refusée.');
+        if (accept && s.status == 'accepted') return tr('Question modifiée.');
+        return accept ? tr('Ajoutée à la file.') : (s.status == 'accepted' ? tr('Retirée de la file.') : tr('Question refusée.'));
       });
     }
 
     return [
-      const OrnamentDivider(label: 'Questions proposées', padding: EdgeInsets.only(top: 6, bottom: 10)),
+      OrnamentDivider(label: tr('Questions proposées'), padding: EdgeInsets.only(top: 6, bottom: 10)),
       if (suggestions.hasError) EmptyNote(describeErrorText(suggestions.error)),
-      if (suggestions.hasValue && pending.isEmpty) const EmptyNote('Aucune question en attente.'),
+      if (suggestions.hasValue && pending.isEmpty) EmptyNote(tr('Aucune question en attente.')),
       for (final s in pending)
         _SuggestionTile(
           suggestion: s,
@@ -275,14 +306,19 @@ class AdminSectionScreen extends ConsumerWidget {
           onRefuse: () => decide(s, accept: false),
         ),
       OrnamentDivider(
-        label: 'File des questions de la semaine (${queue.length})',
+        label: tr('File des questions de la semaine ({0})', [queue.length]),
         padding: const EdgeInsets.only(top: 22, bottom: 10),
       ),
       if (suggestions.hasValue && queue.isEmpty)
-        const EmptyNote('File vide : chaque lundi, une question existante sera tirée au hasard.'),
-      for (final s in queue) _SuggestionTile(suggestion: s, onRefuse: () => decide(s, accept: false)),
+        EmptyNote(tr('File vide : chaque lundi, une question existante sera tirée au hasard.')),
+      for (final s in queue)
+        _SuggestionTile(
+          suggestion: s,
+          onEdit: () => decide(s, accept: true),
+          onRefuse: () => decide(s, accept: false),
+        ),
       if (published.isNotEmpty) ...[
-        const OrnamentDivider(label: 'Déjà publiées', padding: EdgeInsets.only(top: 22, bottom: 10)),
+        OrnamentDivider(label: tr('Déjà publiées'), padding: EdgeInsets.only(top: 22, bottom: 10)),
         for (final s in published.take(10)) _SuggestionTile(suggestion: s),
       ],
     ];
@@ -296,19 +332,18 @@ class AdminSectionScreen extends ConsumerWidget {
     Future<void> ban() async {
       final values = await showBookTextInput(
         context,
-        title: 'Bannir un compte',
-        message: 'Son e-mail (celui de son compte Google) ou son code lecteur. Il n\'aura plus accès à rien '
-            'dans l\'app ni sur le site, jusqu\'à ce que tu le débannisses.',
-        fields: const [BookField(label: 'E-mail ou code lecteur', hint: 'Ex. prenom@gmail.com ou K7PM3Q')],
-        confirmLabel: 'Bannir',
+        title: tr('Bannir un compte'),
+        message: tr('Son e-mail (celui de son compte Google) ou son code lecteur. Il n\'aura plus accès à rien dans l\'app ni sur le site, jusqu\'à ce que tu le débannisses.'),
+        fields: [BookField(label: tr('E-mail ou code lecteur'), hint: tr('Ex. prenom@gmail.com ou K7PM3Q'))],
+        confirmLabel: tr('Bannir'),
       );
       final target = values?.first.trim() ?? '';
       if (target.isEmpty || !context.mounted) return;
       final sure = await showBookConfirm(
         context,
-        title: 'Bannir « $target » ?',
-        message: 'Le compte ne pourra plus rien lire ni écrire.',
-        confirmLabel: 'Bannir',
+        title: tr('Bannir « {0} » ?', [target]),
+        message: tr('Le compte ne pourra plus rien lire ni écrire.'),
+        confirmLabel: tr('Bannir'),
         destructive: true,
       );
       if (!sure) return;
@@ -322,34 +357,34 @@ class AdminSectionScreen extends ConsumerWidget {
 
     return [
       if (alerts.isNotEmpty) ...[
-        const OrnamentDivider(label: 'Alertes de sécurité', padding: EdgeInsets.only(top: 6, bottom: 10)),
+        OrnamentDivider(label: tr('Alertes de sécurité'), padding: EdgeInsets.only(top: 6, bottom: 10)),
         for (final alert in alerts.take(20))
           _AlertTile(
             alert: alert,
             onUnblock: () => runBookAction(() async {
               await ref.read(apiProvider).adminUnblock(alert.userId);
               ref.invalidate(_alertsProvider);
-              return 'Compte débloqué.';
+              return tr('Compte débloqué.');
             }),
           ),
       ],
-      OrnamentDivider(label: 'Comptes bannis', padding: EdgeInsets.only(top: alerts.isEmpty ? 6 : 22, bottom: 10)),
+      OrnamentDivider(label: tr('Comptes bannis'), padding: EdgeInsets.only(top: alerts.isEmpty ? 6 : 22, bottom: 10)),
       if (banned.hasError) EmptyNote(describeErrorText(banned.error)),
-      if (banned.hasValue && banned.value!.isEmpty) const EmptyNote('Aucun compte banni.'),
+      if (banned.hasValue && banned.value!.isEmpty) EmptyNote(tr('Aucun compte banni.')),
       for (final b in banned.valueOrNull ?? const <BannedAccount>[])
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.block_rounded, color: BookColors.seal),
           title: Text(b.label, style: BookText.body(size: 15.5)),
-          subtitle: Text('Depuis le ${formatFrenchDateTime(b.createdAt)}', style: BookText.caption(size: 13)),
+          subtitle: Text(tr('Depuis le {0}', [formatFrenchDateTime(b.createdAt)]), style: BookText.caption(size: 13)),
           trailing: TextButton(
             onPressed: () => runBookAction(() async {
               await ref.read(apiProvider).adminUnban(b.id);
               ref.invalidate(_bannedProvider);
               ref.invalidate(_leaderboardProvider);
-              return 'Compte débanni.';
+              return tr('Compte débanni.');
             }),
-            child: const Text('Débannir'),
+            child: Text(tr('Débannir')),
           ),
         ),
       Align(
@@ -358,11 +393,11 @@ class AdminSectionScreen extends ConsumerWidget {
           onPressed: ban,
           style: OutlinedButton.styleFrom(foregroundColor: BookColors.seal),
           icon: const Icon(Icons.block_rounded, size: 18),
-          label: const Text('Bannir un compte'),
+          label: Text(tr('Bannir un compte')),
         ),
       ),
       if (usage.isNotEmpty) ...[
-        const OrnamentDivider(label: 'Place par compte', padding: EdgeInsets.only(top: 22, bottom: 10)),
+        OrnamentDivider(label: tr('Place par compte'), padding: EdgeInsets.only(top: 22, bottom: 10)),
         for (final u in usage)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -371,7 +406,7 @@ class AdminSectionScreen extends ConsumerWidget {
                 Expanded(child: Text(u.who, style: BookText.body(size: 15))),
                 Text(
                   u.unlimited
-                      ? '${MediaSpace.mb(u.usedBytes)} · sans limite'
+                      ? tr('{0} · sans limite', [MediaSpace.mb(u.usedBytes)])
                       : '${MediaSpace.mb(u.usedBytes)} / ${MediaSpace.mb(u.limitBytes)}',
                   style: BookText.body(
                       size: 15, color: !u.unlimited && u.usedBytes >= u.limitBytes ? BookColors.seal : BookColors.ink),
@@ -388,14 +423,14 @@ class AdminSectionScreen extends ConsumerWidget {
     return [
       if (feedback.isLoading && !feedback.hasValue) const PseudoTextLoader(lines: 4),
       if (feedback.hasError) EmptyNote(describeErrorText(feedback.error)),
-      if (feedback.hasValue && feedback.value!.isEmpty) const EmptyNote('Aucun message reçu.'),
+      if (feedback.hasValue && feedback.value!.isEmpty) EmptyNote(tr('Aucun message reçu.')),
       for (final f in feedback.valueOrNull ?? const <FeedbackMessage>[])
         _FeedbackTile(
           message: f,
           onDelete: () => runBookAction(() async {
             await ref.read(apiProvider).deleteFeedback(f.id);
             ref.invalidate(_feedbackProvider);
-            return 'Message effacé.';
+            return tr('Message effacé.');
           }),
         ),
     ];
@@ -406,8 +441,8 @@ class AdminSectionScreen extends ConsumerWidget {
     final crashes = ref.watch(_crashesProvider);
     return [
       if (stats != null) _StorageCard(stats: stats),
-      const OrnamentDivider(label: 'Plantages', padding: EdgeInsets.only(top: 22, bottom: 10)),
-      if (crashes.hasValue && crashes.value!.isEmpty) const EmptyNote('Aucun plantage remonté.'),
+      OrnamentDivider(label: tr('Plantages'), padding: EdgeInsets.only(top: 22, bottom: 10)),
+      if (crashes.hasValue && crashes.value!.isEmpty) EmptyNote(tr('Aucun plantage remonté.')),
       for (final c in crashes.valueOrNull ?? const <CrashReport>[]) _CrashTile(crash: c),
       if ((crashes.valueOrNull ?? const []).isNotEmpty)
         Align(
@@ -416,9 +451,9 @@ class AdminSectionScreen extends ConsumerWidget {
             onPressed: () async {
               final ok = await showBookConfirm(
                 context,
-                title: 'Vider les plantages ?',
-                message: 'La liste des plantages remontés sera effacée.',
-                confirmLabel: 'Vider',
+                title: tr('Vider les plantages ?'),
+                message: tr('La liste des plantages remontés sera effacée.'),
+                confirmLabel: tr('Vider'),
                 destructive: true,
               );
               if (!ok) return;
@@ -426,15 +461,15 @@ class AdminSectionScreen extends ConsumerWidget {
                 await ref.read(apiProvider).clearCrashes();
                 ref.invalidate(_crashesProvider);
                 ref.invalidate(_statsProvider);
-                return 'Liste vidée.';
+                return tr('Liste vidée.');
               });
             },
             icon: const Icon(Icons.cleaning_services_outlined, size: 18),
-            label: const Text('Vider la liste'),
+            label: Text(tr('Vider la liste')),
           ),
         ),
-      const OrnamentDivider(label: 'Journal de ce téléphone', padding: EdgeInsets.only(top: 22, bottom: 10)),
-      if (AppLog.entries.isEmpty) const EmptyNote('Aucune erreur depuis l\'ouverture de l\'app.'),
+      OrnamentDivider(label: tr('Journal de ce téléphone'), padding: EdgeInsets.only(top: 22, bottom: 10)),
+      if (AppLog.entries.isEmpty) EmptyNote(tr('Aucune erreur depuis l\'ouverture de l\'app.')),
       for (final e in AppLog.entries.take(30))
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -467,9 +502,9 @@ class _LeaderboardState extends ConsumerState<_Leaderboard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('De tous les temps')),
-            ButtonSegment(value: true, label: Text('Cette semaine')),
+          segments: [
+            ButtonSegment(value: false, label: Text(tr('De tous les temps'))),
+            ButtonSegment(value: true, label: Text(tr('Cette semaine'))),
           ],
           selected: {_week},
           showSelectedIcon: false,
@@ -478,15 +513,15 @@ class _LeaderboardState extends ConsumerState<_Leaderboard> {
         const SizedBox(height: 8),
         Text(
           _week
-              ? 'Réponses écrites depuis lundi 0 h (heure de Paris).'
-              : 'Toutes les réponses écrites. Les comptes démo et bannis ne comptent pas.',
+              ? tr('Réponses écrites depuis lundi 0 h (heure de Paris).')
+              : tr('Toutes les réponses écrites. Les comptes démo et bannis ne comptent pas.'),
           style: BookText.caption(size: 13),
         ),
         const SizedBox(height: 14),
         if (board.isLoading && !board.hasValue) const PseudoTextLoader(lines: 5),
         if (board.hasError) EmptyNote(describeErrorText(board.error)),
         if (board.hasValue && entries.isEmpty)
-          EmptyNote(_week ? 'Personne n\'a encore écrit cette semaine.' : 'Aucune réponse pour l\'instant.'),
+          EmptyNote(_week ? tr('Personne n\'a encore écrit cette semaine.') : tr('Aucune réponse pour l\'instant.')),
         for (var i = 0; i < entries.length; i++) _LeaderRow(rank: i + 1, entry: entries[i]),
       ],
     );
@@ -521,7 +556,7 @@ class _LeaderRow extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(child: Text(entry.who, style: BookText.body(size: 16))),
-          Text(pluralize(entry.answers, 'réponse'), style: BookText.body(size: 15, color: BookColors.inkSoft)),
+          Text(pluralize(entry.answers, tr('réponse')), style: BookText.body(size: 15, color: BookColors.inkSoft)),
         ],
       ),
     );
@@ -529,7 +564,7 @@ class _LeaderRow extends StatelessWidget {
 }
 
 String describeErrorText(Object? error) =>
-    error == null ? '' : 'Impossible de charger la liste. Tire la page pour réessayer.';
+    error == null ? '' : tr('Impossible de charger la liste. Tire la page pour réessayer.');
 
 class _StorageCard extends StatelessWidget {
   const _StorageCard({required this.stats});
@@ -555,7 +590,7 @@ class _StorageCard extends StatelessWidget {
             children: [
               Icon(Icons.cloud_outlined, color: BookColors.deepen(color, 0.2)),
               const SizedBox(width: 8),
-              Expanded(child: Text('Photos et voix sur le serveur', style: BookText.heading(size: 18))),
+              Expanded(child: Text(tr('Photos et voix sur le serveur'), style: BookText.heading(size: 18))),
             ],
           ),
           const SizedBox(height: 10),
@@ -565,26 +600,26 @@ class _StorageCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '${MediaSpace.mb(stats.usedBytes)} sur 1 024 Mo (${(stats.usedShare * 100).toStringAsFixed(1)} %) · ${pluralize(stats.files, 'fichier')}',
+            tr('{0} sur 1 024 Mo ({1} %) · {2}', [MediaSpace.mb(stats.usedBytes), (stats.usedShare * 100).toStringAsFixed(1), pluralize(stats.files, 'fichier')]),
             style: BookText.body(size: 15),
           ),
           if (alert)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'Attention : plus de 80 % de l\'offre gratuite est utilisée.',
+                tr('Attention : plus de 80 % de l\'offre gratuite est utilisée.'),
                 style: BookText.body(size: 14.5, color: BookColors.seal).copyWith(fontWeight: FontWeight.w600),
               ),
             ),
           const SizedBox(height: 6),
           if (stats.dbBytes > 0)
             Text(
-              'Base de données : ${MediaSpace.mb(stats.dbBytes)} sur 500 Mo',
+              tr('Base de données : {0} sur 500 Mo', [MediaSpace.mb(stats.dbBytes)]),
               style: BookText.body(
                   size: 14.5, color: stats.dbBytes >= AdminStats.freeDbBytes * 0.8 ? BookColors.seal : BookColors.ink),
             ),
           Text(
-            '${pluralize(stats.openReports, 'signalement')} à traiter · ${pluralize(stats.crashesThisWeek, 'plantage')} cette semaine',
+            tr('{0} à traiter · {1} cette semaine', [pluralize(stats.openReports, 'signalement'), pluralize(stats.crashesThisWeek, 'plantage')]),
             style: BookText.caption(size: 13.5),
           ),
         ],
@@ -603,7 +638,7 @@ class _ReportCard extends ConsumerWidget {
     final ok = await runBookAction(() async {
       await ref.read(apiProvider).handleReport(report.id, remove: remove);
       ref.invalidate(socialProvider);
-      return remove ? 'Le mot a été retiré.' : 'Signalement ignoré.';
+      return remove ? tr('Le mot a été retiré.') : tr('Signalement ignoré.');
     });
     if (ok) await onDone();
   }
@@ -611,8 +646,8 @@ class _ReportCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status = switch (report.status) {
-      'removed' => 'Mot retiré',
-      'ignored' => 'Ignoré',
+      'removed' => tr('Mot retiré'),
+      'ignored' => tr('Ignoré'),
       _ => null,
     };
     return Container(
@@ -627,14 +662,14 @@ class _ReportCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            report.text.isEmpty ? '(mot déjà effacé)' : '« ${report.text} »',
+            report.text.isEmpty ? tr('(mot déjà effacé)') : '« ${report.text} »',
             style: BookText.hand(size: 21, color: BookColors.ink),
           ),
           const SizedBox(height: 6),
           Text(
             [
-              if (report.author.isNotEmpty) 'Écrit par ${report.author}',
-              if (report.reporter.isNotEmpty) 'signalé par ${report.reporter}',
+              if (report.author.isNotEmpty) tr('Écrit par {0}', [report.author]),
+              if (report.reporter.isNotEmpty) tr('signalé par {0}', [report.reporter]),
               formatFrenchDateTime(report.createdAt),
             ].join(' · '),
             style: BookText.caption(size: 13.5),
@@ -642,7 +677,7 @@ class _ReportCard extends ConsumerWidget {
           if (report.reason.trim().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('Raison : ${report.reason}', style: BookText.body(size: 14.5, color: BookColors.inkSoft)),
+              child: Text(tr('Raison : {0}', [report.reason]), style: BookText.body(size: 14.5, color: BookColors.inkSoft)),
             ),
           if (status != null)
             Padding(
@@ -653,13 +688,13 @@ class _ReportCard extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton(onPressed: () => _handle(ref, remove: false), child: const Text('Ignorer')),
+                TextButton(onPressed: () => _handle(ref, remove: false), child: Text(tr('Ignorer'))),
                 const SizedBox(width: 6),
                 FilledButton.icon(
                   onPressed: report.commentId == null ? null : () => _handle(ref, remove: true),
                   style: FilledButton.styleFrom(backgroundColor: BookColors.seal),
                   icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: const Text('Retirer le mot'),
+                  label: Text(tr('Retirer le mot')),
                 ),
               ],
             ),
@@ -682,7 +717,7 @@ class _CrashTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         onLongPress: () async {
           await Clipboard.setData(ClipboardData(text: '${crash.error}\n${crash.stack}'));
-          showBookToast('Plantage copié.');
+          showBookToast(tr('Plantage copié.'));
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
@@ -691,7 +726,7 @@ class _CrashTile extends StatelessWidget {
             children: [
               Text(crash.error, maxLines: 3, overflow: TextOverflow.ellipsis, style: BookText.body(size: 14.5)),
               Text(
-                '${formatFrenchDateTime(crash.createdAt)} · version ${crash.appVersion} · ${crash.device}',
+                tr('{0} · version {1} · {2}', [formatFrenchDateTime(crash.createdAt), crash.appVersion, crash.device]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: BookText.caption(size: 12.5),
@@ -729,12 +764,12 @@ class _AlertTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             alert.isMediaQuota
-                ? '${alert.hits} Mo de photos et de voix en une journée · $when'
-                : '${alert.hits} ${alert.actionLabel} d\'un coup · $when',
+                ? tr('{0} Mo de photos et de voix en une journée · {1}', [alert.hits, when])
+                : tr('{0} {1} d\'un coup · {2}', [alert.hits, alert.actionLabel, when]),
             style: BookText.caption(size: 14),
           ),
           Text(
-            alert.isBlocked ? 'Compte suspendu (lecture seule) pour 24 heures.' : 'Plus suspendu.',
+            alert.isBlocked ? tr('Compte suspendu (lecture seule) pour 24 heures.') : tr('Plus suspendu.'),
             style: BookText.caption(size: 13.5, color: alert.isBlocked ? BookColors.seal : BookColors.inkFaint),
           ),
           if (alert.isBlocked)
@@ -743,7 +778,7 @@ class _AlertTile extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: onUnblock,
                 icon: const Icon(Icons.lock_open_rounded, size: 18),
-                label: const Text('Débloquer'),
+                label: Text(tr('Débloquer')),
               ),
             ),
         ],
@@ -762,7 +797,7 @@ class _FeedbackTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final when = message.createdAt == null ? '' : formatFrenchDateTime(message.createdAt);
     final details = [
-      if (message.appVersion.isNotEmpty) 'version ${message.appVersion}',
+      if (message.appVersion.isNotEmpty) tr('version {0}', [message.appVersion]),
       if (message.device.isNotEmpty) message.device,
     ].join(' · ');
     return Container(
@@ -792,7 +827,7 @@ class _FeedbackTile extends StatelessWidget {
             child: TextButton.icon(
               onPressed: onDelete,
               icon: const Icon(Icons.done_rounded, size: 18),
-              label: const Text('Lu, effacer'),
+              label: Text(tr('Lu, effacer')),
             ),
           ),
         ],
@@ -803,10 +838,11 @@ class _FeedbackTile extends StatelessWidget {
 
 /// Une question proposée : en attente (Accepter / Refuser), dans la file (Retirer) ou publiée.
 class _SuggestionTile extends StatelessWidget {
-  const _SuggestionTile({required this.suggestion, this.onAccept, this.onRefuse});
+  const _SuggestionTile({required this.suggestion, this.onAccept, this.onEdit, this.onRefuse});
 
   final QuestionSuggestion suggestion;
   final VoidCallback? onAccept;
+  final VoidCallback? onEdit;
   final VoidCallback? onRefuse;
 
   @override
@@ -827,9 +863,16 @@ class _SuggestionTile extends StatelessWidget {
             s.queueRank == null ? s.text : '${s.queueRank}. ${s.text}',
             style: BookText.hand(size: 21, color: BookColors.ink),
           ),
+          if (s.textEn.isNotEmpty && s.textEn != s.text) ...[
+            const SizedBox(height: 2),
+            Text('EN · ${s.textEn}', style: BookText.body(size: 14, color: BookColors.inkSoft)),
+          ] else if (s.lang == 'en') ...[
+            const SizedBox(height: 2),
+            Text(tr('Proposée en anglais'), style: BookText.caption(size: 13)),
+          ],
           const SizedBox(height: 4),
-          Text('Proposée par ${s.who} · ${formatFrenchDateTime(s.createdAt)}', style: BookText.caption(size: 13)),
-          if (onAccept != null || onRefuse != null)
+          Text(tr('Proposée par {0} · {1}', [s.who, formatFrenchDateTime(s.createdAt)]), style: BookText.caption(size: 13)),
+          if (onAccept != null || onEdit != null || onRefuse != null)
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -837,11 +880,15 @@ class _SuggestionTile extends StatelessWidget {
                   TextButton(
                     onPressed: onRefuse,
                     style: TextButton.styleFrom(foregroundColor: BookColors.seal),
-                    child: Text(onAccept == null ? 'Retirer de la file' : 'Refuser'),
+                    child: Text(onAccept == null ? tr('Retirer de la file') : tr('Refuser')),
                   ),
+                if (onEdit != null) ...[
+                  const SizedBox(width: 6),
+                  OutlinedButton(onPressed: onEdit, child: Text(tr('Modifier'))),
+                ],
                 if (onAccept != null) ...[
                   const SizedBox(width: 6),
-                  FilledButton(onPressed: onAccept, child: const Text('Accepter')),
+                  FilledButton(onPressed: onAccept, child: Text(tr('Accepter'))),
                 ],
               ],
             ),

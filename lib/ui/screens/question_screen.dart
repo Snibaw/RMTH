@@ -21,6 +21,7 @@ import '../widgets/page_social.dart';
 import '../widgets/page_swipe.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
+import '../../core/i18n/i18n.dart';
 
 part 'question_screen/answer_block.dart';
 
@@ -33,11 +34,11 @@ class QuestionScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return AsyncBook<Library>(
       value: ref.watch(libraryProvider),
-      backLabel: 'Retour',
+      backLabel: tr('Retour'),
       builder: (library) {
         final question = library.question(questionId);
         if (question == null) {
-          return const BookPage(backLabel: 'Retour', children: [EmptyNote('Cette page est introuvable.')]);
+          return BookPage(backLabel: tr('Retour'), children: [EmptyNote(tr('Cette page est introuvable.'))]);
         }
         return _QuestionContent(question: question, library: library);
       },
@@ -108,7 +109,7 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
     final children = <Widget>[
         Row(
           children: [
-            Expanded(child: ChapterLabel(chapter, suffix: 'PAGE $page', color: color)),
+            Expanded(child: ChapterLabel(chapter, suffix: tr('PAGE {0}', [page]), color: color)),
             // « Pas concerné » : questions du catalogue, dans son propre livre, page pas encore écrite.
             if (question.id > 0 &&
                 !library.me.isManaged &&
@@ -130,27 +131,27 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
                 Expanded(
                   child: Text(
                     question.isFamilyQuestion
-                        ? 'Question de ${library.person(question.askerId!).displayName} à ${library.familiesLabel(question)}'
-                        : 'Une question que ${library.person(question.targetId ?? question.askerId!).displayName} s\'est posée',
+                        ? tr('Question de {0} à {1}', [library.person(question.askerId!).displayName, library.familiesLabel(question)])
+                        : tr('Une question que {0} s\'est posée', [library.person(question.targetId ?? question.askerId!).displayName]),
                     style: BookText.caption(size: 14),
                   ),
                 ),
                 if (question.askerId == library.me.id || (!question.isFamilyQuestion && question.targetId == library.me.id))
                   IconButton(
-                    tooltip: 'Retirer cette question',
+                    tooltip: tr('Retirer cette question'),
                     icon: const Icon(Icons.delete_outline_rounded, size: 20, color: BookColors.inkFaint),
                     onPressed: () async {
                       final ok = await showBookConfirm(
                         context,
-                        title: 'Retirer cette question ?',
-                        message: 'La question et ses réponses disparaîtront du livre.',
-                        confirmLabel: 'Retirer',
+                        title: tr('Retirer cette question ?'),
+                        message: tr('La question et ses réponses disparaîtront du livre.'),
+                        confirmLabel: tr('Retirer'),
                         destructive: true,
                       );
                       if (!ok) return;
                       final done = await runBookAction(() async {
                         await ref.read(bookActionsProvider).deleteCustomQuestion(question.customId);
-                        return 'Question retirée.';
+                        return tr('Question retirée.');
                       });
                       if (done && context.mounted) context.pop();
                     },
@@ -166,7 +167,7 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  authors.length == 1 ? '1 plume a écrit cette page' : '${authors.length} plumes ont écrit cette page',
+                  authors.length == 1 ? tr('1 plume a écrit cette page') : tr('{0} plumes ont écrit cette page', [authors.length]),
                   style: BookText.caption(),
                 ),
               ),
@@ -183,7 +184,7 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
     // Sur une tablette en paysage : double page, la question et ma page à gauche, la famille à droite.
     final family = <Widget>[
         if (library.othersAnswersFor(question.id).isNotEmpty) ...[
-          const OrnamentDivider(label: 'La famille raconte', padding: EdgeInsets.only(top: 34, bottom: 14)),
+          OrnamentDivider(label: tr('La famille raconte'), padding: EdgeInsets.only(top: 34, bottom: 14)),
           if (library.families.length > 1)
             Padding(
               padding: const EdgeInsets.only(bottom: 18),
@@ -191,19 +192,19 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  _FilterChip(label: 'Toutes les familles', selected: _familyFilter == null, onTap: () => setState(() => _familyFilter = null)),
+                  _FilterChip(label: tr('Toutes les familles'), selected: _familyFilter == null, onTap: () => setState(() => _familyFilter = null)),
                   for (final f in library.families)
                     _FilterChip(label: f.name, selected: _familyFilter == f.id, onTap: () => setState(() => _familyFilter = f.id)),
                 ],
               ),
             ),
-          if (others.isEmpty) const EmptyNote('Personne de cette famille n\'a encore écrit cette page.'),
+          if (others.isEmpty) EmptyNote(tr('Personne de cette famille n\'a encore écrit cette page.')),
           for (final answer in others)
             _AnswerBlock(answer: answer, library: library, color: color, mine: false),
         ] else
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 18),
-            child: EmptyNote('Personne d\'autre n\'a encore écrit cette page.'),
+            child: EmptyNote(tr('Personne d\'autre n\'a encore écrit cette page.')),
           ),
         PageFooter(page),
     ];
@@ -219,7 +220,7 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
               children: [
                 Expanded(
                   child: BookPage(
-                    backLabel: category?.title ?? 'Retour',
+                    backLabel: category?.title ?? tr('Retour'),
                     tint: category?.pageColor,
                     onRefresh: () => refreshBook(ref),
                     children: children,
@@ -252,7 +253,7 @@ class _QuestionContentState extends ConsumerState<_QuestionContent> {
       );
     } else {
       content = BookPage(
-        backLabel: category?.title ?? 'Retour',
+        backLabel: category?.title ?? tr('Retour'),
         tint: category?.pageColor,
         onRefresh: () => refreshBook(ref),
         bottom: turner,

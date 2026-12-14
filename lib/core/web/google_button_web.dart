@@ -5,6 +5,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:google_sign_in_web/web_only.dart' as gsi;
 
 import '../services/google_nonce.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Bouton officiel de Google (le navigateur n'a pas de fenêtre de connexion comme Android).
 /// Une fois la personne connectée, [onToken] reçoit le jeton d'identité à passer à Supabase.
@@ -34,7 +35,7 @@ class _GoogleWebButtonState extends State<GoogleWebButton> {
           if (event is! GoogleSignInAuthenticationEventSignIn) return;
           final token = event.user.authentication.idToken;
           if (token == null) {
-            widget.onError(StateError('Google n\'a pas renvoyé d\'identité.'));
+            widget.onError(StateError(tr('Google n\'a pas renvoyé d\'identité.')));
           } else {
             widget.onToken(token);
           }
@@ -61,7 +62,7 @@ class _GoogleWebButtonState extends State<GoogleWebButton> {
         onPressed: () {},
         style: FilledButton.styleFrom(minimumSize: const Size(_width, _height), maximumSize: const Size(_width, _height)),
         icon: const Icon(Icons.login_rounded),
-        label: const Text('Continuer avec Google'),
+        label: Text(tr('Continuer avec Google')),
       ),
     );
     return SizedBox(
@@ -71,7 +72,7 @@ class _GoogleWebButtonState extends State<GoogleWebButton> {
         future: _ready,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('La connexion Google est indisponible pour le moment.', textAlign: TextAlign.center));
+            return Center(child: Text(tr('La connexion Google est indisponible pour le moment.'), textAlign: TextAlign.center));
           }
           return Stack(
             fit: StackFit.expand,

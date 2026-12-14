@@ -10,6 +10,7 @@ import '../../state/local_store.dart';
 import 'media.dart' show MediaAvatarStack;
 import 'ornaments.dart';
 import 'paper.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Aperçu d'un souvenir (une réponse) : chapitre, question, extrait, auteur.
 /// Un ruban « nouveau » signale une page de la famille écrite depuis la dernière visite,
@@ -45,7 +46,7 @@ class MemoryCard extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'CHAPITRE ${toRoman(chapter)}  ·  PAGE ${library.pageNumber(question.id)}',
+                    tr('CHAPITRE {0}  ·  PAGE {1}', [toRoman(chapter), library.pageNumber(question.id)]),
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
@@ -116,7 +117,7 @@ class NewRibbon extends StatelessWidget {
         borderRadius: const BorderRadius.horizontal(left: Radius.circular(10)),
         boxShadow: [BoxShadow(color: BookColors.leatherDark.withValues(alpha: 0.2), blurRadius: 3, offset: const Offset(0, 1))],
       ),
-      child: Text('NOUVEAU', style: BookText.label(size: 10, color: Colors.white)),
+      child: Text(tr('NOUVEAU'), style: BookText.label(size: 10, color: Colors.white)),
     );
   }
 }

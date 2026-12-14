@@ -4,6 +4,7 @@ import '../../../core/theme/book_theme.dart';
 import '../../../data/models/book_layout.dart';
 import '../../../data/models/models.dart';
 import '../../widgets/media.dart' show StoredImage, photoLegend;
+import '../../../core/i18n/i18n.dart';
 
 /// Pages du livre à imprimer, dessinées à l'écran à l'échelle du PDF ([BookSpec], en points) :
 /// [scale] = pixels par point. Les éléments se touchent pour les régler ([onSelect]).
@@ -84,7 +85,7 @@ class _PageBreaks extends CustomPainter {
         canvas.drawLine(Offset(x, y), Offset(x + 5, y), paint);
       }
       final tp = TextPainter(
-        text: const TextSpan(text: 'page suivante', style: TextStyle(fontSize: 10, color: Color(0xFFB0643C))),
+        text: TextSpan(text: tr('page suivante'), style: TextStyle(fontSize: 10, color: Color(0xFFB0643C))),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, Offset(size.width - tp.width - 6, y + 2));
@@ -181,14 +182,14 @@ class CoverSheet extends StatelessWidget {
             color: const Color(0xFFB49A7C),
           ),
           child: photo == null
-              ? Center(child: Text('Toucher pour choisir une photo', textAlign: TextAlign.center, style: lora(10, s, italic: true, color: const Color(0xFFFBF7EE))))
+              ? Center(child: Text(tr('Toucher pour choisir une photo'), textAlign: TextAlign.center, style: lora(10, s, italic: true, color: const Color(0xFFFBF7EE))))
               : StoredImage(path: photo),
         );
     return Pickable(
       id: 'cover',
       selected: selected,
       onSelect: onSelect,
-      label: 'Couverture',
+      label: tr('Couverture'),
       child: BookSheet(
         scale: s,
         fixed: true,
@@ -287,7 +288,7 @@ class TitleSheet extends StatelessWidget {
             Container(width: 40 * s, height: 1, color: _gold),
             SizedBox(height: 22 * s),
             if (names.isNotEmpty) ...[
-              Text('Raconté par', style: lora(10, s, color: _inkSoft)),
+              Text(tr('Raconté par'), style: lora(10, s, color: _inkSoft)),
               SizedBox(height: 4 * s),
               Text(names, textAlign: TextAlign.center, style: lora(11, s, height: 1.5)),
             ],
@@ -317,7 +318,7 @@ class TocSheet extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Sommaire', style: lora(20, s, weight: FontWeight.w600)),
+            Text(tr('Sommaire'), style: lora(20, s, weight: FontWeight.w600)),
             SizedBox(height: 16 * s),
             for (final (i, c) in chapters.indexed)
               Container(
@@ -329,12 +330,12 @@ class TocSheet extends StatelessWidget {
                     SizedBox(width: 8 * s),
                     SizedBox(width: 14 * s, child: Text('${i + 1}', style: lora(9, s, color: _faint))),
                     Expanded(child: Text(c.category.title, style: lora(11.5, s))),
-                    Text('p. …', style: lora(10, s, color: _faint)),
+                    Text(tr('p. …'), style: lora(10, s, color: _faint)),
                   ],
                 ),
               ),
             const Spacer(),
-            Text('Les numéros de page sont calculés dans le PDF.', style: lora(8, s, italic: true, color: _faint)),
+            Text(tr('Les numéros de page sont calculés dans le PDF.'), style: lora(8, s, italic: true, color: _faint)),
           ],
         ),
       ),
@@ -368,7 +369,7 @@ class ChapterSheet extends StatelessWidget {
               children: [
                 Text('$number', textAlign: TextAlign.center, style: lora(64, s, weight: FontWeight.w600, color: chapterInk(c), height: 1)),
                 SizedBox(height: 8 * s),
-                Text('CHAPITRE', textAlign: TextAlign.center, style: lora(8, s, color: chapterInk(c)).copyWith(letterSpacing: 2 * s)),
+                Text(tr('CHAPITRE'), textAlign: TextAlign.center, style: lora(8, s, color: chapterInk(c)).copyWith(letterSpacing: 2 * s)),
                 SizedBox(height: 10 * s),
                 Text(chapter.category.title, textAlign: TextAlign.center, style: lora(26, s, weight: FontWeight.w600, height: 1.2)),
                 SizedBox(height: 14 * s),
@@ -429,11 +430,11 @@ class QuestionSheet extends StatelessWidget {
           padding: EdgeInsets.all(2 * s),
           child: Text(question.question.fullTitle, style: lora(body + 6, s, weight: FontWeight.w600, height: 1.25)),
         ),
-        label: 'Question',
+        label: tr('Question'),
       ),
       if (hiddenQuestion) ...[
         SizedBox(height: 6 * s),
-        HiddenStub(scale: s, text: 'Question masquée : elle ne sera pas imprimée. La toucher pour la remettre.'),
+        HiddenStub(scale: s, text: tr('Question masquée : elle ne sera pas imprimée. La toucher pour la remettre.')),
       ],
       SizedBox(height: layout.gap(question.key) * s),
     ];
@@ -443,7 +444,7 @@ class QuestionSheet extends StatelessWidget {
       final who = authorOf(a.answer.userId);
       children.add(SizedBox(height: layout.gap(a.key) * s));
       if (hidden) {
-        children.add(pick(a.key, HiddenStub(scale: s, text: 'Réponse de $who masquée (non imprimée)')));
+        children.add(pick(a.key, HiddenStub(scale: s, text: tr('Réponse de {0} masquée (non imprimée)', [who]))));
         continue;
       }
       final date = layout.showDates ? a.answer.memoryDate : '';
@@ -463,14 +464,14 @@ class QuestionSheet extends StatelessWidget {
             ],
           ),
         ),
-        label: 'Réponse de $who',
+        label: tr('Réponse de {0}', [who]),
       ));
       if (layout.showPhotos) {
         for (final m in a.photos) {
           final key = 'm:${m.id}';
           children.add(SizedBox(height: layout.gap(key) * s));
           if (layout.isHidden(key)) {
-            children.add(pick(key, HiddenStub(scale: s, text: 'Photo masquée (non imprimée)')));
+            children.add(pick(key, HiddenStub(scale: s, text: tr('Photo masquée (non imprimée)'))));
             continue;
           }
           final w = BookSpec.photoWidths[layout.photoSizeOf(key)] * s;
@@ -498,7 +499,7 @@ class QuestionSheet extends StatelessWidget {
                   ],
                 ),
               ),
-              label: 'Photo',
+              label: tr('Photo'),
             ),
           ));
         }
@@ -508,7 +509,7 @@ class QuestionSheet extends StatelessWidget {
           final key = 'c:${c.id}';
           children.add(SizedBox(height: layout.gap(key) * s));
           if (layout.isHidden(key)) {
-            children.add(pick(key, HiddenStub(scale: s, postit: true, text: 'Post-it de ${authorOf(c.userId)} masqué · le toucher pour le remettre')));
+            children.add(pick(key, HiddenStub(scale: s, postit: true, text: tr('Post-it de {0} masqué · le toucher pour le remettre', [authorOf(c.userId)]))));
             continue;
           }
           children.add(Align(
@@ -530,13 +531,13 @@ class QuestionSheet extends StatelessWidget {
                       child: Text('${c.text.trim()} – ${authorOf(c.userId)}', style: caveat(13, s)),
                     ),
                   ),
-                  label: 'Post-it',
+                  label: tr('Post-it'),
                 ),
                 Positioned(
                   top: -14,
                   right: -14,
                   child: IconButton(
-                    tooltip: 'Masquer ce post-it',
+                    tooltip: tr('Masquer ce post-it'),
                     visualDensity: VisualDensity.compact,
                     onPressed: () => onHide(key),
                     icon: Container(

@@ -109,9 +109,32 @@ mixin _AdminApi on _ApiCore {
   }
 
   /// Accepter (texte éventuellement corrigé) ou refuser une proposition ; refuser la retire de la file.
-  Future<void> adminDecideSuggestion(int id, {required bool accept, String? text}) => _guard(() => _db.rpc(
-      'admin_decide_suggestion',
-      params: {'p_id': id, 'p_accept': accept, if (text != null) 'p_text': text}));
+  Future<void> adminDecideSuggestion(int id, {required bool accept, String? text, String? textEn}) =>
+      _guard(() => _db.rpc('admin_decide_suggestion', params: {
+            'p_id': id,
+            'p_accept': accept,
+            if (text != null) 'p_text': text,
+            if (textEn != null) 'p_text_en': textEn,
+          }));
+
+  /// Traduction automatique d'une question (service gratuit MyMemory), à relire par l'administrateur.
+  /// [from] et [to] : « fr » ou « en ». Renvoie null si le service ne répond pas.
+  Future<String?> translateText(String text, {required String from, required String to}) async {
+    if (text.trim().isEmpty) return null;
+    try {
+      final uri = Uri.https('api.mymemory.translated.net', '/get', {'q': text.trim(), 'langpair': '$from|$to'});
+      final response = await http.get(uri).timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return null;
+      final json = jsonDecode(response.body);
+      final data = json is Map ? json['responseData'] : null;
+      final out = data is Map ? data['translatedText']?.toString().trim() : null;
+      if (out == null || out.isEmpty || out.toUpperCase().contains('MYMEMORY WARNING')) return null;
+      return out;
+    } catch (e) {
+      AppLog.info('Traduction automatique indisponible ($e)');
+      return null;
+    }
+  }
 
   /// Bannir de toute l'app, par e-mail ou code lecteur.
   Future<String?> adminBan(String target) async {
@@ -119,13 +142,13 @@ mixin _AdminApi on _ApiCore {
     switch (result?.toString()) {
       case 'inconnu':
         throw ApiException.rejected(
-            userMessage: target.contains('@') ? 'Cette adresse e-mail n\'est pas valide.' : 'Aucun lecteur avec ce code.');
+            userMessage: target.contains('@') ? tr('Cette adresse e-mail n\'est pas valide.') : tr('Aucun lecteur avec ce code.'));
       case 'admin':
-        throw ApiException.rejected(userMessage: 'On ne peut pas bannir un administrateur.');
+        throw ApiException.rejected(userMessage: tr('On ne peut pas bannir un administrateur.'));
       case 'deja':
-        throw ApiException.rejected(userMessage: 'Ce compte est déjà banni.');
+        throw ApiException.rejected(userMessage: tr('Ce compte est déjà banni.'));
     }
-    return 'Compte banni : il n\'a plus accès à rien.';
+    return tr('Compte banni : il n\'a plus accès à rien.');
   }
 
   Future<List<BannedAccount>> adminBanned() async {

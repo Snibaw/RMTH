@@ -6,6 +6,8 @@ import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../data/library.dart';
 import '../../state/local_store.dart';
+import '../../core/i18n/i18n.dart';
+import '../../core/utils/formatters.dart';
 
 class StampInfo {
   const StampInfo(this.id, this.icon, this.title, this.color, this.earned);
@@ -24,7 +26,7 @@ abstract final class StampInk {
   static const gold = Color(0xFFC3936A);
   static const weekly = BookColors.seal;
 
-  static String nameOf(Color c) => c == gold ? 'Timbre doré !' : c == blue ? 'Timbre à l\'encre bleue' : 'Nouveau timbre';
+  static String nameOf(Color c) => c == gold ? tr('Timbre doré !') : c == blue ? tr('Timbre à l\'encre bleue') : tr('Nouveau timbre');
 }
 
 List<StampInfo> stampsFor(Library library) {
@@ -35,35 +37,33 @@ List<StampInfo> stampsFor(Library library) {
   final words = library.wordsWrittenBy(me);
   return [
     // Encre sépia
-    StampInfo('first', Icons.edit_rounded, 'Premier souvenir', StampInk.sepia, pages >= 1),
-    StampInfo('ten', Icons.menu_book_rounded, '10 pages', StampInk.sepia, pages >= 10),
-    StampInfo('three', Icons.local_fire_department_outlined, '3 jours d\'affilée', StampInk.sepia, streak >= 3),
-    StampInfo('family', Icons.family_restroom_rounded, 'Une famille', StampInk.sepia, library.families.isNotEmpty),
-    StampInfo('words', Icons.history_edu_rounded, '1 000 mots', StampInk.sepia, words >= 1000),
+    StampInfo('first', Icons.edit_rounded, tr('Premier souvenir'), StampInk.sepia, pages >= 1),
+    StampInfo('ten', Icons.menu_book_rounded, tr('10 pages'), StampInk.sepia, pages >= 10),
+    StampInfo('three', Icons.local_fire_department_outlined, tr('3 jours d\'affilée'), StampInk.sepia, streak >= 3),
+    StampInfo('family', Icons.family_restroom_rounded, tr('Une famille'), StampInk.sepia, library.families.isNotEmpty),
+    StampInfo('words', Icons.history_edu_rounded, tr('1 000 mots'), StampInk.sepia, words >= 1000),
     // Encre bleue
-    StampInfo('fifty', Icons.auto_stories_outlined, '50 pages', StampInk.blue, pages >= 50),
-    StampInfo('week', Icons.local_fire_department_rounded, '7 jours d\'affilée', StampInk.blue, streak >= 7),
-    StampInfo('chapter', Icons.workspace_premium_outlined, 'Chapitre terminé', StampInk.blue, chapters >= 1),
-    StampInfo('hundred', Icons.groups_2_outlined, '100 pages en famille', StampInk.blue, library.answers.length >= 100),
-    StampInfo('words5k', Icons.history_edu_rounded, '5 000 mots', StampInk.blue, words >= 5000),
+    StampInfo('fifty', Icons.auto_stories_outlined, tr('50 pages'), StampInk.blue, pages >= 50),
+    StampInfo('week', Icons.local_fire_department_rounded, tr('7 jours d\'affilée'), StampInk.blue, streak >= 7),
+    StampInfo('chapter', Icons.workspace_premium_outlined, tr('Chapitre terminé'), StampInk.blue, chapters >= 1),
+    StampInfo('hundred', Icons.groups_2_outlined, tr('100 pages en famille'), StampInk.blue, library.answers.length >= 100),
+    StampInfo('words5k', Icons.history_edu_rounded, tr('5 000 mots'), StampInk.blue, words >= 5000),
     // Encre dorée
-    StampInfo('p150', Icons.auto_stories_rounded, '150 pages', StampInk.gold, pages >= 150),
-    StampInfo('month', Icons.whatshot_rounded, '30 jours d\'affilée', StampInk.gold, streak >= 30),
-    StampInfo('chapters3', Icons.military_tech_outlined, '3 chapitres terminés', StampInk.gold, chapters >= 3),
-    StampInfo('half', Icons.import_contacts_rounded, 'La moitié du livre', StampInk.gold, library.myProgress >= 0.5),
-    StampInfo('words20k', Icons.draw_outlined, '20 000 mots', StampInk.gold, words >= 20000),
+    StampInfo('p150', Icons.auto_stories_rounded, tr('150 pages'), StampInk.gold, pages >= 150),
+    StampInfo('month', Icons.whatshot_rounded, tr('30 jours d\'affilée'), StampInk.gold, streak >= 30),
+    StampInfo('chapters3', Icons.military_tech_outlined, tr('3 chapitres terminés'), StampInk.gold, chapters >= 3),
+    StampInfo('half', Icons.import_contacts_rounded, tr('La moitié du livre'), StampInk.gold, library.myProgress >= 0.5),
+    StampInfo('words20k', Icons.draw_outlined, tr('20 000 mots'), StampInk.gold, words >= 20000),
     // Un timbre daté pour chaque question de la semaine à laquelle on a répondu
     for (final q in library.weeklyQuestionsAnsweredBy(me))
-      StampInfo('weekly_${q.id}', Icons.event_note_rounded, 'Semaine du ${_weekLabel(q.availableFrom!)}', StampInk.weekly, true),
+      StampInfo('weekly_${q.id}', Icons.event_note_rounded, tr('Semaine du {0}', [_weekLabel(q.availableFrom!)]), StampInk.weekly, true),
   ];
 }
-
-const _months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 /// La question de la semaine a été posée le lundi d'avant son arrivée dans le chapitre.
 String _weekLabel(DateTime availableFrom) {
   final d = DateTime(availableFrom.year, availableFrom.month, availableFrom.day - 7);
-  return '${d.day} ${_months[d.month - 1]}';
+  return formatDayMonthShort(d);
 }
 
 /// Timbres gagnés mais jamais tamponnés à l'écran.
@@ -180,7 +180,7 @@ class PostageStamp extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(border: Border.all(color: BookColors.seal.withValues(alpha: 0.7), width: 1.5)),
-              child: Text('NOUVEAU', style: BookText.label(size: 9, color: BookColors.seal.withValues(alpha: 0.8))),
+              child: Text(tr('NOUVEAU'), style: BookText.label(size: 9, color: BookColors.seal.withValues(alpha: 0.8))),
             ),
           ),
         ],

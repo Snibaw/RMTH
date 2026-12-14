@@ -6,6 +6,7 @@ import '../../core/services/book_feedback.dart';
 import '../../core/router/keys.dart';
 import '../../core/theme/book_theme.dart';
 import 'ornaments.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Petit mot glissé en bas de l'écran (messages du serveur, confirmations).
 void showBookToast(String? message, {bool error = false}) {
@@ -106,7 +107,7 @@ Future<bool> showBookConfirm(
   BuildContext context, {
   required String title,
   String? message,
-  String confirmLabel = 'Confirmer',
+  String? confirmLabel,
   bool destructive = false,
 }) async {
   final result = await showDialog<bool>(
@@ -116,11 +117,11 @@ Future<bool> showBookConfirm(
       message: message,
       icon: destructive ? Icons.priority_high_rounded : null,
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Annuler'))),
         FilledButton(
           style: destructive ? FilledButton.styleFrom(backgroundColor: BookColors.seal) : null,
           onPressed: () => Navigator.pop(context, true),
-          child: Text(confirmLabel),
+          child: Text(confirmLabel ?? tr('Confirmer')),
         ),
       ],
     ),
@@ -153,11 +154,11 @@ Future<List<String>?> showBookTextInput(
   required String title,
   required List<BookField> fields,
   String? message,
-  String confirmLabel = 'Valider',
+  String? confirmLabel,
 }) {
   return showDialog<List<String>>(
     context: context,
-    builder: (context) => _TextInputDialog(title: title, fields: fields, message: message, confirmLabel: confirmLabel),
+    builder: (context) => _TextInputDialog(title: title, fields: fields, message: message, confirmLabel: confirmLabel ?? tr('Valider')),
   );
 }
 
@@ -225,7 +226,7 @@ class _TextInputDialogState extends State<_TextInputDialog> {
                     alignLabelWithHint: widget.fields[i].multiline,
                   ),
                   validator: (value) => (!widget.fields[i].optional && (value == null || value.trim().isEmpty))
-                      ? 'Ce champ est vide'
+                      ? tr('Ce champ est vide')
                       : null,
                 ),
               ),
@@ -233,7 +234,7 @@ class _TextInputDialogState extends State<_TextInputDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler'))),
         FilledButton(onPressed: _submit, child: Text(widget.confirmLabel)),
       ],
     );
@@ -247,12 +248,11 @@ Future<bool> showOfflineDialog(BuildContext context) async {
     barrierDismissible: false,
     builder: (context) => _BookDialog(
       icon: Icons.unsubscribe_outlined,
-      title: 'Le facteur n\'est pas passé',
-      message: 'Impossible de joindre la bibliothèque familiale. Vérifie ta connexion internet, puis réessaie : '
-          'tes pages déjà chargées restent lisibles.',
+      title: tr('Le facteur n\'est pas passé'),
+      message: tr('Impossible de joindre la bibliothèque familiale. Vérifie ta connexion internet, puis réessaie : tes pages déjà chargées restent lisibles.'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Fermer')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Réessayer')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Fermer'))),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Réessayer'))),
       ],
     ),
   );
@@ -270,7 +270,7 @@ Future<(String, List<T>)?> showBookTextAndPicks<T>(
   String? message,
   String? pickLabel,
   String? allLabel,
-  String confirmLabel = 'Valider',
+  String? confirmLabel,
 }) {
   return showDialog<(String, List<T>)>(
     context: context,
@@ -282,7 +282,7 @@ Future<(String, List<T>)?> showBookTextAndPicks<T>(
       message: message,
       pickLabel: pickLabel,
       allLabel: allLabel,
-      confirmLabel: confirmLabel,
+      confirmLabel: confirmLabel ?? tr('Valider'),
     ),
   );
 }
@@ -326,7 +326,7 @@ class _TextAndPicksDialogState<T> extends State<_TextAndPicksDialog<T>> {
 
   void _submit() {
     final textOk = _formKey.currentState?.validate() ?? false;
-    setState(() => _pickError = _picked.isEmpty ? 'Coche au moins une case' : null);
+    setState(() => _pickError = _picked.isEmpty ? tr('Coche au moins une case') : null);
     if (!textOk || _picked.isEmpty) return;
     Navigator.pop(context, (_controller.text.trim(), [for (final o in widget.options) if (_picked.contains(o.$1)) o.$1]));
   }
@@ -355,8 +355,8 @@ class _TextAndPicksDialogState<T> extends State<_TextAndPicksDialog<T>> {
               decoration: InputDecoration(labelText: widget.field.label, hintText: widget.field.hint),
               validator: (value) {
                 final v = value?.trim() ?? '';
-                if (v.isEmpty) return 'Ce champ est vide';
-                if (v.length < 3) return 'Un peu court';
+                if (v.isEmpty) return tr('Ce champ est vide');
+                if (v.length < 3) return tr('Un peu court');
                 return null;
               },
             ),
@@ -397,7 +397,7 @@ class _TextAndPicksDialogState<T> extends State<_TextAndPicksDialog<T>> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler'))),
         FilledButton(onPressed: _submit, child: Text(widget.confirmLabel)),
       ],
     );

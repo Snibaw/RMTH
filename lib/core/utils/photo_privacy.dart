@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
 import '../api/api_exception.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Retire d'une photo tout ce qui n'est pas l'image elle-même avant de l'envoyer :
 /// coordonnées GPS (souvent le domicile), date, modèle du téléphone…
@@ -16,7 +17,7 @@ Future<Uint8List> stripPhotoMetadata(Uint8List bytes, {int quality = 85}) async 
   final clean = await compute(_strip, (bytes, quality));
   if (clean.isEmpty) {
     throw ApiException.rejected(
-        userMessage: 'Ce format de photo n\'est pas pris en charge. Choisis une autre photo, ou une capture d\'écran.');
+        userMessage: tr('Ce format de photo n\'est pas pris en charge. Choisis une autre photo, ou une capture d\'écran.'));
   }
   return clean;
 }

@@ -34,7 +34,7 @@ class _Cover extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('LE LIVRE DE LA FAMILLE', style: BookText.label(size: 9.5, color: gilt).copyWith(letterSpacing: 2)),
+                      Text(tr('LE LIVRE DE LA FAMILLE'), style: BookText.label(size: 9.5, color: gilt).copyWith(letterSpacing: 2)),
                       const SizedBox(height: 8),
                       Text(
                         family.name,
@@ -355,7 +355,7 @@ class _InviteVolume extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Inviter un proche',
+      label: tr('Inviter un proche'),
       child: GestureDetector(
         onTap: onTap,
         child: Container(
@@ -367,14 +367,14 @@ class _InviteVolume extends StatelessWidget {
             border: Border.all(color: BookColors.gold, width: 1.4),
             color: BookColors.paperLight.withValues(alpha: 0.5),
           ),
-          child: const Column(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.person_add_alt_1_rounded, color: BookColors.gold, size: 22),
               SizedBox(height: 6),
               RotatedBox(
                 quarterTurns: 3,
-                child: Text('Inviter', style: TextStyle(color: BookColors.gold, fontSize: 13)),
+                child: Text(tr('Inviter'), style: TextStyle(color: BookColors.gold, fontSize: 13)),
               ),
             ],
           ),
@@ -395,7 +395,7 @@ class _MemberRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final joined = member.joinedAt == null ? '' : ' · arrivé·e le ${formatFrenchDate(member.joinedAt)}';
+    final joined = member.joinedAt == null ? '' : tr(' · arrivé·e le {0}', [formatFrenchDate(member.joinedAt)]);
     return InkWell(
       onTap: onOpen,
       borderRadius: BorderRadius.circular(6),
@@ -413,7 +413,7 @@ class _MemberRow extends StatelessWidget {
                     [
                       member.displayName,
                       if (role != 'member') roleLabels[role] ?? role,
-                      if (member.isManaged) 'livre tenu par la famille',
+                      if (member.isManaged) tr('livre tenu par la famille'),
                       if (relation != null) relation!.toLowerCase(),
                     ].join('  ·  '),
                     style: BookText.body(size: 16.5).copyWith(fontWeight: FontWeight.w600),

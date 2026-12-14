@@ -12,6 +12,7 @@ import '../../state/providers.dart';
 import 'avatars.dart';
 import 'book_dialogs.dart';
 import 'media.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Petites étiquettes sous une page : année, lieu, personnes citées, confidentialité, capsule.
 class AnswerMeta extends StatelessWidget {
@@ -27,11 +28,11 @@ class AnswerMeta extends StatelessWidget {
       if (answer.memoryPlace.isNotEmpty) (Icons.place_outlined, answer.memoryPlace, null),
       for (final id in answer.mentions)
         (Icons.person_outline_rounded, library.person(id).displayName, () => context.openReader(id)),
-      if (answer.visibility == PageVisibility.private) (Icons.lock_outline_rounded, 'Privée', null),
+      if (answer.visibility == PageVisibility.private) (Icons.lock_outline_rounded, tr('Privée'), null),
       if (answer.visibility == PageVisibility.family)
-        (Icons.group_outlined, library.family(answer.familyId ?? -1)?.name ?? 'Une famille', null),
-      if (answer.isSealed) (Icons.hourglass_top_rounded, 'Capsule jusqu\'au ${formatFrenchDate(answer.sealedUntil)}', null),
-      if (answer.recipientId != null) (Icons.mail_outline_rounded, 'Pour ${library.person(answer.recipientId!).displayName}', null),
+        (Icons.group_outlined, library.family(answer.familyId ?? -1)?.name ?? tr('Une famille'), null),
+      if (answer.isSealed) (Icons.hourglass_top_rounded, tr('Capsule jusqu\'au {0}', [formatFrenchDate(answer.sealedUntil)]), null),
+      if (answer.recipientId != null) (Icons.mail_outline_rounded, tr('Pour {0}', [library.person(answer.recipientId!).displayName]), null),
     ];
     if (chips.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -65,19 +66,19 @@ Future<void> writePostIt(
 }) async {
   final values = await showBookTextInput(
     context,
-    title: replyTo == null ? 'Un post-it' : 'Répondre à ${library.person(replyTo.userId).displayName}',
+    title: replyTo == null ? tr('Un post-it') : tr('Répondre à {0}', [library.person(replyTo.userId).displayName]),
     message: replyTo == null
-        ? 'Il sera collé sous la page de ${library.person(answer.userId).displayName}, visible par ceux qui peuvent la lire.'
+        ? tr('Il sera collé sous la page de {0}, visible par ceux qui peuvent la lire.', [library.person(answer.userId).displayName])
         : '« ${replyTo.text.length > 80 ? '${replyTo.text.substring(0, 80)}…' : replyTo.text} »',
-    fields: [BookField(label: replyTo == null ? 'Ton mot' : 'Ta réponse')],
-    confirmLabel: replyTo == null ? 'Coller sous la page' : 'Répondre',
+    fields: [BookField(label: replyTo == null ? tr('Ton mot') : tr('Ta réponse'))],
+    confirmLabel: replyTo == null ? tr('Coller sous la page') : tr('Répondre'),
   );
   final text = values?.first.trim() ?? '';
   if (text.isEmpty) return;
   await runBookAction(() async {
     await ref.read(bookActionsProvider).addComment(answer.id, text, replyTo: replyTo?.id);
     BookFeedback.play(BookSound.paper);
-    return replyTo == null ? 'Post-it collé.' : 'Réponse collée.';
+    return replyTo == null ? tr('Post-it collé.') : tr('Réponse collée.');
   });
 }
 
@@ -161,7 +162,7 @@ class PageSocial extends ConsumerWidget {
           child: TextButton.icon(
             onPressed: () => writePostIt(context, ref, answer: answer, library: library),
             icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
-            label: const Text('Laisser un post-it'),
+            label: Text(tr('Laisser un post-it')),
           ),
         ),
       ],
@@ -182,7 +183,7 @@ void _showReactors(BuildContext context, List<Reaction> reactions, Library libra
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: Text('Réactions', style: BookText.heading(size: 20)),
+            child: Text(tr('Réactions'), style: BookText.heading(size: 20)),
           ),
           for (final r in reactions)
             ListTile(
@@ -212,7 +213,7 @@ class _Reactors extends StatelessWidget {
     final unique = <String, Person>{for (final p in people) p.id: p}.values.toList();
     final extra = unique.length - 3;
     return Tooltip(
-      message: 'Voir qui a réagi',
+      message: tr('Voir qui a réagi'),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
@@ -315,7 +316,7 @@ class _CommentNote extends ConsumerWidget {
                             Text(formatWrittenOn(comment.createdAt), style: BookText.caption(size: 12)),
                             const SizedBox(width: 10),
                             Text(
-                              replyCount == 0 ? 'Répondre' : 'Répondre · $replyCount réponse${replyCount > 1 ? 's' : ''}',
+                              replyCount == 0 ? tr('Répondre') : (replyCount > 1 ? tr('Répondre · {0} réponses', [replyCount]) : tr('Répondre · 1 réponse')),
                               style: BookText.caption(size: 12, color: BookColors.leather).copyWith(fontWeight: FontWeight.w600),
                             ),
                           ],
@@ -329,31 +330,31 @@ class _CommentNote extends ConsumerWidget {
                       if (choice == 'delete') {
                         await runBookAction(() async {
                           await ref.read(bookActionsProvider).deleteComment(comment.id);
-                          return 'Post-it retiré.';
+                          return tr('Post-it retiré.');
                         });
                       } else if (choice == 'report') {
                         final values = await showBookTextInput(
                           context,
-                          title: 'Signaler ce post-it',
-                          message: 'L\'équipe sera prévenue. Dis-nous en deux mots ce qui ne va pas.',
-                          fields: const [BookField(label: 'Raison', optional: true)],
-                          confirmLabel: 'Signaler',
+                          title: tr('Signaler ce post-it'),
+                          message: tr('L\'équipe sera prévenue. Dis-nous en deux mots ce qui ne va pas.'),
+                          fields: [BookField(label: tr('Raison'), optional: true)],
+                          confirmLabel: tr('Signaler'),
                         );
                         if (values == null) return;
                         await runBookAction(() async {
                           await ref.read(apiProvider).report(commentId: comment.id, text: comment.text, reason: values.first);
                           // Le post-it disparaît aussitôt pour la personne qui l'a signalé.
                           ref.invalidate(socialProvider);
-                          return 'Merci, c\'est signalé.';
+                          return tr('Merci, c\'est signalé.');
                         });
                       } else if (choice == 'copy') {
                         await Clipboard.setData(ClipboardData(text: comment.text));
                       }
                     },
                     itemBuilder: (context) => [
-                      const PopupMenuItem(value: 'copy', child: Text('Copier')),
-                      if (canDelete) const PopupMenuItem(value: 'delete', child: Text('Retirer')),
-                      if (!isMine) const PopupMenuItem(value: 'report', child: Text('Signaler')),
+                      PopupMenuItem(value: 'copy', child: Text(tr('Copier'))),
+                      if (canDelete) PopupMenuItem(value: 'delete', child: Text(tr('Retirer'))),
+                      if (!isMine) PopupMenuItem(value: 'report', child: Text(tr('Signaler'))),
                     ],
                   ),
                 ],

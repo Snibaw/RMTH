@@ -14,6 +14,7 @@ import '../../widgets/book_dialogs.dart';
 import '../../widgets/book_page.dart';
 import '../../widgets/ornaments.dart';
 import 'email_auth.dart';
+import '../../../core/i18n/i18n.dart';
 
 /// Mode démo → vrai compte (Google ou e-mail). Le livre d'essai est gardé tel quel.
 class CreateAccountScreen extends ConsumerStatefulWidget {
@@ -29,7 +30,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
   Future<void> _done() async {
     await ref.read(sessionProvider.notifier).reload();
     retryEverything(ref);
-    showBookToast('Ton compte est créé : ton livre est gardé, tu peux inviter ta famille.');
+    showBookToast(tr('Ton compte est créé : ton livre est gardé, tu peux inviter ta famille.'));
     if (mounted) context.go(Routes.home);
   }
 
@@ -44,10 +45,9 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
       if (!mounted) return;
       final open = await showBookConfirm(
         context,
-        title: 'Ce compte Google a déjà un livre',
-        message: 'On ne peut pas y verser ton livre d\'essai. Ouvrir le livre de ce compte Google ? '
-            'Ton livre d\'essai sera alors abandonné.',
-        confirmLabel: 'Ouvrir ce livre',
+        title: tr('Ce compte Google a déjà un livre'),
+        message: tr('On ne peut pas y verser ton livre d\'essai. Ouvrir le livre de ce compte Google ? Ton livre d\'essai sera alors abandonné.'),
+        confirmLabel: tr('Ouvrir ce livre'),
         destructive: true,
       );
       if (!open) return;
@@ -66,13 +66,12 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: BookPage(
-        backLabel: 'Créer mon compte',
+        backLabel: tr('Créer mon compte'),
         children: [
-          Text('Garder mon livre', textAlign: TextAlign.center, style: BookText.display(size: 28)),
+          Text(tr('Garder mon livre'), textAlign: TextAlign.center, style: BookText.display(size: 28)),
           const SizedBox(height: 8),
           Text(
-            'Avec un compte, tu gardes tout ce que tu as écrit, tu retrouves ton livre sur tous tes appareils, '
-            'et tu peux créer ta famille, inviter tes proches, ajouter des photos et ta voix.',
+            tr('Avec un compte, tu gardes tout ce que tu as écrit, tu retrouves ton livre sur tous tes appareils, et tu peux créer ta famille, inviter tes proches, ajouter des photos et ta voix.'),
             textAlign: TextAlign.center,
             style: BookText.body(size: 15.5),
           ),
@@ -84,15 +83,15 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                     ? GoogleWebButton(
                         clientId: defaultGoogleWebClientId,
                         onToken: (token) => _google(idToken: token),
-                        onError: (_) => showBookToast('La connexion Google n\'a pas abouti.', error: true),
+                        onError: (_) => showBookToast(tr('La connexion Google n\'a pas abouti.'), error: true),
                       )
                     : FilledButton.icon(
                         onPressed: _google,
                         icon: const Icon(Icons.login_rounded),
-                        label: const Text('Continuer avec Google'),
+                        label: Text(tr('Continuer avec Google')),
                       ),
           ),
-          const OrnamentDivider(label: 'ou avec ton e-mail', padding: EdgeInsets.only(top: 18, bottom: 10)),
+          OrnamentDivider(label: tr('ou avec ton e-mail'), padding: EdgeInsets.only(top: 18, bottom: 10)),
           EmailAuthPanel(purpose: EmailAuthPurpose.upgradeDemo, onDone: _done),
           const SizedBox(height: 40),
         ],
@@ -107,9 +106,9 @@ Future<bool> requireAccount(BuildContext context, WidgetRef ref, String what) as
   if (!ref.read(isDemoProvider)) return true;
   final create = await showBookConfirm(
     context,
-    title: 'Mode démo',
-    message: '$what demande un compte. Crée-le en un instant (Google ou e-mail) : tu gardes tout ton livre.',
-    confirmLabel: 'Créer mon compte',
+    title: tr('Mode démo'),
+    message: tr('{0} demande un compte. Crée-le en un instant (Google ou e-mail) : tu gardes tout ton livre.', [what]),
+    confirmLabel: tr('Créer mon compte'),
   );
   if (create && context.mounted) context.push(Routes.createAccount);
   return false;

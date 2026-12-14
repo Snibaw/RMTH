@@ -4,11 +4,12 @@ class Category {
   const Category({
     required this.id,
     required this.title,
+    String? iconTitle,
     this.color,
     this.pageColor,
     this.icon,
     this.packId,
-  });
+  }) : iconTitle = iconTitle ?? title;
 
   /// Chapitre virtuel des questions qu'on se pose à soi-même (« Questions sur mesure »).
   static const customId = -1;
@@ -18,7 +19,8 @@ class Category {
 
   factory Category.fromJson(Json json) => Category(
         id: asInt(json['id']),
-        title: asString(json['title'], 'Chapitre'),
+        title: _localized(json['title'], json['title_en'], tr('Chapitre')),
+        iconTitle: asString(json['title']),
         color: parseHexColor(json['icon_background_color']?.toString()),
         pageColor: parseHexColor(json['page_background_color']?.toString()),
         icon: _decodeBase64Image(json['icon']),
@@ -26,13 +28,25 @@ class Category {
       );
 
   final int id;
+
+  /// Titre dans la langue de l'app.
   final String title;
+
+  /// Titre français, qui choisit le dessin du chapitre (mots-clés en français).
+  final String iconTitle;
   final Color? color;
   final Color? pageColor;
   final Uint8List? icon;
 
   /// Chapitre d'un pack thématique (affiché seulement si le pack est choisi).
   final int? packId;
+}
+
+/// Texte du catalogue dans la langue de l'app : la version anglaise si elle existe, sinon le français.
+String _localized(Object? fr, Object? en, [String fallback = '']) {
+  final english = en?.toString().trim() ?? '';
+  if (I18n.isEn && english.isNotEmpty) return english;
+  return asString(fr, fallback);
 }
 
 Uint8List? _decodeBase64Image(Object? raw) {
@@ -62,8 +76,8 @@ class Question {
   });
 
   factory Question.fromJson(Json json) {
-    final full = asString(json['full_title']);
-    final short = asString(json['short_title'], full);
+    final full = _localized(json['full_title'], json['full_title_en']);
+    final short = _localized(json['short_title'], json['short_title_en'], full);
     return Question(
       id: asInt(json['id']),
       shortTitle: short,
@@ -77,7 +91,7 @@ class Question {
   /// Question posée à une ou plusieurs familles, ou qu'on se pose à soi-même : ligne de `custom_questions`.
   /// Son identifiant dans l'app est négatif, pour ne pas se mélanger au catalogue.
   factory Question.custom(Json json) {
-    final text = asString(json['text'], 'Question');
+    final text = asString(json['text'], tr('Question'));
     final families = [for (final f in (json['family_ids'] as List? ?? const [])) asInt(f)];
     return Question(
       id: -asInt(json['id']),
@@ -125,8 +139,8 @@ class WeeklyQuestion {
   factory WeeklyQuestion.fromJson(Json json) => WeeklyQuestion(
         question: Question(
           id: asInt(json['question_id']),
-          shortTitle: asString(json['short_title']),
-          fullTitle: asString(json['full_title']),
+          shortTitle: _localized(json['short_title'], json['short_title_en']),
+          fullTitle: _localized(json['full_title'], json['full_title_en']),
           categoryId: asInt(json['category_id']),
         ),
         weekStart: asDate(json['week_start']) ?? DateTime.now(),

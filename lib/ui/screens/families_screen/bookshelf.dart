@@ -60,7 +60,7 @@ class _Bookshelf extends ConsumerWidget {
                 style: BookText.caption(size: 15),
               ),
               const SizedBox(height: 16),
-              Text('Couleur du dos', style: BookText.label(size: 11.5, color: BookColors.inkSoft)),
+              Text(tr('Couleur du dos'), style: BookText.label(size: 11.5, color: BookColors.inkSoft)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 10,
@@ -70,7 +70,7 @@ class _Bookshelf extends ConsumerWidget {
                     Semantics(
                       button: true,
                       selected: spineColorOf(family, store) == c,
-                      label: 'Couleur ${i + 1}',
+                      label: tr('Couleur {0}', [i + 1]),
                       child: GestureDetector(
                         onTap: () {
                           store.setSpineColor(family.id, c.toARGB32());
@@ -101,7 +101,7 @@ class _Bookshelf extends ConsumerWidget {
                       Navigator.pop(context);
                     },
                     icon: const Icon(Icons.chevron_left_rounded),
-                    label: const Text('Ranger à gauche'),
+                    label: Text(tr('Ranger à gauche')),
                   ),
                   const Spacer(),
                   TextButton.icon(
@@ -110,7 +110,7 @@ class _Bookshelf extends ConsumerWidget {
                       Navigator.pop(context);
                     },
                     icon: const Icon(Icons.chevron_right_rounded),
-                    label: const Text('Ranger à droite'),
+                    label: Text(tr('Ranger à droite')),
                   ),
                 ],
               ),
@@ -121,7 +121,7 @@ class _Bookshelf extends ConsumerWidget {
                     context.openFamily(family.id);
                   },
                   icon: const Icon(Icons.menu_book_rounded),
-                  label: const Text('Ouvrir ce volume'),
+                  label: Text(tr('Ouvrir ce volume')),
                 ),
               ),
             ],
@@ -434,8 +434,8 @@ class _SpineState extends State<_Spine> with SingleTickerProviderStateMixin {
 
     return Semantics(
       button: true,
-      label: 'Famille ${family.name}, ${widget.pages} pages${widget.hasNews ? ', avec des nouveautés' : ''}',
-      hint: 'Appui long pour plus d\'options',
+      label: tr('Famille {0}, {1} pages{2}', [family.name, widget.pages, widget.hasNews ? tr(', avec des nouveautés') : '']),
+      hint: tr('Appui long pour plus d\'options'),
       child: GestureDetector(onTap: _open, onLongPress: widget.onLongPress, child: result),
     );
   }
@@ -467,7 +467,7 @@ class _NewSpine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Créer une famille',
+      label: tr('Créer une famille'),
       child: GestureDetector(
         onTap: onTap,
         child: CustomPaint(
@@ -484,7 +484,7 @@ class _NewSpine extends StatelessWidget {
                     quarterTurns: 3,
                     child: Center(
                       child: Text(
-                        'Nouvelle famille',
+                        tr('Nouvelle famille'),
                         maxLines: 1,
                         textScaler: TextScaler.noScaling,
                         style: BookText.caption(size: 15),
@@ -592,22 +592,22 @@ class _ReaderNumberNote extends StatelessWidget {
               TextSpan(
                 style: BookText.body(size: 15, color: BookColors.inkSoft),
                 children: [
-                  const TextSpan(text: 'Ton code lecteur est '),
+                  TextSpan(text: tr('Ton code lecteur est ')),
                   TextSpan(
                     text: me.readerCode,
                     style: const TextStyle(fontWeight: FontWeight.w700, color: BookColors.ink),
                   ),
-                  const TextSpan(text: '. Donne-le à un proche (ou montre-lui ta carte) pour qu\'il t\'invite.'),
+                  TextSpan(text: tr('. Donne-le à un proche (ou montre-lui ta carte) pour qu\'il t\'invite.')),
                 ],
               ),
             ),
           ),
           IconButton(
-            tooltip: 'Copier le code',
+            tooltip: tr('Copier le code'),
             icon: const Icon(Icons.copy_rounded, size: 20, color: BookColors.inkSoft),
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: me.readerCode));
-              showBookToast('Code copié.');
+              showBookToast(tr('Code copié.'));
             },
           ),
         ],

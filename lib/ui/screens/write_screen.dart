@@ -32,21 +32,22 @@ import '../widgets/wide_layout.dart';
 import 'account/create_account_screen.dart' show requireAccount;
 import '../../core/utils/app_log.dart';
 import '../../core/limits.dart';
+import '../../core/i18n/i18n.dart';
 
 part 'write_screen/write_widgets.dart';
 
 /// Pistes d'écriture, proposées sous la question.
-const _writingPrompts = [
-  'Qui était là ?',
-  'Quelle odeur, quel bruit te reviennent ?',
-  'Qu\'as-tu ressenti à ce moment-là ?',
-  'Où étais-tu exactement ? Décris le lieu.',
-  'Quel âge avais-tu ?',
-  'Qu\'est-ce qu\'on se disait ?',
-  'Qu\'en penses-tu aujourd\'hui ?',
-  'Un objet qui te rappelle ce moment ?',
-  'Qu\'aimerais-tu que tes petits-enfants en retiennent ?',
-  'Comment était-on habillé, que mangeait-on ?',
+List<String> get _writingPrompts => [
+  tr('Qui était là ?'),
+  tr('Quelle odeur, quel bruit te reviennent ?'),
+  tr('Qu\'as-tu ressenti à ce moment-là ?'),
+  tr('Où étais-tu exactement ? Décris le lieu.'),
+  tr('Quel âge avais-tu ?'),
+  tr('Qu\'est-ce qu\'on se disait ?'),
+  tr('Qu\'en penses-tu aujourd\'hui ?'),
+  tr('Un objet qui te rappelle ce moment ?'),
+  tr('Qu\'aimerais-tu que tes petits-enfants en retiennent ?'),
+  tr('Comment était-on habillé, que mangeait-on ?'),
 ];
 
 /// Écriture d'une page, en plein écran sur papier réglé.
@@ -210,9 +211,9 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
         BookFeedback.light();
         BookFeedback.play(milestone == WordRibbon.goal ? BookSound.chime : BookSound.wax);
         showBookToast(switch (milestone) {
-          50 => '50 mots : le souvenir prend forme.',
-          100 => '100 mots, quelle belle page !',
-          _ => '150 mots : ta page est complète, bravo !',
+          50 => tr('50 mots : le souvenir prend forme.'),
+          100 => tr('100 mots, quelle belle page !'),
+          _ => tr('150 mots : ta page est complète, bravo !'),
         });
         return;
       }
@@ -278,9 +279,9 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   Future<void> _tearOut(Answer existing) async {
     final confirmed = await showBookConfirm(
       context,
-      title: 'Arracher cette page ?',
-      message: 'Ton souvenir sera définitivement effacé du livre.',
-      confirmLabel: 'Arracher',
+      title: tr('Arracher cette page ?'),
+      message: tr('Ton souvenir sera définitivement effacé du livre.'),
+      confirmLabel: tr('Arracher'),
       destructive: true,
     );
     if (!confirmed || !mounted) return;
@@ -293,7 +294,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     final falling = BookMotion.full ? _tear.forward(from: 0) : Future<void>.delayed(const Duration(milliseconds: 750));
     final ok = await runBookAction(
       () => ref.read(bookActionsProvider).deleteAnswer(existing.id),
-      successFallback: 'Page arrachée.',
+      successFallback: tr('Page arrachée.'),
     );
     await falling;
     if (!mounted) return;
@@ -317,14 +318,14 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Garder ce brouillon ?', style: BookText.heading(size: 22)),
+        title: Text(tr('Garder ce brouillon ?'), style: BookText.heading(size: 22)),
         content: Text(
-          'Ton texte n\'est pas encore dans le livre. Tu peux le garder sur le téléphone et le reprendre plus tard.',
+          tr('Ton texte n\'est pas encore dans le livre. Tu peux le garder sur le téléphone et le reprendre plus tard.'),
           style: BookText.body(size: 15.5, color: BookColors.inkSoft),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, 'discard'), child: const Text('Jeter')),
-          FilledButton(onPressed: () => Navigator.pop(context, 'keep'), child: const Text('Garder le brouillon')),
+          TextButton(onPressed: () => Navigator.pop(context, 'discard'), child: Text(tr('Jeter'))),
+          FilledButton(onPressed: () => Navigator.pop(context, 'keep'), child: Text(tr('Garder le brouillon'))),
         ],
       ),
     );
@@ -332,7 +333,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     if (choice == 'keep') {
       _store.saveDraft(widget.questionId, _controller.text);
       ref.read(apiProvider).saveDraft(widget.questionId, _controller.text).catchError((_) {});
-      showBookToast('Brouillon gardé : tu le retrouveras en revenant sur cette page, même sur un autre appareil.');
+      showBookToast(tr('Brouillon gardé : tu le retrouveras en revenant sur cette page, même sur un autre appareil.'));
     } else {
       _clearDrafts();
     }
@@ -343,9 +344,9 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     if (_controller.text.isEmpty) return;
     final ok = await showBookConfirm(
       context,
-      title: 'Tout effacer ?',
-      message: 'Le texte de cette page sera effacé (tu pourras l\'annuler avec la flèche retour).',
-      confirmLabel: 'Effacer',
+      title: tr('Tout effacer ?'),
+      message: tr('Le texte de cette page sera effacé (tu pourras l\'annuler avec la flèche retour).'),
+      confirmLabel: tr('Effacer'),
       destructive: true,
     );
     if (!ok) return;
@@ -373,7 +374,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     final modeChanged = existing != null && existing.toldAloud != voice;
 
     if (voice && _newVoice == null && savedVoice.isEmpty) {
-      showBookToast('Enregistre d\'abord ta voix : touche « Commencer à raconter ».', error: true);
+      showBookToast(tr('Enregistre d\'abord ta voix : touche « Commencer à raconter ».'), error: true);
       return;
     }
 
@@ -395,9 +396,9 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       if (!mounted) return;
       final confirmed = await showBookConfirm(
         context,
-        title: 'Effacer cette page ?',
-        message: 'La page est vide : ton souvenir partira à la corbeille (récupérable pendant 30 jours).',
-        confirmLabel: 'Effacer',
+        title: tr('Effacer cette page ?'),
+        message: tr('La page est vide : ton souvenir partira à la corbeille (récupérable pendant 30 jours).'),
+        confirmLabel: tr('Effacer'),
         destructive: true,
       );
       if (!confirmed) return;
@@ -421,7 +422,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     try {
       if (deleting) {
         await ref.read(bookActionsProvider).deleteAnswer(existing!.id);
-        showBookToast('Page mise à la corbeille : tu peux la récupérer pendant 30 jours.');
+        showBookToast(tr('Page mise à la corbeille : tu peux la récupérer pendant 30 jours.'));
       } else {
         await ref.read(bookActionsProvider).savePage(page);
         // Pas de popup « page ajoutée » : le bilan le dit déjà (« Page enregistrée »), et la popup
@@ -434,7 +435,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
         await ref.read(outboxProvider).add(page);
         queued = true;
         success = true;
-        showBookToast('Pas de réseau : ta page est gardée et partira toute seule dès le retour de la connexion.');
+        showBookToast(tr('Pas de réseau : ta page est gardée et partira toute seule dès le retour de la connexion.'));
       } else if (!e.isCancelled) {
         showBookToast(e.userMessage, error: true);
       }
@@ -520,8 +521,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     return SaveSummaryData(
       words: words,
       toldAloud: voice,
-      chapterTitle: before.categoryOf(question)?.title ?? 'en cours',
-      pageLabel: question.isCustom ? 'Page ${before.pageNumber(question.id)}' : 'Chapitre ${toRoman(chapter)} · page ${before.pageNumber(question.id)}',
+      chapterTitle: before.categoryOf(question)?.title ?? tr('en cours'),
+      pageLabel: question.isCustom ? tr('Page {0}', [before.pageNumber(question.id)]) : tr('Chapitre {0} · page {1}', [toRoman(chapter), before.pageNumber(question.id)]),
       color: before.categoryOf(question)?.color ?? BookColors.chapter(chapter - 1),
       chapterBefore: total == 0 ? 0 : doneBefore / total,
       chapterAfter: total == 0 ? 0 : (doneAfter / total).clamp(0.0, 1.0),
@@ -551,11 +552,11 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     if ((voice && hasText) || (!voice && hasVoice)) {
       final ok = await showBookConfirm(
         context,
-        title: voice ? 'Raconter plutôt qu\'écrire ?' : 'Écrire plutôt que raconter ?',
+        title: voice ? tr('Raconter plutôt qu\'écrire ?') : tr('Écrire plutôt que raconter ?'),
         message: voice
-            ? 'Une page est soit écrite, soit racontée à voix haute. Si tu l\'enregistres racontée, ton texte ne sera pas gardé dans la page (il reste en brouillon).'
-            : 'Une page est soit écrite, soit racontée à voix haute. Si tu l\'enregistres écrite, l\'enregistrement de ta voix sera retiré.',
-        confirmLabel: voice ? 'Raconter' : 'Écrire',
+            ? tr('Une page est soit écrite, soit racontée à voix haute. Si tu l\'enregistres racontée, ton texte ne sera pas gardé dans la page (il reste en brouillon).')
+            : tr('Une page est soit écrite, soit racontée à voix haute. Si tu l\'enregistres écrite, l\'enregistrement de ta voix sera retiré.'),
+        confirmLabel: voice ? tr('Raconter') : tr('Écrire'),
       );
       if (!ok) return;
     }
@@ -593,19 +594,17 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     if (space.status == 'blocked') {
       await showBookConfirm(
         context,
-        title: 'Compte suspendu',
-        message: 'Ton compte est suspendu pour 24 heures. '
-            'Pour prévenir l\'administrateur, passe par Réglages › « Une idée, un souci ? ».',
-        confirmLabel: 'Compris',
+        title: tr('Compte suspendu'),
+        message: tr('Ton compte est suspendu pour 24 heures. Pour prévenir l\'administrateur, passe par Réglages › « Une idée, un souci ? ».'),
+        confirmLabel: tr('Compris'),
       );
       return false;
     }
     final keep = await showBookConfirm(
       context,
-      title: 'Limite dépassée',
-      message: 'Tu as atteint la limite de photos et de voix (${MediaSpace.mb(space.used)} sur '
-          '${MediaSpace.mb(space.limit)}).\n\nEnregistrer la page sans ses photos et enregistrements ?',
-      confirmLabel: 'Enregistrer sans',
+      title: tr('Limite dépassée'),
+      message: tr('Tu as atteint la limite de photos et de voix ({0} sur {1}).\n\nEnregistrer la page sans ses photos et enregistrements ?', [MediaSpace.mb(space.used), MediaSpace.mb(space.limit)]),
+      confirmLabel: tr('Enregistrer sans'),
     );
     if (!keep || _voice) return false; // une page racontée ne va pas sans sa voix
     setState(_pendingMedia.clear);
@@ -614,14 +613,14 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
   }
 
   Future<void> _addPhoto() async {
-    if (!await requireAccount(context, ref, 'Ajouter une photo')) return;
+    if (!await requireAccount(context, ref, tr('Ajouter une photo'))) return;
     if (!mounted) return;
     final source = await showBookChoice<ImageSource>(
       context,
-      title: 'Ajouter une photo',
-      options: const [
-        (ImageSource.camera, 'Prendre une photo', 'Une photo d\'époque, un objet, un lieu'),
-        (ImageSource.gallery, 'Choisir dans la galerie', null),
+      title: tr('Ajouter une photo'),
+      options: [
+        (ImageSource.camera, tr('Prendre une photo'), tr('Une photo d\'époque, un objet, un lieu')),
+        (ImageSource.gallery, tr('Choisir dans la galerie'), null),
       ],
     );
     if (source == null) return;
@@ -639,7 +638,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
       // « Qui est sur la photo ? » : la légende est proposée tout de suite (on peut passer).
       await _editPending(photo);
     } catch (e) {
-      showBookToast('Impossible d\'ajouter cette photo.', error: true);
+      showBookToast(tr('Impossible d\'ajouter cette photo.'), error: true);
     }
   }
 
@@ -657,13 +656,13 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
     if (result == null) return;
     await runBookAction(() async {
       await ref.read(bookActionsProvider).updateMedia(photo, caption: result.$1, takenYear: result.$2);
-      return 'Légende enregistrée.';
+      return tr('Légende enregistrée.');
     });
   }
 
   Future<void> _record() async {
     FocusScope.of(context).unfocus();
-    if (!await requireAccount(context, ref, 'Enregistrer ta voix')) return;
+    if (!await requireAccount(context, ref, tr('Enregistrer ta voix'))) return;
     if (!mounted) return;
     final result = await showDialog<PendingMedia>(
       context: context,
@@ -688,7 +687,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
 
     final question = library.question(widget.questionId);
     if (question == null) {
-      return const Scaffold(body: BookPage(backLabel: 'Retour', children: [EmptyNote('Cette page est introuvable.')]));
+      return Scaffold(body: BookPage(backLabel: tr('Retour'), children: [EmptyNote(tr('Cette page est introuvable.'))]));
     }
     final chapter = library.chapterNumber(question.categoryId);
     final color = library.categoryOf(question)?.color ?? BookColors.chapter(chapter - 1);
@@ -735,7 +734,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                   child: Column(
                     children: [
                       _TopBar(
-                        label: 'CHAPITRE ${toRoman(chapter)}  ·  PAGE ${library.pageNumber(question.id)}',
+                        label: tr('CHAPITRE {0}  ·  PAGE {1}', [toRoman(chapter), library.pageNumber(question.id)]),
                         color: color,
                         saving: _saving,
                         onClose: _saving ? null : _close,
@@ -756,8 +755,8 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                 const SizedBox(height: 8),
                                 Text(
                                   question.isCustom && question.askerId != library.me.id
-                                      ? 'Question de ${library.person(question.askerId!).displayName}'
-                                      : '${library.me.displayName}, le ${formatFrenchDate(DateTime.now())}',
+                                      ? tr('Question de {0}', [library.person(question.askerId!).displayName])
+                                      : tr('{0}, le {1}', [library.me.displayName, formatFrenchDate(DateTime.now())]),
                                   style: BookText.caption(size: 14),
                                 ),
                                 if (_restoredDraft)
@@ -769,7 +768,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                         const SizedBox(width: 6),
                                         Expanded(
                                           child: Text(
-                                            'Brouillon retrouvé : tu reprends là où tu t\'étais arrêté.',
+                                            tr('Brouillon retrouvé : tu reprends là où tu t\'étais arrêté.'),
                                             style: BookText.caption(
                                                 size: 14, color: BookColors.deepen(BookColors.sage, 0.3)),
                                           ),
@@ -780,7 +779,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                             _store.clearDraft(widget.questionId);
                                             setState(() => _restoredDraft = false);
                                           },
-                                          child: const Text('Revenir à ma page'),
+                                          child: Text(tr('Revenir à ma page')),
                                         ),
                                       ],
                                     ),
@@ -790,7 +789,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                   open: _showPrompts,
                                   onToggle: () => setState(() => _showPrompts = !_showPrompts),
                                   icon: Icons.tips_and_updates_outlined,
-                                  title: 'Pistes pour écrire',
+                                  title: tr('Pistes pour écrire'),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
@@ -808,7 +807,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                     open: _showFamily,
                                     onToggle: () => setState(() => _showFamily = !_showFamily),
                                     icon: Icons.people_outline_rounded,
-                                    title: 'Ce que la famille a écrit (${family.length})',
+                                    title: tr('Ce que la famille a écrit ({0})', [family.length]),
                                     child: Column(
                                       children: [
                                         for (final a in family)
@@ -864,7 +863,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                 onRemovePending: (m) => setState(() => _pendingMedia.remove(m)),
                                 onRemoveSaved: (m) => runBookAction(() async {
                                   await ref.read(bookActionsProvider).deleteMedia(m);
-                                  return 'Photo retirée.';
+                                  return tr('Photo retirée.');
                                 }),
                                 onEditPending: _editPending,
                                 onEditSaved: _editSaved,
@@ -874,7 +873,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                 open: _showDetails,
                                 onToggle: () => setState(() => _showDetails = !_showDetails),
                                 icon: Icons.tune_rounded,
-                                title: 'Détails de la page${_details.summary.isEmpty ? '' : ' · ${_details.summary}'}',
+                                title: tr('Détails de la page{0}', [_details.summary.isEmpty ? '' : ' · ${_details.summary}']),
                                 child: PageDetailsEditor(
                                   details: _details,
                                   library: library,
@@ -888,7 +887,7 @@ class _WriteScreenState extends ConsumerState<WriteScreen> with TickerProviderSt
                                     onPressed: _saving ? null : () => _tearOut(existing),
                                     style: TextButton.styleFrom(foregroundColor: BookColors.terracotta),
                                     icon: const Icon(Icons.delete_outline_rounded, size: 19),
-                                    label: const Text('Arracher cette page'),
+                                    label: Text(tr('Arracher cette page')),
                                   ),
                                 ),
                               ],

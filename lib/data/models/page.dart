@@ -42,12 +42,10 @@ class Answer {
       );
 
   /// Colonnes lues par l'app.
-  static const columns = 'id, user_id, question_id, custom_question_id, text, created_at, updated_at, deleted_at, '
-      'visibility, family_id, sealed_until, recipient_id, memory_year, memory_place, mentions, told_aloud, '
-      'memory_precision, memory_season';
+  static const columns = 'id, user_id, question_id, custom_question_id, text, created_at, updated_at, deleted_at, visibility, family_id, sealed_until, recipient_id, memory_year, memory_place, mentions, told_aloud, memory_precision, memory_season';
 
   /// Mention des pages enregistrées plutôt qu'écrites.
-  static const toldAloudLabel = 'Racontée à voix haute';
+  static String get toldAloudLabel => tr('Racontée à voix haute');
 
   final int id;
   final int questionId;
@@ -98,9 +96,10 @@ enum MemoryPrecision {
   about('Environ'),
   decade('La décennie');
 
-  const MemoryPrecision(this.label);
+  const MemoryPrecision(this._label);
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static MemoryPrecision fromName(String? name) =>
       values.firstWhere((v) => v.name == name, orElse: () => MemoryPrecision.year);
@@ -113,9 +112,10 @@ enum Season {
   automne('automne'),
   hiver('hiver');
 
-  const Season(this.label);
+  const Season(this._label);
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static Season? fromName(String? name) => values.where((v) => v.name == name).firstOrNull;
 }
@@ -126,8 +126,8 @@ String memoryDateLabel(int? year, [MemoryPrecision precision = MemoryPrecision.y
   final decade = year ~/ 10 * 10;
   final base = switch (precision) {
     MemoryPrecision.year => '$year',
-    MemoryPrecision.about => 'vers $year',
-    MemoryPrecision.decade => decade >= 1900 && decade < 2000 ? 'années ${decade % 100}' : 'années $decade',
+    MemoryPrecision.about => tr('vers {0}', [year]),
+    MemoryPrecision.decade => decade >= 1900 && decade < 2000 ? tr('années {0}', [decade % 100]) : tr('années {0}', [decade]),
   };
   if (season == null) return base;
   return precision == MemoryPrecision.year ? '${season.label} $base' : '${season.label}, $base';
@@ -139,9 +139,10 @@ enum PageVisibility {
   family('Une seule famille'),
   private('Seulement moi');
 
-  const PageVisibility(this.label);
+  const PageVisibility(this._label);
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static PageVisibility fromName(String? name) =>
       values.firstWhere((v) => v.name == name, orElse: () => PageVisibility.families);

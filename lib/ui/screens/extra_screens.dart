@@ -14,6 +14,7 @@ import '../widgets/book_page.dart';
 import '../widgets/ornaments.dart';
 import '../widgets/paper.dart';
 import '../../core/router/routes.dart';
+import '../../core/i18n/i18n.dart';
 
 // ---------------------------------------------------------------------------
 // Corbeille (A5)
@@ -27,14 +28,14 @@ class TrashScreen extends ConsumerWidget {
     return Scaffold(
       body: AsyncBook<Library>(
         value: ref.watch(libraryProvider),
-        backLabel: 'Corbeille',
+        backLabel: tr('Corbeille'),
         builder: (library) => BookPage(
-          backLabel: 'Corbeille',
+          backLabel: tr('Corbeille'),
           onRefresh: () => refreshBook(ref),
           children: [
-            Text('Les pages effacées restent ici 30 jours, puis disparaissent pour de bon.', style: BookText.caption(size: 15)),
+            Text(tr('Les pages effacées restent ici 30 jours, puis disparaissent pour de bon.'), style: BookText.caption(size: 15)),
             const SizedBox(height: 16),
-            if (library.trash.isEmpty) const EmptyNote('La corbeille est vide.'),
+            if (library.trash.isEmpty) EmptyNote(tr('La corbeille est vide.')),
             for (final a in library.trash)
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
@@ -42,12 +43,12 @@ class TrashScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(library.question(a.questionId)?.fullTitle ?? 'Page', style: BookText.heading(size: 18)),
+                      Text(library.question(a.questionId)?.fullTitle ?? tr('Page'), style: BookText.heading(size: 18)),
                       const SizedBox(height: 6),
                       Text(a.text, maxLines: 4, overflow: TextOverflow.ellipsis, style: BookText.prose(size: 15)),
                       const SizedBox(height: 6),
                       Text(
-                        'Effacée ${relativeFrenchDate(a.deletedAt)} · disparaît le ${formatFrenchDate(a.deletedAt!.add(const Duration(days: 30)))}',
+                        tr('Effacée {0} · disparaît le {1}', [relativeFrenchDate(a.deletedAt), formatFrenchDate(a.deletedAt!.add(const Duration(days: 30)))]),
                         style: BookText.caption(size: 12.5),
                       ),
                       Row(
@@ -57,33 +58,33 @@ class TrashScreen extends ConsumerWidget {
                             onPressed: () async {
                               final ok = await showBookConfirm(
                                 context,
-                                title: 'Effacer pour de bon ?',
-                                message: 'On ne pourra plus la récupérer.',
-                                confirmLabel: 'Effacer',
+                                title: tr('Effacer pour de bon ?'),
+                                message: tr('On ne pourra plus la récupérer.'),
+                                confirmLabel: tr('Effacer'),
                                 destructive: true,
                               );
                               if (!ok) return;
                               await runBookAction(() async {
                                 await ref.read(bookActionsProvider).purgeAnswer(a.id);
-                                return 'Page effacée pour de bon.';
+                                return tr('Page effacée pour de bon.');
                               });
                             },
-                            child: const Text('Effacer'),
+                            child: Text(tr('Effacer')),
                           ),
                           FilledButton.icon(
                             onPressed: library.myAnswerFor(a.questionId) != null
                                 ? null
                                 : () => runBookAction(() async {
                                       await ref.read(bookActionsProvider).restoreAnswer(a.id);
-                                      return 'Page remise dans le livre.';
+                                      return tr('Page remise dans le livre.');
                                     }),
                             icon: const Icon(Icons.restore_rounded, size: 18),
-                            label: const Text('Récupérer'),
+                            label: Text(tr('Récupérer')),
                           ),
                         ],
                       ),
                       if (library.myAnswerFor(a.questionId) != null)
-                        Text('Tu as réécrit cette page depuis : elle ne peut pas revenir.', style: BookText.caption(size: 12.5)),
+                        Text(tr('Tu as réécrit cette page depuis : elle ne peut pas revenir.'), style: BookText.caption(size: 12.5)),
                     ],
                   ),
                 ),
@@ -107,16 +108,16 @@ class ActivityScreen extends ConsumerWidget {
     return Scaffold(
       body: AsyncBook<(Library, List<ActivityEvent>)>(
         value: _combine(ref.watch(libraryProvider), ref.watch(activityProvider)),
-        backLabel: 'Quoi de neuf ?',
+        backLabel: tr('Quoi de neuf ?'),
         builder: (data) {
           final (library, events) = data;
           return BookPage(
-            backLabel: 'Quoi de neuf ?',
+            backLabel: tr('Quoi de neuf ?'),
             onRefresh: () => refreshBook(ref),
             children: [
-              Text('Ce qui s\'est passé dans tes familles ces 30 derniers jours.', style: BookText.caption(size: 15)),
-              const OrnamentDivider(label: 'Récemment', padding: EdgeInsets.only(top: 24, bottom: 10)),
-              if (events.isEmpty) const EmptyNote('Rien de neuf pour l\'instant. Pose une question à un proche pour lancer la conversation !'),
+              Text(tr('Ce qui s\'est passé dans tes familles ces 30 derniers jours.'), style: BookText.caption(size: 15)),
+              OrnamentDivider(label: tr('Récemment'), padding: EdgeInsets.only(top: 24, bottom: 10)),
+              if (events.isEmpty) EmptyNote(tr('Rien de neuf pour l\'instant. Pose une question à un proche pour lancer la conversation !')),
               for (final e in events) ActivityTile(event: e, library: library),
             ],
           );
@@ -144,17 +145,17 @@ class ActivityTile extends StatelessWidget {
     final who = library.person(event.actorId);
     final question = event.questionId == null ? null : library.question(event.questionId!);
     final (icon, text) = switch (event.kind) {
-      'page' => (Icons.edit_note_rounded, '${who.displayName} a écrit « ${question?.shortTitle ?? 'une page'} »'),
+      'page' => (Icons.edit_note_rounded, tr('{0} a écrit « {1} »', [who.displayName, question?.shortTitle ?? tr('une page')])),
       'reaction' => (Icons.favorite_outline_rounded,
-          '${who.displayName} a réagi ${ReactionKind.fromName(event.detail)?.emoji ?? ''} à ta page « ${question?.shortTitle ?? ''} »'),
+          tr('{0} a réagi {1} à ta page « {2} »', [who.displayName, ReactionKind.fromName(event.detail)?.emoji ?? '', question?.shortTitle ?? ''])),
       'comment' => (Icons.sticky_note_2_outlined, '${who.displayName} : « ${event.detail ?? ''} »'),
-      'version' => (Icons.record_voice_over_outlined, '${who.displayName} a raconté sa version de « ${question?.shortTitle ?? ''} »'),
-      'question' => (Icons.forum_outlined, '${who.displayName} demande à la famille : « ${event.detail ?? ''} »'),
-      'answered' => (Icons.mark_chat_read_outlined, '${who.displayName} a répondu à ta question « ${event.detail ?? ''} »'),
-      'mention' => (Icons.person_pin_outlined, '${who.displayName} parle de toi dans « ${question?.shortTitle ?? 'une page'} »'),
-      'capsule' => (Icons.hourglass_bottom_rounded, 'La capsule de ${who.displayName} vient de s\'ouvrir'),
-      'invitation' => (Icons.mail_outline_rounded, '${who.displayName} t\'invite dans une famille'),
-      'join' => (Icons.group_add_outlined, '${who.displayName} a rejoint « ${event.detail ?? 'ta famille'} »'),
+      'version' => (Icons.record_voice_over_outlined, tr('{0} a raconté sa version de « {1} »', [who.displayName, question?.shortTitle ?? ''])),
+      'question' => (Icons.forum_outlined, tr('{0} demande à la famille : « {1} »', [who.displayName, event.detail ?? ''])),
+      'answered' => (Icons.mark_chat_read_outlined, tr('{0} a répondu à ta question « {1} »', [who.displayName, event.detail ?? ''])),
+      'mention' => (Icons.person_pin_outlined, tr('{0} parle de toi dans « {1} »', [who.displayName, question?.shortTitle ?? tr('une page')])),
+      'capsule' => (Icons.hourglass_bottom_rounded, tr('La capsule de {0} vient de s\'ouvrir', [who.displayName])),
+      'invitation' => (Icons.mail_outline_rounded, tr('{0} t\'invite dans une famille', [who.displayName])),
+      'join' => (Icons.group_add_outlined, tr('{0} a rejoint « {1} »', [who.displayName, event.detail ?? tr('ta famille')])),
       _ => (Icons.circle_outlined, who.displayName),
     };
     return InkWell(

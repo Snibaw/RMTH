@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/app_info.dart';
+import 'core/i18n/i18n.dart';
 import 'core/router/app_router.dart';
 import 'core/services/push.dart';
 import 'core/services/reminders.dart';
@@ -58,6 +59,8 @@ Future<void> main() async {
   );
 
   final prefs = await SharedPreferences.getInstance();
+  // Langue de l'app (Réglages, ou celle du téléphone) avant le premier texte affiché.
+  I18n.applyFromSettingsJson(prefs.getString('settings'));
   await loadAppInfo();
   await _preloadFonts();
   await RmthApi.init();

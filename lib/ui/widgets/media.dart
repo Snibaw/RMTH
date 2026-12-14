@@ -20,6 +20,7 @@ import '../../state/outbox.dart';
 import '../../state/providers.dart';
 import 'avatars.dart';
 import 'book_dialogs.dart';
+import '../../core/i18n/i18n.dart';
 
 export '../../state/outbox.dart' show PendingMedia;
 
@@ -33,13 +34,13 @@ String formatDuration(int? ms) {
 Future<(String, int?)?> editPhotoCaption(BuildContext context, {String caption = '', int? year}) async {
   final values = await showBookTextInput(
     context,
-    title: 'Légende de la photo',
-    message: 'Qui est sur la photo ? Où, à quelle occasion ?',
+    title: tr('Légende de la photo'),
+    message: tr('Qui est sur la photo ? Où, à quelle occasion ?'),
     fields: [
-      BookField(label: 'Légende', initialValue: caption, optional: true, hint: 'Ex. Mamie et Jeanne à Étretat'),
-      BookField(label: 'Année', initialValue: year?.toString() ?? '', optional: true, numeric: true, hint: 'Ex. 1968'),
+      BookField(label: tr('Légende'), initialValue: caption, optional: true, hint: tr('Ex. Mamie et Jeanne à Étretat')),
+      BookField(label: tr('Année'), initialValue: year?.toString() ?? '', optional: true, numeric: true, hint: tr('Ex. 1968')),
     ],
-    confirmLabel: 'Garder',
+    confirmLabel: tr('Garder'),
   );
   if (values == null) return null;
   final parsed = int.tryParse(values[1].trim());
@@ -126,7 +127,7 @@ class _Thumb extends StatelessWidget {
                 Positioned.fill(
                   child: Semantics(
                     button: true,
-                    label: legend.isEmpty ? 'Photo sans légende. Toucher pour la légender' : 'Photo : $legend. Toucher pour modifier',
+                    label: legend.isEmpty ? tr('Photo sans légende. Toucher pour la légender') : tr('Photo : {0}. Toucher pour modifier', [legend]),
                     child: GestureDetector(
                       onTap: onTap,
                       child: Container(
@@ -146,7 +147,7 @@ class _Thumb extends StatelessWidget {
                   top: -6,
                   child: IconButton(
                     visualDensity: VisualDensity.compact,
-                    tooltip: 'Retirer la photo',
+                    tooltip: tr('Retirer la photo'),
                     onPressed: onRemove,
                     icon: const CircleAvatar(
                       radius: 11,
@@ -160,7 +161,7 @@ class _Thumb extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            legend.isEmpty ? '+ légende' : legend,
+            legend.isEmpty ? tr('+ légende') : legend,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
@@ -267,7 +268,7 @@ class PageMedia extends StatelessWidget {
                   final legend = photoLegend(p.caption, p.takenYear);
                   return Semantics(
                     button: true,
-                    label: legend.isEmpty ? 'Photo ${i + 1} sur ${photos.length}' : 'Photo : $legend',
+                    label: legend.isEmpty ? tr('Photo {0} sur {1}', [i + 1, photos.length]) : tr('Photo : {0}', [legend]),
                     child: GestureDetector(
                       onTap: () => _openPhoto(context, photos, i),
                       child: Transform.rotate(
@@ -437,7 +438,7 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer> {
       _loaded = true;
       return true;
     } catch (e) {
-      showBookToast('Impossible de lire cet enregistrement.', error: true);
+      showBookToast(tr('Impossible de lire cet enregistrement.'), error: true);
       return false;
     }
   }
@@ -486,7 +487,7 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer> {
       child: Row(
         children: [
           IconButton(
-            tooltip: _playing ? 'Mettre en pause' : 'Écouter',
+            tooltip: _playing ? tr('Mettre en pause') : tr('Écouter'),
             onPressed: _toggle,
             icon: Icon(_playing ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded, size: 42),
             color: BookColors.terracotta,
@@ -500,8 +501,8 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer> {
                     void seek(Offset local) => _seekTo(local.dx / constraints.maxWidth);
                     return Semantics(
                       slider: true,
-                      label: widget.label ?? 'Enregistrement',
-                      value: '${formatDuration(_position.inMilliseconds)} sur ${formatDuration(total)}',
+                      label: widget.label ?? tr('Enregistrement'),
+                      value: tr('{0} sur {1}', [formatDuration(_position.inMilliseconds), formatDuration(total)]),
                       onIncrease: () => _seekTo(progress + 0.1),
                       onDecrease: () => _seekTo(progress - 0.1),
                       child: GestureDetector(
@@ -539,7 +540,7 @@ class _VoicePlayerState extends ConsumerState<VoicePlayer> {
           const SizedBox(width: 6),
           Semantics(
             button: true,
-            label: 'Vitesse de lecture : ${_speed}x',
+            label: tr('Vitesse de lecture : {0}x', [_speed]),
             excludeSemantics: true,
             child: InkWell(
               onTap: _cycleSpeed,
@@ -627,17 +628,17 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
       // Site : on demande vraiment le micro au navigateur, et on dit quoi faire s'il est bloqué.
       switch (await requestWebMic()) {
         case 'refuse':
-          showBookToast('Le micro est bloqué pour ce site : touche le cadenas à côté de l\'adresse, puis Micro › Autoriser.', error: true);
+          showBookToast(tr('Le micro est bloqué pour ce site : touche le cadenas à côté de l\'adresse, puis Micro › Autoriser.'), error: true);
           return;
         case 'absent':
-          showBookToast('Aucun micro trouvé sur cet appareil.', error: true);
+          showBookToast(tr('Aucun micro trouvé sur cet appareil.'), error: true);
           return;
         case 'indisponible':
-          showBookToast('Ce navigateur ne donne pas accès au micro. Ouvre le site dans Chrome ou Safari.', error: true);
+          showBookToast(tr('Ce navigateur ne donne pas accès au micro. Ouvre le site dans Chrome ou Safari.'), error: true);
           return;
       }
     } else if (!await _recorder.hasPermission()) {
-      showBookToast('Autorise le micro pour enregistrer ta voix.', error: true);
+      showBookToast(tr('Autorise le micro pour enregistrer ta voix.'), error: true);
       return;
     }
     BookFeedback.play(BookSound.recOn);
@@ -720,16 +721,16 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
     final elapsed = _watch.elapsed;
     final recent = _levels.length > 28 ? _levels.sublist(_levels.length - 28) : _levels;
     return AlertDialog(
-      title: Text('Raconter à voix haute', style: BookText.heading(size: 22)),
+      title: Text(tr('Raconter à voix haute'), style: BookText.heading(size: 22)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             !_recording
-                ? 'Ta voix sera gardée avec la page : tes proches pourront l\'écouter.'
+                ? tr('Ta voix sera gardée avec la page : tes proches pourront l\'écouter.')
                 : _paused
-                    ? 'En pause. Reprends quand tu veux.'
-                    : 'Raconte ton souvenir comme si tu parlais à tes petits-enfants.',
+                    ? tr('En pause. Reprends quand tu veux.')
+                    : tr('Raconte ton souvenir comme si tu parlais à tes petits-enfants.'),
             style: BookText.caption(size: 14.5),
           ),
           const SizedBox(height: 16),
@@ -743,21 +744,21 @@ class _VoiceRecorderDialogState extends State<VoiceRecorderDialog> {
             liveRegion: true,
             child: Text(formatDuration(elapsed.inMilliseconds), style: BookText.number(size: 36, color: BookColors.leather)),
           ),
-          Text('5 minutes au plus', style: BookText.caption(size: 12)),
+          Text(tr('5 minutes au plus'), style: BookText.caption(size: 12)),
         ],
       ),
       actions: [
-        if (!_recording) TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        if (!_recording) TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler'))),
         if (_recording)
           OutlinedButton.icon(
             onPressed: _togglePause,
             icon: Icon(_paused ? Icons.mic_rounded : Icons.pause_rounded),
-            label: Text(_paused ? 'Reprendre' : 'Pause'),
+            label: Text(_paused ? tr('Reprendre') : tr('Pause')),
           ),
         FilledButton.icon(
           onPressed: _recording ? _stop : _start,
           icon: Icon(_recording ? Icons.stop_rounded : Icons.mic_rounded),
-          label: Text(_recording ? 'Terminer' : 'Commencer'),
+          label: Text(_recording ? tr('Terminer') : tr('Commencer')),
           style: FilledButton.styleFrom(backgroundColor: _recording ? BookColors.seal : null),
         ),
       ],

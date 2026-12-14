@@ -7,6 +7,7 @@ import '../../core/router/page_turn.dart' show CurlPainter, PageCurl;
 import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../state/providers.dart';
+import '../../core/i18n/i18n.dart';
 
 /// Ouverture du livre au lancement, en deux temps :
 /// 1. le ruban noué autour du livre se défait (le nœud tourne, les deux brins glissent hors de l'écran) ;
@@ -353,7 +354,7 @@ class _Cover extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Raconte Moi\nTon Histoire',
+                            tr('Raconte Moi\nTon Histoire'),
                             textAlign: TextAlign.center,
                             style: BookText.display(size: 36, color: BookColors.ink).copyWith(height: 1.15),
                           ),
@@ -371,7 +372,7 @@ class _Cover extends StatelessWidget {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            name.isEmpty ? 'Le livre de mes souvenirs' : 'Les souvenirs de\n$name',
+                            name.isEmpty ? tr('Le livre de mes souvenirs') : tr('Les souvenirs de\n{0}', [name]),
                             textAlign: TextAlign.center,
                             style: BookText.hand(size: 27, color: BookColors.terracotta),
                           ),
@@ -433,7 +434,7 @@ class _BobbingHintState extends State<_BobbingHint> with SingleTickerProviderSta
         );
       },
       child: Text(
-        "Appuie n'importe où pour commencer",
+        tr('Appuie n\'importe où pour commencer'),
         textAlign: TextAlign.center,
         style: BookText.body(size: 16, color: widget.color),
       ),

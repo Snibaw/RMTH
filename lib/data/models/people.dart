@@ -83,8 +83,8 @@ class Person {
 
   String get displayName {
     if (fullName.isNotEmpty) return fullName;
-    if (readerCode.isNotEmpty) return 'Lecteur $readerCode';
-    return 'Un lecteur';
+    if (readerCode.isNotEmpty) return tr('Lecteur {0}', [readerCode]);
+    return tr('Un lecteur');
   }
 }
 
@@ -100,7 +100,7 @@ class Family {
   /// Ligne de `families` avec `family_members(joined_at, profiles(*))`.
   factory Family.fromJson(Json json) => Family(
         id: asInt(json['id']),
-        name: asString(json['name'], 'Famille'),
+        name: asString(json['name'], tr('Famille')),
         ownerId: asString(json['owner_id']),
         createdAt: asDate(json['created_at']),
         members: [
@@ -149,7 +149,7 @@ class Invitation {
     return Invitation(
       id: asInt(json['id']),
       familyId: asInt(json['family_id']),
-      familyName: family is Map ? asString(family['name'], 'une famille') : 'une famille',
+      familyName: family is Map ? asString(family['name'], tr('une famille')) : tr('une famille'),
       inviter: inviter is Map
           ? Person.fromJson(Map<String, dynamic>.from(inviter))
           : Person.unknown(asString(json['inviter_id'])),

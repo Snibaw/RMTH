@@ -19,6 +19,7 @@ import '../core/utils/app_log.dart';
 import '../core/utils/photo_privacy.dart';
 import 'models/json.dart';
 import 'models/models.dart';
+import '../core/i18n/i18n.dart';
 
 part 'api/account.dart';
 part 'api/admin.dart';
@@ -77,7 +78,7 @@ abstract class _ApiCore {
   /// Identifiant du lecteur connecté.
   UserId get myId {
     final user = _auth.currentUser;
-    if (user == null) throw ApiException.rejected(userMessage: 'Tu n\'es pas connecté.');
+    if (user == null) throw ApiException.rejected(userMessage: tr('Tu n\'es pas connecté.'));
     return user.id;
   }
 
@@ -127,40 +128,40 @@ abstract class _ApiCore {
       if (e.message.contains(demoMarker)) return ApiException.rejected(userMessage: demoMessage, details: e.code);
       if (ours.contains(e.code)) return ApiException.rejected(userMessage: e.message, details: e.code);
       if (e.code == '42501' || e.message.contains('row-level security')) {
-        return ApiException.rejected(userMessage: 'Tu n\'as pas le droit de faire ça.', details: e.message);
+        return ApiException.rejected(userMessage: tr('Tu n\'as pas le droit de faire ça.'), details: e.message);
       }
       if (e.code == '23514') {
-        return ApiException.rejected(userMessage: 'Ce texte est vide ou trop long.', details: e.message);
+        return ApiException.rejected(userMessage: tr('Ce texte est vide ou trop long.'), details: e.message);
       }
       return ApiException.server('${e.code}: ${e.message}');
     }
     if (e is AuthException) {
       final code = e.code ?? '';
       final message = switch (code) {
-        'otp_expired' => 'Ce code n\'est pas le bon, ou il n\'est plus valable.',
+        'otp_expired' => tr('Ce code n\'est pas le bon, ou il n\'est plus valable.'),
         'email_exists' ||
         'user_already_exists' =>
-          'Cette adresse a déjà un livre : connecte-toi avec elle (ou avec Google).',
-        'invalid_credentials' => 'Adresse ou mot de passe incorrect.',
-        'email_not_confirmed' => 'Ton adresse n\'est pas encore confirmée : saisis le code reçu par e-mail.',
-        'weak_password' => 'Ce mot de passe est trop simple : au moins 8 caractères.',
-        'same_password' => 'C\'est déjà ton mot de passe actuel.',
-        'captcha_failed' => 'La petite vérification anti-robot a échoué. Réessaie.',
-        'email_provider_disabled' => 'La connexion par e-mail n\'est pas encore ouverte.',
+          tr('Cette adresse a déjà un livre : connecte-toi avec elle (ou avec Google).'),
+        'invalid_credentials' => tr('Adresse ou mot de passe incorrect.'),
+        'email_not_confirmed' => tr('Ton adresse n\'est pas encore confirmée : saisis le code reçu par e-mail.'),
+        'weak_password' => tr('Ce mot de passe est trop simple : au moins 8 caractères.'),
+        'same_password' => tr('C\'est déjà ton mot de passe actuel.'),
+        'captcha_failed' => tr('La petite vérification anti-robot a échoué. Réessaie.'),
+        'email_provider_disabled' => tr('La connexion par e-mail n\'est pas encore ouverte.'),
         'unexpected_failure' when e.message.contains('Database error') =>
-          'Cette adresse e-mail n\'est pas acceptée (adresse jetable ?).',
+          tr('Cette adresse e-mail n\'est pas acceptée (adresse jetable ?).'),
         'over_email_send_rate_limit' ||
         'over_request_rate_limit' =>
-          'Trop de demandes d\'un coup. Réessaie dans quelques minutes.',
-        'otp_disabled' || 'user_not_found' => 'Aucun livre n\'est relié à cette adresse.',
-        'email_address_invalid' || 'validation_failed' => 'Cette adresse e-mail ne semble pas valide.',
-        'anonymous_provider_disabled' => 'La connexion n\'est pas encore ouverte sur le serveur.',
-        'identity_already_exists' => 'Ce compte Google est déjà relié à un autre livre.',
+          tr('Trop de demandes d\'un coup. Réessaie dans quelques minutes.'),
+        'otp_disabled' || 'user_not_found' => tr('Aucun livre n\'est relié à cette adresse.'),
+        'email_address_invalid' || 'validation_failed' => tr('Cette adresse e-mail ne semble pas valide.'),
+        'anonymous_provider_disabled' => tr('La connexion n\'est pas encore ouverte sur le serveur.'),
+        'identity_already_exists' => tr('Ce compte Google est déjà relié à un autre livre.'),
         'provider_disabled' ||
         'validation_failed_provider' =>
-          'La connexion Google n\'est pas encore activée sur le serveur.',
-        'manual_linking_disabled' => 'La liaison de compte n\'est pas encore activée sur le serveur.',
-        _ => e.statusCode == '403' ? 'Ce code n\'est pas le bon.' : 'La connexion n\'a pas abouti.',
+          tr('La connexion Google n\'est pas encore activée sur le serveur.'),
+        'manual_linking_disabled' => tr('La liaison de compte n\'est pas encore activée sur le serveur.'),
+        _ => e.statusCode == '403' ? tr('Ce code n\'est pas le bon.') : tr('La connexion n\'a pas abouti.'),
       };
       return ApiException.rejected(userMessage: message, details: '$code ${e.message}');
     }

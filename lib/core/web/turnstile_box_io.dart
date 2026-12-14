@@ -1,3 +1,4 @@
+import '../i18n/i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -44,7 +45,7 @@ class _TurnstileBoxState extends State<TurnstileBox> {
 function go() {
   turnstile.render('#w', {
     sitekey: ${_jsString(siteKey)},
-    language: 'fr',
+    language: '${I18n.code}',
     theme: 'light',
     callback: function (t) { TurnstileBridge.postMessage('ok:' + t); },
     'error-callback': function (e) { TurnstileBridge.postMessage('err:' + e); }

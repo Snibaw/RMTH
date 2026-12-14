@@ -10,6 +10,7 @@ import '../../state/local_store.dart';
 import 'book_dialogs.dart';
 import 'ornaments.dart';
 import 'stamps.dart';
+import '../../core/i18n/i18n.dart';
 
 // =============================================================================
 // Le marque-page qui se remplit d'encre pendant qu'on écrit
@@ -36,7 +37,7 @@ class WordRibbon extends StatelessWidget {
     final full = words >= goal;
     final ink = words < marks.first ? _sepia : color;
     return Semantics(
-      label: 'Marque-page : $words mots sur $goal',
+      label: tr('Marque-page : {0} mots sur {1}', [words, goal]),
       child: SizedBox(
         width: _width + 12,
         height: height + 16,
@@ -205,7 +206,7 @@ class _PostItTipState extends ConsumerState<PostItTip> {
                           await Future<void>.delayed(BookMotion.scaled(const Duration(milliseconds: 400)));
                           store.markTipSeen(widget.id);
                         },
-                  child: const Text('Compris'),
+                  child: Text(tr('Compris')),
                 ),
               ),
             ],
@@ -227,8 +228,8 @@ class StreakCandleCard extends ConsumerStatefulWidget {
 
   final Library library;
 
-  static const explanation =
-      'Ta bougie grandit chaque jour où tu écris une page. Un jour d\'oubli ? Ton marque-page doré de la semaine la protège.';
+  static String get explanation =>
+      tr('Ta bougie grandit chaque jour où tu écris une page. Un jour d\'oubli ? Ton marque-page doré de la semaine la protège.');
 
   @override
   ConsumerState<StreakCandleCard> createState() => _StreakCandleCardState();
@@ -292,7 +293,7 @@ class _StreakCandleCardState extends ConsumerState<StreakCandleCard> with Single
       children: [
         Semantics(
           button: true,
-          label: 'Bougie : $days jours d\'affilée',
+          label: tr('Bougie : {0} jours d\'affilée', [days]),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () {
@@ -324,14 +325,14 @@ class _StreakCandleCardState extends ConsumerState<StreakCandleCard> with Single
                     children: [
                       Text(
                         days == 0
-                            ? 'Écris une page pour allumer ta bougie'
+                            ? tr('Écris une page pour allumer ta bougie')
                             : days == 1
-                                ? '1 jour, ta bougie est allumée'
-                                : '$days jours d\'affilée',
+                                ? tr('1 jour, ta bougie est allumée')
+                                : tr('{0} jours d\'affilée', [days]),
                         style: BookText.hand(size: 23),
                       ),
                       if (days > 0 && !writtenToday)
-                        Text('Écris aujourd\'hui pour qu\'elle grandisse', style: BookText.caption(size: 13.5)),
+                        Text(tr('Écris aujourd\'hui pour qu\'elle grandisse'), style: BookText.caption(size: 13.5)),
                       const SizedBox(height: 6),
                       _WeekMarks(info: info, today: today),
                     ],
@@ -341,7 +342,7 @@ class _StreakCandleCardState extends ConsumerState<StreakCandleCard> with Single
             ),
           ),
         ),
-        const PostItTip(id: 'candle', text: StreakCandleCard.explanation),
+        PostItTip(id: 'candle', text: StreakCandleCard.explanation),
       ],
     );
   }
@@ -733,7 +734,7 @@ class _SaveSummaryState extends State<SaveSummaryView> with SingleTickerProvider
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(28, 28, 28, 16),
                           children: [
-                            Text('PAGE ENREGISTRÉE', style: BookText.label(size: 12, color: BookColors.inkFaint)),
+                            Text(tr('PAGE ENREGISTRÉE'), style: BookText.label(size: 12, color: BookColors.inkFaint)),
                             const SizedBox(height: 8),
                             SizedBox(
                               height: 170,
@@ -765,32 +766,32 @@ class _SaveSummaryState extends State<SaveSummaryView> with SingleTickerProvider
                             _Reveal(
                               t: row1,
                               child: _GaugeRow(
-                                title: 'Chapitre ${d.chapterTitle}',
+                                title: tr('Chapitre {0}', [d.chapterTitle]),
                                 trailing: '${(_lerp(d.chapterBefore, d.chapterAfter, gauge1) * 100).round()} %',
                                 value: _lerp(d.chapterBefore, d.chapterAfter, gauge1),
                                 color: d.color,
                                 note: d.chapterLeft == 0
-                                    ? 'Chapitre complet : le sceau doré est à toi !'
+                                    ? tr('Chapitre complet : le sceau doré est à toi !')
                                     : d.chapterLeft == 1
-                                        ? 'Plus qu\'une page pour le sceau doré'
-                                        : 'Plus que ${d.chapterLeft} pages pour le sceau doré',
+                                        ? tr('Plus qu\'une page pour le sceau doré')
+                                        : tr('Plus que {0} pages pour le sceau doré', [d.chapterLeft]),
                               ),
                             ),
                             _Reveal(
                               t: row2,
                               child: _GaugeRow(
                                 title: WriterRank.steps[rank].$2,
-                                trailing: next == null ? '${d.pagesAfter} pages' : '${d.pagesAfter} / ${next.$1} pages',
+                                trailing: next == null ? tr('{0} pages', [d.pagesAfter]) : tr('{0} / {1} pages', [d.pagesAfter, next.$1]),
                                 value: next == null
                                     ? 1
                                     : _lerp(rankUp ? 0 : WriterRank.progressFor(d.pagesBefore),
                                         WriterRank.progressFor(d.pagesAfter), gauge2),
                                 color: const Color(0xFF86BDEB),
                                 note: rankUp
-                                    ? 'Nouveau rang : une dorure de plus sur ton livre !'
+                                    ? tr('Nouveau rang : une dorure de plus sur ton livre !')
                                     : d.newPage
-                                        ? 'Ton livre s\'est épaissi sur l\'étagère'
-                                        : 'Page mise à jour dans ton livre',
+                                        ? tr('Ton livre s\'est épaissi sur l\'étagère')
+                                        : tr('Page mise à jour dans ton livre'),
                               ),
                             ),
                             if (!d.toldAloud && d.lengthRank > 0 && d.lengthRank <= 3)
@@ -799,8 +800,8 @@ class _SaveSummaryState extends State<SaveSummaryView> with SingleTickerProvider
                                 child: Wrap(
                                   children: [
                                     _Chip(d.lengthRank == 1
-                                        ? 'Ta plus longue page !'
-                                        : 'Ta ${d.lengthRank}e plus longue page'),
+                                        ? tr('Ta plus longue page !')
+                                        : tr('Ta {0}e plus longue page', [d.lengthRank])),
                                   ],
                                 ),
                               ),
@@ -820,7 +821,7 @@ class _SaveSummaryState extends State<SaveSummaryView> with SingleTickerProvider
                                 opacity: stampIn.clamp(0, 1),
                                 child: Text(
                                   d.newStamps.length > 1
-                                      ? '${StampInk.nameOf(stamp.color)} (et ${d.newStamps.length - 1} autre${d.newStamps.length > 2 ? 's' : ''} dans ton album)'
+                                      ? tr('{0} (et {1} autre{2} dans ton album)', [StampInk.nameOf(stamp.color), d.newStamps.length - 1, d.newStamps.length > 2 ? 's' : ''])
                                       : StampInk.nameOf(stamp.color),
                                   textAlign: TextAlign.center,
                                   style: BookText.hand(size: 22, color: BookColors.inkSoft),
@@ -839,7 +840,7 @@ class _SaveSummaryState extends State<SaveSummaryView> with SingleTickerProvider
                             width: double.infinity,
                             child: FilledButton(
                               onPressed: _close,
-                              child: const Text('Continuer'),
+                              child: Text(tr('Continuer')),
                             ),
                           ),
                         ),
@@ -969,23 +970,23 @@ class _CandleGrowthViewState extends State<CandleGrowthView> with SingleTickerPr
                             const SizedBox(height: 18),
                             Text(
                               days <= 0
-                                  ? 'Ta bougie t\'attend'
+                                  ? tr('Ta bougie t\'attend')
                                   : days <= 1
-                                      ? 'Ta bougie est allumée !'
-                                      : '$days jours d\'affilée !',
+                                      ? tr('Ta bougie est allumée !')
+                                      : tr('{0} jours d\'affilée !', [days]),
                               textAlign: TextAlign.center,
                               style: BookText.display(size: 32),
                             ),
                             const SizedBox(height: 8),
                             Text(
                               days <= 0
-                                  ? 'Écris une page aujourd\'hui pour l\'allumer.'
+                                  ? tr('Écris une page aujourd\'hui pour l\'allumer.')
                                   : widget.fromHome &&
                                           !widget.info.written.contains(DateTime(now.year, now.month, now.day))
-                                      ? 'Écris une page aujourd\'hui pour qu\'elle grandisse encore.'
+                                      ? tr('Écris une page aujourd\'hui pour qu\'elle grandisse encore.')
                                       : widget.info.saved.isNotEmpty
-                                          ? 'Ton marque-page doré a sauvé un jour d\'oubli cette semaine.'
-                                          : 'Reviens écrire demain pour qu\'elle grandisse encore.',
+                                          ? tr('Ton marque-page doré a sauvé un jour d\'oubli cette semaine.')
+                                          : tr('Reviens écrire demain pour qu\'elle grandisse encore.'),
                               textAlign: TextAlign.center,
                               style: BookText.hand(size: 22, color: BookColors.inkSoft),
                             ),
@@ -1011,7 +1012,7 @@ class _CandleGrowthViewState extends State<CandleGrowthView> with SingleTickerPr
                     padding: const EdgeInsets.fromLTRB(28, 8, 28, 24),
                     child: SizedBox(
                       width: double.infinity,
-                      child: FilledButton(onPressed: _close, child: const Text('Continuer')),
+                      child: FilledButton(onPressed: _close, child: Text(tr('Continuer'))),
                     ),
                   ),
                 ],
@@ -1116,30 +1117,30 @@ class Postmark extends StatelessWidget {
   final double size;
 
   static const ink = Color(0xFF6F92B8);
-  static const _months = [
-    'JANV.',
-    'FÉVR.',
-    'MARS',
-    'AVR.',
-    'MAI',
-    'JUIN',
-    'JUIL.',
-    'AOÛT',
-    'SEPT.',
-    'OCT.',
-    'NOV.',
-    'DÉC.'
+  static List<String> get _months => [
+    tr('JANV.'),
+    tr('FÉVR.'),
+    tr('MARS'),
+    tr('AVR.'),
+    tr('MAI'),
+    tr('JUIN'),
+    tr('JUIL.'),
+    tr('AOÛT'),
+    tr('SEPT.'),
+    tr('OCT.'),
+    tr('NOV.'),
+    tr('DÉC.')
   ];
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: toldAloud ? 'Page racontée à voix haute' : '$words mots',
+      label: toldAloud ? tr('Page racontée à voix haute') : (words > 1 ? tr('{0} mots', [words]) : tr('{0} mot', [words])),
       child: CustomPaint(
         size: Size.square(size),
         painter: _PostmarkPainter(
           center: toldAloud ? '♪' : '$words',
-          under: toldAloud ? 'À VOIX HAUTE' : (words > 1 ? 'MOTS' : 'MOT'),
+          under: toldAloud ? tr('À VOIX HAUTE') : (words > 1 ? tr('MOTS') : tr('MOT')),
           top: top.toUpperCase(),
           date: '${date.day} ${_months[date.month - 1]} ${date.year}',
         ),
@@ -1234,7 +1235,7 @@ class GoldChapterSeal extends StatelessWidget {
         child: Icon(Icons.star_rounded, color: Colors.white, size: size * 0.58),
       ),
     );
-    if (!stamp || !BookMotion.full) return Semantics(label: 'Chapitre terminé', child: seal);
+    if (!stamp || !BookMotion.full) return Semantics(label: tr('Chapitre terminé'), child: seal);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 1300),
