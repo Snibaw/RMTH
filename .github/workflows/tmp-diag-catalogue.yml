@@ -28,5 +28,6 @@ jobs:
           q("select week_start, question_id, from_queue from public.weekly_questions order by week_start -- semaines")
           q("select id, status, question_id, category_id from public.question_suggestions where status = 'published' order by id -- propositions publiees")
           q("select row_number() over (order by count(*) desc) lecteur, count(*) total, count(*) filter (where a.question_id <= 250) sur_1_250, count(*) filter (where a.question_id > 250) sur_sup250, count(*) filter (where greatest(a.created_at, a.updated_at) >= " + T + ") depuis_ecrasement, count(*) filter (where a.created_at >= '2026-12-10 16:00+00') depuis_10dec from public.answers a group by a.user_id order by total desc -- reponses par lecteur (anonyme)")
-          q("select count(*) from public.skipped_questions -- questions passees")
+          q("select question_id, count(*), min(created_at) from public.answers where question_id > 250 group by 1 order by 1 -- reponses au-dessus de 250")
+          q("select question_id from public.skipped_questions -- passees")
           PY
