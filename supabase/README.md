@@ -4,8 +4,7 @@ Back-end de l'app : base Postgres, authentification et API (PostgREST) hébergé
 
 - `migrations/` : le schéma, en SQL. Toute modification passe par un **nouveau** fichier de migration ;
   un push sur `main` l'applique au projet (Action « Supabase - appliquer le schéma »).
-- `scripts/import_catalogue.py` : recopie chapitres et questions depuis l'ancienne API
-  (Action « Supabase - importer le catalogue », à lancer à la main).
+- Le catalogue (chapitres et questions) vit dans les migrations ; il n'est plus importé de l'ancienne API.
 - Action « Supabase - ping quotidien » : évite la mise en pause de l'offre gratuite.
 
 ## Modèle
