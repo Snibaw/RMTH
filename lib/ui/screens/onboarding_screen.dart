@@ -25,6 +25,9 @@ import '../../core/router/app_router.dart' show pendingLink;
 import '../../core/router/routes.dart';
 import '../../core/i18n/i18n.dart';
 
+/// Fiche de l'app Android sur Google Play (lien du site web).
+const playStoreUrl = 'https://play.google.com/store/apps/details?id=fr.rmth.raconte_moi_ton_histoire';
+
 /// Accueil de bienvenue : une seule page (Papy, « Comment ça marche », la connexion).
 /// Trois façons d'ouvrir son livre : Google (principale), e-mail + mot de passe, ou essai sans compte.
 /// Un compte connu retrouve son livre ; un nouveau confirme son prénom et son nom (pré-remplis par Google).
@@ -246,22 +249,21 @@ extension on _OnboardingScreenState {
           padding: const EdgeInsets.only(top: 14),
           child: EmailAuthPanel(purpose: EmailAuthPurpose.welcome, onDone: _emailDone),
         ),
-      const SizedBox(height: 6),
+      const SizedBox(height: 12),
       if (!_saving)
         Center(
-          child: TextButton(
+          child: OutlinedButton.icon(
             onPressed: _startDemo,
-            child: Text(tr('Essayer sans compte')),
+            icon: const Icon(Icons.auto_stories_outlined),
+            label: Text(tr('Essayer sans compte')),
           ),
         ),
       const SizedBox(height: 14),
       if (kIsWeb)
       Center(
-        child: OutlinedButton.icon(
-          // Lien à venir (Play Store) : pour l'instant le bouton ne fait rien (choix de Snibaw).
-          onPressed: () {},
-          icon: const Icon(Icons.android_rounded),
-          label: Text(tr('Télécharger l\'app Android')),
+        child: TextButton(
+          onPressed: () => openInNewTab(playStoreUrl),
+          child: Text(tr('Télécharger l\'app Android')),
         ),
       ),
       const SizedBox(height: 26),
