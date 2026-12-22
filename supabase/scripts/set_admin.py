@@ -1,4 +1,4 @@
-"""Désigne l'administrateur de l'app (Réglages › Administration).
+"""Désigne l'administrateur de l'app (tableau de bord https://dash.snibaw.pages.dev).
 
 Variables : SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, ADMIN_EMAIL (secret GitHub, une ou plusieurs
 adresses séparées par des virgules) et GMAIL_SMTP_USER (la boîte des alertes, aussi administrateur).

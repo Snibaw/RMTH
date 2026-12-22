@@ -219,10 +219,10 @@ abstract final class Reminders {
           id: 9100,
           title: tr('Alerte de sécurité'),
           body: alerts == 1
-              ? tr('Un compte a été suspendu. À voir dans Signalements.')
-              : tr('{0} comptes suspendus. À voir dans Signalements.', [alerts]),
+              ? tr('Un compte a été suspendu. À voir sur dash.snibaw.pages.dev.')
+              : tr('{0} comptes suspendus. À voir sur dash.snibaw.pages.dev.', [alerts]),
           notificationDetails: _familyDetails,
-          payload: '/signalements',
+          payload: '/accueil',
         );
       }
     } catch (e) {
@@ -237,9 +237,9 @@ abstract final class Reminders {
         await _plugin.show(
           id: 9101,
           title: count == 1 ? tr('Une idée ou un souci') : tr('{0} idées ou soucis', [count]),
-          body: tr('Un message est arrivé depuis l\'app. À lire dans Signalements.'),
+          body: tr('Un message est arrivé depuis l\'app. À lire sur dash.snibaw.pages.dev.'),
           notificationDetails: _familyDetails,
-          payload: '/signalements',
+          payload: '/accueil',
         );
       }
     } catch (e) {
@@ -256,10 +256,10 @@ abstract final class Reminders {
           id: 9102,
           title: tr('Limite atteinte'),
           body: names.length == 1
-              ? tr('{0} a atteint sa limite de photos et voix. À voir dans Signalements.', [names.first])
-              : tr('{0} comptes ont atteint leur limite de photos et voix. À voir dans Signalements.', [names.length]),
+              ? tr('{0} a atteint sa limite de photos et voix. À voir sur dash.snibaw.pages.dev.', [names.first])
+              : tr('{0} comptes ont atteint leur limite de photos et voix. À voir sur dash.snibaw.pages.dev.', [names.length]),
           notificationDetails: _familyDetails,
-          payload: '/signalements',
+          payload: '/accueil',
         );
       }
     } catch (e) {

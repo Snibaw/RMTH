@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../ui/screens/about_screen.dart';
-import '../../ui/screens/admin_screen.dart';
 import '../../ui/screens/archives_screen.dart';
 import '../../ui/screens/chapter_screen.dart';
 import '../../ui/screens/extra_screens.dart';
@@ -92,21 +91,6 @@ GoRouter createRouter({required String initialLocation}) => GoRouter(
       path: Routes.settings,
       parentNavigatorKey: rootNavigatorKey,
       pageBuilder: (context, state) => pageTurnPage(state, const SettingsScreen()),
-    ),
-    GoRoute(
-      path: Routes.reports,
-      parentNavigatorKey: rootNavigatorKey,
-      pageBuilder: (context, state) => pageTurnPage(state, const AdminScreen()),
-      routes: [
-        GoRoute(
-          path: ':section',
-          parentNavigatorKey: rootNavigatorKey,
-          pageBuilder: (context, state) {
-            final section = AdminSection.fromSlug(state.pathParameters['section']);
-            return pageTurnPage(state, section == null ? const AdminScreen() : AdminSectionScreen(section: section));
-          },
-        ),
-      ],
     ),
     GoRoute(
       path: Routes.createAccount,

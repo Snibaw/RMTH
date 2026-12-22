@@ -48,7 +48,7 @@ Rien n'est lisible sans compte : pas de lien de lecture public ni d'assistant IA
 
 Chaque livre a droit à `media_quota_mb` Mo (table `app_config`, 10 depuis le 2026-12-08 ; à changer
 par une migration). Avant d'envoyer, l'app appelle `request_media_space` : au-delà de la limite, le
-compte est suspendu 24 heures et une alerte apparaît dans Réglages › Signalements. **Débloquer** ajoute
+compte est suspendu 24 heures et une alerte apparaît sur le tableau de bord (https://dash.snibaw.pages.dev). **Débloquer** ajoute
 une tranche de `media_quota_mb` Mo à ce livre. Storage refuse de toute façon un envoi au-delà de la
 limite, et tout fichier de plus de 10 Mo ou d'un autre type que JPEG / AAC. L'administrateur n'a pas
 de limite. Plus d'e-mail ni de Resend.
