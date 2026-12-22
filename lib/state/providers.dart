@@ -273,21 +273,6 @@ final invitationsProvider = FutureProvider<List<Invitation>>((ref) async {
   return ref.watch(apiProvider).getIncomingInvitations();
 });
 
-/// Le lecteur est-il l'administrateur de l'app (page « Signalements ») ?
-final isAppAdminProvider = FutureProvider<bool>((ref) async {
-  await ref.watch(_userIdProvider.future);
-  final api = ref.watch(apiProvider);
-  // Au lancement, la session peut être en train de se rafraîchir : on réessaie avant de conclure.
-  for (var attempt = 0; attempt < 4; attempt++) {
-    try {
-      return await api.isAppAdmin();
-    } catch (_) {
-      await Future<void>.delayed(Duration(seconds: 2 + attempt * 3));
-    }
-  }
-  return false;
-});
-
 final libraryProvider = FutureProvider<Library>((ref) async {
   final results = await Future.wait<Object>([
     ref.watch(catalogProvider.future),

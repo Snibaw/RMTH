@@ -5,7 +5,6 @@ abstract final class Routes {
   static const families = '/familles';
   static const welcome = '/bienvenue';
   static const settings = '/reglages';
-  static const reports = '/signalements';
   static const about = '/a-propos';
   static const trash = '/corbeille';
   static const readerCard = '/carte';

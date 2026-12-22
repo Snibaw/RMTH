@@ -41,7 +41,6 @@ class SettingsScreen extends ConsumerWidget {
     final notifier = ref.read(settingsProvider.notifier);
     final library = ref.watch(libraryProvider).valueOrNull;
     final me = ref.watch(sessionProvider).valueOrNull;
-    final isAdmin = ref.watch(isAppAdminProvider).valueOrNull ?? false;
     final demo = ref.watch(isDemoProvider);
 
     void set(AppSettings Function(AppSettings s) change) {
@@ -203,16 +202,6 @@ class SettingsScreen extends ConsumerWidget {
             value: settings.haptics,
             onChanged: (v) => set((s) => s.copyWith(haptics: v)),
           ),
-
-          if (isAdmin) ...[
-            _Section(tr('Administration')),
-            _Tile(
-              icon: Icons.admin_panel_settings_outlined,
-              title: tr('Tableau de bord'),
-              subtitle: tr('Signalements, questions, comptes, classement…'),
-              onTap: () => context.push(Routes.reports),
-            ),
-          ],
 
           _Section(tr('Données')),
           _Tile(

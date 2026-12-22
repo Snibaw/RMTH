@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
       from: `"Raconte Moi Ton Histoire" <${user}>`,
       to,
       subject: `[RMTH] ${subject}`,
-      text: text + "\n\n--\nAlerte automatique de Raconte Moi Ton Histoire. Détails dans l'app : Réglages › Signalements.",
+      text: text + "\n\n--\nAlerte automatique de Raconte Moi Ton Histoire. Détails sur le tableau de bord : https://dash.snibaw.pages.dev",
     });
   } catch (e) {
     // Le détail de l'erreur (sans mot de passe) est renvoyé à la base : lisible dans net._http_response.
