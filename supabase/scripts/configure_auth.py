@@ -64,6 +64,8 @@ if HAS_SMTP:
         }
     )
 
+DASHBOARD_CLIENT_ID = "385860946645-4qh09rtq4l7avnmgdt7f0e31psfb3m79.apps.googleusercontent.com"
+
 TURNSTILE_SITE = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
 TURNSTILE_SECRET = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
 if TURNSTILE_SITE and TURNSTILE_SECRET:
@@ -84,7 +86,9 @@ if os.environ.get("GOOGLE_WEB_CLIENT_ID") and os.environ.get("GOOGLE_WEB_CLIENT_
     BASE.update(
         {
             "external_google_enabled": True,
-            "external_google_client_id": os.environ["GOOGLE_WEB_CLIENT_ID"],
+            # La première adresse sert à la connexion ; la seconde (ID public) est celle du tableau de bord
+            # de l'administrateur (dash.snibaw.pages.dev) : son jeton Google est accepté en plus.
+            "external_google_client_id": os.environ["GOOGLE_WEB_CLIENT_ID"] + "," + DASHBOARD_CLIENT_ID,
             "external_google_secret": os.environ["GOOGLE_WEB_CLIENT_SECRET"],
             "external_google_skip_nonce_check": False,
         }
