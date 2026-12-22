@@ -8,6 +8,9 @@
 //   GMAIL_APP_PASSWORD : mot de passe d'application de cette adresse ;
 //   ADMIN_ALERT_TO : adresse qui reçoit les alertes (la même : snibawdev@gmail.com) ;
 //   MAIL_HOOK_SECRET : secret partagé avec la base.
+//
+// Sert aussi aux alertes de Fishing Evolved (Worker « snibaw-alertes », dépôt Snibaw/dashboard), avec son propre jeton
+// (en-tête x-alert-token). Ce dépôt est public : seule l'empreinte du jeton, tiré au hasard, est écrite ici.
 
 import nodemailer from "npm:nodemailer@6.9.16";
 
@@ -20,9 +23,19 @@ function sameSecret(given: string | null, expected: string): boolean {
   return diff === 0;
 }
 
+const FISHING_TOKEN_SHA256 = "c771f9df9ea898e0f978542cf2c3e6b7b65772926133da3f4f32e8d53f6c9316";
+
+async function isFishing(token: string | null): Promise<boolean> {
+  if (!token) return false;
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const hex = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return sameSecret(hex, FISHING_TOKEN_SHA256);
+}
+
 Deno.serve(async (req) => {
   const secret = Deno.env.get("MAIL_HOOK_SECRET");
-  if (req.method !== "POST" || !secret || !sameSecret(req.headers.get("x-mail-secret"), secret)) {
+  const fishing = await isFishing(req.headers.get("x-alert-token"));
+  if (req.method !== "POST" || !(fishing || (secret && sameSecret(req.headers.get("x-mail-secret"), secret)))) {
     return new Response("Refusé", { status: 403 });
   }
   let subject = "";
@@ -49,10 +62,10 @@ Deno.serve(async (req) => {
   });
   try {
     await transport.sendMail({
-      from: `"Raconte Moi Ton Histoire" <${user}>`,
+      from: `"${fishing ? "Fishing Evolved" : "Raconte Moi Ton Histoire"}" <${user}>`,
       to,
-      subject: `[RMTH] ${subject}`,
-      text: text + "\n\n--\nAlerte automatique de Raconte Moi Ton Histoire. Détails sur le tableau de bord : https://dash.snibaw.pages.dev",
+      subject: `[${fishing ? "Fishing Evolved" : "RMTH"}] ${subject}`,
+      text: text + `\n\n--\nAlerte automatique de ${fishing ? "Fishing Evolved" : "Raconte Moi Ton Histoire"}. Tableau de bord : https://dash.snibaw.pages.dev`,
     });
   } catch (e) {
     // Le détail de l'erreur (sans mot de passe) est renvoyé à la base : lisible dans net._http_response.
