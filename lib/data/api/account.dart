@@ -73,8 +73,25 @@ mixin _AccountApi on _ApiCore {
       _guard(() => _auth.resend(type: OtpType.signup, email: _clean(email), captchaToken: captcha));
 
   /// Code d'inscription saisi : le compte est confirmé et ouvert.
-  Future<void> confirmSignup(String email, String code) async {
+  /// Le mot de passe est enregistré ici, après le code : l'adresse a pu être inscrite avant par quelqu'un
+  /// d'autre, avec son propre mot de passe. Seul celui de la personne qui a reçu le code doit rester.
+  Future<void> confirmSignup(String email, String code, String password) async {
     await _guard(() => _auth.verifyOTP(type: OtpType.signup, email: _clean(email), token: code.trim()));
+    try {
+      await _auth.updateUser(UserAttributes(password: password));
+    } catch (e) {
+      // « Même mot de passe » : cas normal, c'est déjà le bon.
+      if (!(e is AuthException && e.code == 'same_password')) {
+        AppLog.warn('Mot de passe non enregistré après le code', e);
+        // On n'ouvre pas un livre dont le mot de passe est peut-être celui d'un autre.
+        try {
+          await _auth.signOut(scope: SignOutScope.local);
+        } catch (_) {}
+        throw ApiException.rejected(
+            userMessage: tr(
+                'Ton adresse est confirmée, mais ton mot de passe n\'a pas pu être enregistré. Choisis-le avec « Mot de passe oublié ? ».'));
+      }
+    }
     await clearCache();
     if (!kIsWeb) unawaited(Push.register());
   }

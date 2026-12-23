@@ -1007,4 +1007,6 @@ const stringsEn = <String, String>{
   'été': 'summer',
   '— {0}, le {1}': '— {0}, on {1}',
   '… et {0} autres pages blanches.': '… and {0} other blank pages.',
+  'Ton adresse est confirmée, mais ton mot de passe n\'a pas pu être enregistré. Choisis-le avec « Mot de passe oublié ? ».':
+      'Your address is confirmed, but your password could not be saved. Choose it with “Forgot your password?”.',
 };

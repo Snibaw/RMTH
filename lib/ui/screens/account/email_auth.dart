@@ -118,7 +118,7 @@ class _EmailAuthPanelState extends ConsumerState<EmailAuthPanel> {
     await _run(() async {
       switch (_step) {
         case _Step.signupCode:
-          await api.confirmSignup(_email.text, code);
+          await api.confirmSignup(_email.text, code, _password.text);
         case _Step.upgradeCode:
           await api.confirmDemoEmail(_email.text, code, _password.text);
         case _Step.resetCode:
