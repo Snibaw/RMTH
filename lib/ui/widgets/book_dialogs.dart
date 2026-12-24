@@ -403,3 +403,114 @@ class _TextAndPicksDialogState<T> extends State<_TextAndPicksDialog<T>> {
     );
   }
 }
+
+/// Une question à écrire et son chapitre à choisir dans une liste : renvoie les deux.
+Future<(String, int)?> showBookQuestionInput(
+  BuildContext context, {
+  required String title,
+  required BookField field,
+  required String chapterLabel,
+  required List<(int, String)> chapters,
+  String? message,
+  String? confirmLabel,
+}) {
+  return showDialog<(String, int)>(
+    context: context,
+    builder: (context) => _QuestionDialog(
+      title: title,
+      field: field,
+      chapterLabel: chapterLabel,
+      chapters: chapters,
+      message: message,
+      confirmLabel: confirmLabel ?? tr('Valider'),
+    ),
+  );
+}
+
+class _QuestionDialog extends StatefulWidget {
+  const _QuestionDialog({
+    required this.title,
+    required this.field,
+    required this.chapterLabel,
+    required this.chapters,
+    required this.confirmLabel,
+    this.message,
+  });
+
+  final String title;
+  final BookField field;
+  final String chapterLabel;
+  final List<(int, String)> chapters;
+  final String? message;
+  final String confirmLabel;
+
+  @override
+  State<_QuestionDialog> createState() => _QuestionDialogState();
+}
+
+class _QuestionDialogState extends State<_QuestionDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final _controller = TextEditingController(text: widget.field.initialValue);
+  int? _chapter;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_formKey.currentState?.validate() ?? false) {
+      Navigator.pop(context, (_controller.text.trim(), _chapter!));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _BookDialog(
+      title: widget.title,
+      message: widget.message,
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _controller,
+              autofocus: true,
+              style: BookText.body(size: 17),
+              minLines: 1,
+              maxLines: 4,
+              maxLength: 300,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(labelText: widget.field.label, hintText: widget.field.hint),
+              validator: (value) {
+                final v = value?.trim() ?? '';
+                if (v.isEmpty) return tr('Ce champ est vide');
+                if (v.length < 5) return tr('Un peu court');
+                return null;
+              },
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<int>(
+              isExpanded: true,
+              decoration: InputDecoration(labelText: widget.chapterLabel),
+              items: [
+                for (final (id, title) in widget.chapters)
+                  DropdownMenuItem(value: id, child: Text(title, overflow: TextOverflow.ellipsis, style: BookText.body(size: 16))),
+              ],
+              onChanged: (v) => _chapter = v,
+              validator: (value) => value == null ? tr('Choisis un chapitre') : null,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Annuler'))),
+        FilledButton(onPressed: _submit, child: Text(widget.confirmLabel)),
+      ],
+    );
+  }
+}

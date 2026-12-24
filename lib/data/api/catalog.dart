@@ -44,7 +44,8 @@ mixin _CatalogApi on _ApiCore {
       );
 
   /// Proposer une question : l'administrateur l'accepte (elle rejoint la file) ou la refuse.
-  Future<void> suggestQuestion(String text) => _guard(() => _db.rpc('suggest_question', params: {'p_text': text, 'p_lang': I18n.code}));
+  Future<void> suggestQuestion(String text, int categoryId) => _guard(() => _db.rpc('suggest_question',
+      params: {'p_text': text, 'p_lang': I18n.code, 'p_category_id': categoryId}));
 
   /// Questions du catalogue marquées « je ne suis pas concerné ».
   Future<Set<int>> getSkippedQuestions() => _read(

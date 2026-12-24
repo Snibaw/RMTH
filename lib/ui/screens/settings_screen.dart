@@ -438,17 +438,30 @@ Future<void> sendFeedback(BuildContext context, WidgetRef ref) async {
 /// Proposer une question : l'administrateur l'accepte (elle rejoint la file des questions de la
 /// semaine) ou la refuse.
 Future<void> suggestQuestion(BuildContext context, WidgetRef ref) async {
-  final values = await showBookTextInput(
+  Catalog? catalog;
+  if (!await runBookAction(() async {
+    catalog = await ref.read(catalogProvider.future);
+    return null;
+  })) {
+    return;
+  }
+  if (!context.mounted) return;
+  final values = await showBookQuestionInput(
     context,
     title: tr('Proposer une question'),
     message: tr('Si elle est retenue, elle deviendra un jour la question de la semaine, pour tout le monde.'),
-    fields: [BookField(label: tr('Ta question'), hint: tr('Ex. : Quel était ton jeu préféré dans la cour de récré ?'))],
+    field: BookField(label: tr('Ta question'), hint: tr('Ex. : Quel était ton jeu préféré dans la cour de récré ?')),
+    chapterLabel: tr('Chapitre'),
+    chapters: [
+      for (final c in catalog!.categories)
+        if (c.id != 9000) (c.id, c.title),
+    ],
     confirmLabel: tr('Proposer'),
   );
-  final text = values?.first.trim() ?? '';
-  if (text.isEmpty) return;
+  if (values == null) return;
+  final (text, chapter) = values;
   await runBookAction(() async {
-    await ref.read(apiProvider).suggestQuestion(text);
+    await ref.read(apiProvider).suggestQuestion(text, chapter);
     return tr('Merci ! Ta question a bien été envoyée.');
   });
 }
