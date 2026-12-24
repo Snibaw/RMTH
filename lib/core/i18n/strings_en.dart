@@ -153,6 +153,7 @@ const stringsEn = <String, String>{
   'Changer ou retirer ma photo': 'Change or remove my photo',
   'Changer son rôle': 'Change their role',
   'Chapitre': 'Chapter',
+  'Choisis un chapitre': 'Pick a chapter',
   'Chapitre complet : le sceau doré est à toi !': 'Chapter complete: the golden seal is yours!',
   'Chapitre précédent': 'Previous chapter',
   'Chapitre préféré : {0}': 'Favorite chapter: {0}',
