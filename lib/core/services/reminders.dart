@@ -313,7 +313,7 @@ abstract final class Reminders {
         }));
         final pages = events.where((e) => e['kind'] == 'page').length;
         final asked = events.where((e) => e['kind'] == 'question').length;
-        final social = events.where((e) => const {'reaction', 'comment', 'version'}.contains(e['kind'])).length;
+        final social = events.where((e) => const {'reaction', 'comment_reaction', 'comment', 'version'}.contains(e['kind'])).length;
         if (pages + asked + social > 0) {
           final parts = [
             if (pages > 0) pages == 1 ? tr('1 nouvelle page') : tr('{0} nouvelles pages', [pages]),
@@ -369,16 +369,17 @@ abstract final class Reminders {
     for (final e in byKind['answered'] ?? const <Json>[]) {
       await show(tr('{0} a répondu à ta question', [who(asString(e['actor_id']))]), asString(e['detail']), questionRoute(e) ?? '/familles');
     }
-    final social = [...?byKind['reaction'], ...?byKind['comment'], ...?byKind['version']];
+    final social = [...?byKind['reaction'], ...?byKind['comment_reaction'], ...?byKind['comment'], ...?byKind['version']];
     if (social.length == 1) {
       final e = social.single;
       final name = who(asString(e['actor_id']));
       final text = switch (asString(e['kind'])) {
         'reaction' => tr('{0} a réagi à ta page', [name]),
+        'comment_reaction' => tr('{0} a réagi à ton post-it', [name]),
         'version' => tr('{0} a raconté sa version de ton souvenir', [name]),
         _ => tr('{0} t\'a laissé un petit mot', [name]),
       };
-      await show(text, asString(e['kind']) == 'reaction' ? tr('Viens voir.') : asString(e['detail']),
+      await show(text, asString(e['kind']).endsWith('reaction') ? tr('Viens voir.') : asString(e['detail']),
           questionRoute(e) ?? '/familles/activite');
     } else if (social.length > 1) {
       await show(tr('Tes pages font réagir'), tr('{0} réactions et petits mots t\'attendent.', [social.length]), '/familles/activite');

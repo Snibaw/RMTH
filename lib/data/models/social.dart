@@ -47,6 +47,28 @@ class Reaction {
   int get hashCode => Object.hash(answerId, userId, kind);
 }
 
+/// Réaction à un post-it (ou à une réponse).
+class CommentReaction {
+  const CommentReaction({required this.commentId, required this.userId, required this.kind});
+
+  factory CommentReaction.fromJson(Json json) => CommentReaction(
+        commentId: asInt(json['comment_id']),
+        userId: asString(json['user_id']),
+        kind: ReactionKind.fromName(json['kind']?.toString()) ?? ReactionKind.coeur,
+      );
+
+  final int commentId;
+  final UserId userId;
+  final ReactionKind kind;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CommentReaction && other.commentId == commentId && other.userId == userId && other.kind == kind;
+
+  @override
+  int get hashCode => Object.hash(commentId, userId, kind);
+}
+
 /// Petit mot sous une page, ou « ma version » du souvenir.
 class PageComment {
   const PageComment({
@@ -173,7 +195,7 @@ class ActivityEvent {
         createdAt: asDate(json['created_at']),
       );
 
-  /// page, reaction, comment, version, question, answered, mention, capsule, invitation.
+  /// page, reaction, comment_reaction, comment, version, question, answered, mention, capsule, invitation.
   final String kind;
   final UserId actorId;
   final int? answerId;

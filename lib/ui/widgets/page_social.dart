@@ -107,7 +107,7 @@ class PageSocial extends ConsumerWidget {
     for (final c in comments) {
       if (c.replyTo != null && roots.every((r) => r.id != c.id)) (replies[c.replyTo!] ??= []).add(c);
     }
-    void showReactors() => _showReactors(context, reactions, library);
+    void showReactors() => _showReactors(context, [for (final r in reactions) (r.userId, r.kind)], library);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -171,7 +171,7 @@ class PageSocial extends ConsumerWidget {
 }
 
 /// La liste de ceux qui ont réagi : photo, nom et réaction.
-void _showReactors(BuildContext context, List<Reaction> reactions, Library library) {
+void _showReactors(BuildContext context, List<(UserId, ReactionKind)> reactions, Library library) {
   showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -185,14 +185,14 @@ void _showReactors(BuildContext context, List<Reaction> reactions, Library libra
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
             child: Text(tr('Réactions'), style: BookText.heading(size: 20)),
           ),
-          for (final r in reactions)
+          for (final (userId, kind) in reactions)
             ListTile(
-              leading: PersonAvatar(person: library.person(r.userId), size: 38),
-              title: Text(library.person(r.userId).displayName, style: BookText.body()),
-              trailing: Text(r.kind.emoji, style: const TextStyle(fontSize: 22)),
+              leading: PersonAvatar(person: library.person(userId), size: 38),
+              title: Text(library.person(userId).displayName, style: BookText.body()),
+              trailing: Text(kind.emoji, style: const TextStyle(fontSize: 22)),
               onTap: () {
                 Navigator.pop(context);
-                context.openReader(r.userId);
+                context.openReader(userId);
               },
             ),
         ],
@@ -236,9 +236,10 @@ class _Reactors extends StatelessWidget {
 }
 
 class _ReactionChip extends StatelessWidget {
-  const _ReactionChip({required this.kind, required this.count, required this.selected, required this.onTap});
+  const _ReactionChip({required this.kind, required this.count, required this.selected, required this.onTap, this.small = false});
 
   final ReactionKind kind;
+  final bool small;
   final int count;
   final bool selected;
   final VoidCallback? onTap;
@@ -254,10 +255,82 @@ class _ReactionChip extends StatelessWidget {
           customBorder: const StadiumBorder(),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            child: Text(count == 0 ? kind.emoji : '${kind.emoji} $count', style: const TextStyle(fontSize: 15)),
+            padding: small
+                ? const EdgeInsets.symmetric(horizontal: 8, vertical: 3)
+                : const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            child: Text(count == 0 ? kind.emoji : '${kind.emoji} $count', style: TextStyle(fontSize: small ? 13 : 15)),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Réactions sur un post-it : celles déjà posées, et un bouton pour ajouter la sienne.
+/// Comme sous une page, on ne réagit pas à son propre post-it.
+class _CommentReactions extends ConsumerWidget {
+  const _CommentReactions({required this.comment, required this.library});
+
+  final PageComment comment;
+  final Library library;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reactions = ref.watch(socialProvider).valueOrNull?.reactionsToComment(comment.id) ?? const <CommentReaction>[];
+    final me = library.me.id;
+    final isMine = comment.userId == me;
+    if (isMine && reactions.isEmpty) return const SizedBox(height: 4);
+    final mine = reactions.where((r) => r.userId == me).firstOrNull?.kind;
+    final counts = <ReactionKind, int>{};
+    for (final r in reactions) {
+      counts[r.kind] = (counts[r.kind] ?? 0) + 1;
+    }
+    void showReactors() => _showReactors(context, [for (final r in reactions) (r.userId, r.kind)], library);
+    void react(ReactionKind kind) => runBookAction(() async {
+          final removing = mine == kind;
+          await ref.read(bookActionsProvider).reactToComment(comment.id, removing ? null : kind);
+          if (!removing) BookFeedback.play(BookSound.paper);
+          return null;
+        });
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 4),
+      child: Wrap(
+        spacing: 5,
+        runSpacing: 5,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final kind in ReactionKind.values)
+            if (counts[kind] != null)
+              _ReactionChip(
+                kind: kind,
+                count: counts[kind]!,
+                selected: mine == kind,
+                small: true,
+                onTap: isMine ? showReactors : () => react(kind),
+              ),
+          if (!isMine)
+            PopupMenuButton<ReactionKind>(
+              tooltip: tr('Réagir'),
+              padding: EdgeInsets.zero,
+              color: BookColors.paperLight,
+              onSelected: react,
+              itemBuilder: (context) => [
+                for (final kind in ReactionKind.values)
+                  PopupMenuItem(
+                    value: kind,
+                    height: 42,
+                    child: Text('${kind.emoji}  ${kind.label}', style: BookText.body(size: 15)),
+                  ),
+              ],
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                child: Icon(Icons.add_reaction_outlined, size: 19, color: BookColors.leather),
+              ),
+            ),
+          if (reactions.isNotEmpty)
+            _Reactors(people: [for (final r in reactions) library.person(r.userId)], onTap: showReactors),
+        ],
       ),
     );
   }
@@ -321,6 +394,7 @@ class _CommentNote extends ConsumerWidget {
                             ),
                           ],
                         ),
+                        _CommentReactions(comment: comment, library: library),
                       ],
                     ),
                   ),

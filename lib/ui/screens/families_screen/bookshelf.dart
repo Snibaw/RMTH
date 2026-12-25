@@ -155,16 +155,7 @@ class _Bookshelf extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final available = constraints.maxWidth - 16 - 40;
-        final rows = <List<(double, Widget)>>[[]];
-        var used = 0.0;
-        for (final book in books) {
-          if (used + book.$1 + _gap > available && rows.last.isNotEmpty) {
-            rows.add([]);
-            used = 0;
-          }
-          rows.last.add(book);
-          used += book.$1 + _gap;
-        }
+        final rows = shelfRows(books, (book) => book.$1 + _gap, available);
         return Column(
           children: [
             for (var r = 0; r < rows.length; r++) ...[
@@ -403,7 +394,7 @@ class _SpineState extends State<_Spine> with SingleTickerProviderStateMixin {
 
     spine = Hero(tag: 'family-${family.id}', child: Material(type: MaterialType.transparency, child: spine));
 
-    // Un livre avec des nouveautés dépasse un peu de l'étagère, avec un signet qui pointe.
+    // Un livre avec des nouveautés a un signet qui dépasse. Il reste posé sur la planche.
     final body = Stack(
       clipBehavior: Clip.none,
       children: [
@@ -417,7 +408,7 @@ class _SpineState extends State<_Spine> with SingleTickerProviderStateMixin {
       animation: _pull,
       child: body,
       builder: (context, child) => Transform.translate(
-        offset: Offset(0, -(widget.hasNews ? 8 : 0) - _pull.value * 14),
+        offset: Offset(0, -_pull.value * 14),
         child: Transform.scale(scale: 1 + _pull.value * 0.06, child: child),
       ),
     );

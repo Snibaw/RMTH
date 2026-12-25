@@ -14,6 +14,7 @@ import '../../state/providers.dart';
 import '../widgets/book_page.dart' show scrollToTopRequest;
 import '../widgets/book_tabs.dart';
 import '../widgets/wide_layout.dart';
+import 'families_screen.dart' show familiesTabOpened;
 
 class ShellScreen extends ConsumerStatefulWidget {
   const ShellScreen({super.key, required this.navigationShell, required this.location});
@@ -77,6 +78,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
   void didUpdateWidget(ShellScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     final sameTab = oldWidget.navigationShell.currentIndex == widget.navigationShell.currentIndex;
+    if (!sameTab && widget.navigationShell.currentIndex == 2) familiesTabOpened.value++;
     final path = Uri.parse(widget.location).pathSegments;
     if (sameTab && oldWidget.location != widget.location && path.length > 1) _deepVisits++;
   }
@@ -167,6 +169,10 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
   Widget build(BuildContext context) {
     final snapshot = _snapshot;
     final wide = isWideLayout(context);
+    // Une invitation attend une réponse : pastille rouge sur l'onglet Familles.
+    final hasInvitation =
+        !ref.watch(isDemoProvider) && (ref.watch(invitationsProvider).valueOrNull?.isNotEmpty ?? false);
+    final badges = {if (hasInvitation) 2};
     final pages = Stack(
       fit: StackFit.expand,
       children: [
@@ -197,7 +203,12 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
         body: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            BookSideTabs(currentIndex: widget.navigationShell.currentIndex, onSelected: _select, shakeTick: _shakeTick),
+            BookSideTabs(
+              currentIndex: widget.navigationShell.currentIndex,
+              onSelected: _select,
+              badges: badges,
+              shakeTick: _shakeTick,
+            ),
             Expanded(child: pages),
           ],
         ),
@@ -209,6 +220,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> with SingleTickerProv
       bottomNavigationBar: BookTabs(
         currentIndex: widget.navigationShell.currentIndex,
         onSelected: _select,
+        badges: badges,
         shakeTick: _shakeTick,
       ),
     );

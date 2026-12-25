@@ -167,8 +167,8 @@ class _TreePainter extends CustomPainter {
   bool shouldRepaint(_TreePainter oldDelegate) => oldDelegate.count != count;
 }
 
-/// Bandeau horizontal des membres, comme une rangée de portraits : toucher un portrait
-/// filtre les souvenirs sur cette personne, le dernier rond sert à inviter un proche.
+/// Les membres rangés en livres, sur autant de planches que nécessaire. Le dernier volume,
+/// en pointillés, sert à inviter un proche.
 class _AuthorsStrip extends StatelessWidget {
   const _AuthorsStrip({
     required this.family,
@@ -178,6 +178,9 @@ class _AuthorsStrip extends StatelessWidget {
     required this.onInvite,
     required this.myPagesFrom,
   });
+
+  static const _gap = 5.0;
+  static const _side = 10.0;
 
   final Family family;
   final Library library;
@@ -192,33 +195,46 @@ class _AuthorsStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     // Chaque auteur est un volume sur une petite étagère : plus il a raconté, plus il est épais.
     final members = [...family.members]..sort((a, b) => library.pagesWrittenBy(b.id).compareTo(library.pagesWrittenBy(a.id)));
-    return Column(
-      children: [
-        SizedBox(
-          height: 196,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            children: [
-              for (final member in members)
-                Padding(
-                  padding: const EdgeInsets.only(right: 5),
-                  child: Align(alignment: Alignment.bottomCenter, child: _AuthorVolume(
-                    member: member,
-                    pages: library.pagesWrittenBy(member.id),
-                    pagesFrom: member.id == library.me.id ? myPagesFrom : null,
-                    selected: member.id == selected,
-                    dimmed: selected != null && member.id != selected,
-                    onTap: () => onSelect(member.id),
-                  )),
-                ),
-              Align(alignment: Alignment.bottomCenter, child: _InviteVolume(onTap: onInvite)),
-            ],
+    // Une grande famille occupe plusieurs planches : personne n'est caché sur le côté.
+    final books = <(double, Widget)>[
+      for (final member in members)
+        (
+          _AuthorVolume.widthFor(library.pagesWrittenBy(member.id)) + _gap,
+          Padding(
+            padding: const EdgeInsets.only(right: _gap),
+            child: _AuthorVolume(
+              key: ValueKey(member.id),
+              member: member,
+              pages: library.pagesWrittenBy(member.id),
+              pagesFrom: member.id == library.me.id ? myPagesFrom : null,
+              selected: member.id == selected,
+              dimmed: selected != null && member.id != selected,
+              onTap: () => onSelect(member.id),
+            ),
           ),
         ),
-        const ShelfBoard(),
-      ],
+      (_InviteVolume.width, _InviteVolume(onTap: onInvite)),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Un peu de marge en plus : un livre qui s'épaissit dépasse sa largeur un court instant.
+        final rows = shelfRows(books, (book) => book.$1, constraints.maxWidth - 2 * _side - 8);
+        return Column(
+          children: [
+            for (final (i, row) in rows.indexed) ...[
+              SizedBox(height: i == 0 ? 14 : 28),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _side),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [for (final book in row) book.$2],
+                ),
+              ),
+              const ShelfBoard(),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -227,6 +243,7 @@ class _AuthorsStrip extends StatelessWidget {
 /// son prénom sur la tranche et son nombre de pages en bas.
 class _AuthorVolume extends StatelessWidget {
   const _AuthorVolume({
+    super.key,
     required this.member,
     required this.pages,
     this.pagesFrom,
@@ -258,7 +275,7 @@ class _AuthorVolume extends StatelessWidget {
     final h = _hash(member.id);
     final color = BookColors.spinePalette[h % BookColors.spinePalette.length];
     final rank = WriterRank.indexFor(pages);
-    final height = 150.0 + h % 30;
+    final height = 158.0 + h % 30;
     const gilt = BookColors.goldLight;
     final name = member.firstname.isNotEmpty ? member.firstname : member.displayName;
 
@@ -312,14 +329,15 @@ class _AuthorVolume extends StatelessWidget {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    padding: const EdgeInsets.symmetric(vertical: 5),
                     child: RotatedBox(
                       quarterTurns: 3,
-                      child: Center(
+                      // Un prénom long est écrit plus petit plutôt que coupé.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
                         child: Text(
                           name,
                           maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           textScaler: TextScaler.noScaling,
                           style: BookText.heading(size: 17, color: gilt),
                         ),
@@ -348,6 +366,9 @@ class _AuthorVolume extends StatelessWidget {
 /// Volume en pointillés au bout de l'étagère : inviter un proche.
 class _InviteVolume extends StatelessWidget {
   const _InviteVolume({required this.onTap});
+
+  /// Largeur avec sa marge à gauche.
+  static const width = 48.0;
 
   final VoidCallback onTap;
 
