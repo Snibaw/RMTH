@@ -17,6 +17,20 @@ mixin _SocialApi on _ApiCore {
       ? _db.from('reactions').delete().eq('answer_id', answerId).eq('user_id', myId)
       : _db.from('reactions').upsert({'answer_id': answerId, 'user_id': myId, 'kind': kind.name}));
 
+  Future<List<CommentReaction>> getCommentReactions() => _read(
+        'comment_reactions_$myId',
+        () => _allRows(() => _db
+            .from('comment_reactions')
+            .select('comment_id, user_id, kind')
+            .order('comment_id')
+            .order('user_id')),
+        (json) => asJsonList(json).map(CommentReaction.fromJson).toList(),
+      );
+
+  Future<void> reactToComment(int commentId, ReactionKind? kind) => _guard(() => kind == null
+      ? _db.from('comment_reactions').delete().eq('comment_id', commentId).eq('user_id', myId)
+      : _db.from('comment_reactions').upsert({'comment_id': commentId, 'user_id': myId, 'kind': kind.name}));
+
   Future<List<PageComment>> getComments() => _read(
         'comments_$myId',
         () => _allRows(() => _db.from('comments').select().order('created_at').order('id')),

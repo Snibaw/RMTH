@@ -138,7 +138,7 @@ class _Tab extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: item.label,
+      label: badge ? '${item.label}, ${tr('du nouveau t\'attend')}' : item.label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -201,20 +201,30 @@ class _Tab extends StatelessWidget {
             Positioned(
               top: topPadding + 4,
               right: 10,
-              child: Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: BookColors.seal,
-                  border: Border.all(color: Colors.white, width: 1.6),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 2)],
-                ),
-              ),
+              child: const _TabBadge(),
             ),
           ],
         ),
         ),
+      ),
+    );
+  }
+}
+
+/// Pastille rouge : quelque chose attend sur cet onglet.
+class _TabBadge extends StatelessWidget {
+  const _TabBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 14,
+      height: 14,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: const Color(0xFFD32F2F),
+        border: Border.all(color: Colors.white, width: 1.6),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 2)],
       ),
     );
   }
@@ -296,10 +306,17 @@ class _PageEdgePainter extends CustomPainter {
 /// Grand écran (site web sur ordinateur) : les marque-pages dépassent du livre sur la gauche,
 /// l'un sous l'autre. Celui de l'onglet ouvert sort un peu plus.
 class BookSideTabs extends StatelessWidget {
-  const BookSideTabs({super.key, required this.currentIndex, required this.onSelected, this.shakeTick = 0});
+  const BookSideTabs({
+    super.key,
+    required this.currentIndex,
+    required this.onSelected,
+    this.badges = const {},
+    this.shakeTick = 0,
+  });
 
   final int currentIndex;
   final ValueChanged<int> onSelected;
+  final Set<int> badges;
   final int shakeTick;
 
   static const width = 118.0;
@@ -321,6 +338,7 @@ class BookSideTabs extends StatelessWidget {
                 child: _SideTab(
                   item: item,
                   selected: i == currentIndex,
+                  badge: badges.contains(i),
                   shakeTick: i == currentIndex ? shakeTick : 0,
                   onTap: () => onSelected(i),
                 ),
@@ -333,10 +351,17 @@ class BookSideTabs extends StatelessWidget {
 }
 
 class _SideTab extends StatelessWidget {
-  const _SideTab({required this.item, required this.selected, required this.shakeTick, required this.onTap});
+  const _SideTab({
+    required this.item,
+    required this.selected,
+    required this.badge,
+    required this.shakeTick,
+    required this.onTap,
+  });
 
   final _TabItem item;
   final bool selected;
+  final bool badge;
   final int shakeTick;
   final VoidCallback onTap;
 
@@ -347,7 +372,7 @@ class _SideTab extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: item.label,
+      label: badge ? '${item.label}, ${tr('du nouveau t\'attend')}' : item.label,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
@@ -362,7 +387,9 @@ class _SideTab extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: child,
             ),
-            child: AnimatedContainer(
+            child: Stack(
+              children: [
+            AnimatedContainer(
               duration: const Duration(milliseconds: 250),
               width: selected ? 106 : 92,
               height: 78,
@@ -404,6 +431,9 @@ class _SideTab extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+                if (badge) const Positioned(top: 8, right: 12, child: _TabBadge()),
+              ],
             ),
           ),
         ),

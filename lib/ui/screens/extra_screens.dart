@@ -148,6 +148,8 @@ class ActivityTile extends StatelessWidget {
       'page' => (Icons.edit_note_rounded, tr('{0} a écrit « {1} »', [who.displayName, question?.shortTitle ?? tr('une page')])),
       'reaction' => (Icons.favorite_outline_rounded,
           tr('{0} a réagi {1} à ta page « {2} »', [who.displayName, ReactionKind.fromName(event.detail)?.emoji ?? '', question?.shortTitle ?? ''])),
+      'comment_reaction' => (Icons.favorite_outline_rounded,
+          tr('{0} a réagi {1} à ton post-it', [who.displayName, ReactionKind.fromName(event.detail)?.emoji ?? ''])),
       'comment' => (Icons.sticky_note_2_outlined, '${who.displayName} : « ${event.detail ?? ''} »'),
       'version' => (Icons.record_voice_over_outlined, tr('{0} a raconté sa version de « {1} »', [who.displayName, question?.shortTitle ?? ''])),
       'question' => (Icons.forum_outlined, tr('{0} demande à la famille : « {1} »', [who.displayName, event.detail ?? ''])),

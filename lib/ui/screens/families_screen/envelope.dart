@@ -13,11 +13,34 @@ class _Envelope extends ConsumerStatefulWidget {
   ConsumerState<_Envelope> createState() => _EnvelopeState();
 }
 
-class _EnvelopeState extends ConsumerState<_Envelope> with SingleTickerProviderStateMixin {
+class _EnvelopeState extends ConsumerState<_Envelope> with TickerProviderStateMixin {
   late final AnimationController _open = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  /// La lettre encore fermée tremble un peu quand on ouvre l'onglet, pour attirer l'œil.
+  late final AnimationController _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+  Timer? _shakeTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    familiesTabOpened.addListener(_shakeSoon);
+    _shakeSoon();
+  }
+
+  void _shakeSoon() {
+    if (!BookMotion.full) return;
+    _shakeTimer?.cancel();
+    // On attend que les pages du changement d'onglet aient fini de tourner.
+    _shakeTimer = Timer(const Duration(milliseconds: 800), () {
+      if (mounted && _open.value == 0) _shake.forward(from: 0);
+    });
+  }
 
   @override
   void dispose() {
+    familiesTabOpened.removeListener(_shakeSoon);
+    _shakeTimer?.cancel();
+    _shake.dispose();
     _open.dispose();
     super.dispose();
   }
@@ -91,13 +114,16 @@ class _EnvelopeState extends ConsumerState<_Envelope> with SingleTickerProviderS
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
       child: AnimatedBuilder(
-        animation: _open,
+        animation: Listenable.merge([_open, _shake]),
         builder: (context, _) {
           final v = _open.value;
           final flap = Curves.easeOut.transform((v / 0.45).clamp(0.0, 1.0));
           final slide = Curves.easeOutBack.transform(((v - 0.4) / 0.6).clamp(0.0, 1.0));
           if (v >= 1) return letter;
-          return GestureDetector(
+          final t = _shake.value;
+          return Transform.rotate(
+            angle: math.sin(t * math.pi * 6) * (1 - t) * 0.045,
+            child: GestureDetector(
             onTap: _unseal,
             child: SizedBox(
               height: 150 + slide * 80,
@@ -156,6 +182,7 @@ class _EnvelopeState extends ConsumerState<_Envelope> with SingleTickerProviderS
                     ),
                 ],
               ),
+            ),
             ),
           );
         },

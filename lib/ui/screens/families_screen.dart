@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../../core/router/navigation.dart';
 import '../../core/services/book_feedback.dart';
 import '../../core/theme/book_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/shelf_rows.dart';
 import '../../data/library.dart';
 import '../../data/models/models.dart';
 import '../../state/local_store.dart';
@@ -42,6 +44,9 @@ Color spineColorOf(Family family, LocalStore store) {
   final custom = store.spineColor(family.id);
   return custom == null ? BookColors.spine(family.id) : Color(custom);
 }
+
+/// Change à chaque ouverture de l'onglet Familles : les lettres qui attendent tremblent un peu.
+final familiesTabOpened = ValueNotifier<int>(0);
 
 class FamiliesScreen extends ConsumerStatefulWidget {
   const FamiliesScreen({super.key});
@@ -109,7 +114,11 @@ class _FamiliesScreenState extends ConsumerState<FamiliesScreen> {
                 ),
               ),
             ] else ...[
-            // L'étagère d'abord, le reste en dessous.
+            // Une invitation qui attend passe avant tout le reste, pour qu'on ne la rate pas.
+            if (invitations.isNotEmpty) ...[
+              OrnamentDivider(label: tr('Courrier'), padding: EdgeInsets.only(top: 22, bottom: 16)),
+              for (final invitation in invitations) _Envelope(key: ValueKey(invitation.id), invitation: invitation),
+            ],
             OrnamentDivider(label: tr('Sur l\'étagère'), padding: EdgeInsets.only(top: 22, bottom: 22)),
             if (library.families.isEmpty)
               IllustratedEmpty(
@@ -117,10 +126,6 @@ class _FamiliesScreenState extends ConsumerState<FamiliesScreen> {
                 text: tr('Ton étagère est vide, il n\'y a qu\'une bougie. Crée le premier volume de ta famille, ou demande à un proche de t\'inviter.'),
               ),
             _Bookshelf(library: library, store: store, fresh: fresh, onCreate: _createFamily),
-            if (invitations.isNotEmpty) ...[
-              OrnamentDivider(label: tr('Courrier'), padding: EdgeInsets.only(top: 26, bottom: 16)),
-              for (final invitation in invitations) _Envelope(key: ValueKey(invitation.id), invitation: invitation),
-            ],
             const SizedBox(height: 18),
             Wrap(
               spacing: 8,

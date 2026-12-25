@@ -163,16 +163,24 @@ final skippedQuestionsProvider = FutureProvider<Set<int>>((ref) async {
 
 /// Réactions, petits mots, fichiers et parentés : chargés à part, sans bloquer l'affichage du livre.
 class Social {
-  Social({this.reactions = const [], this.comments = const [], this.media = const [], this.relations = const []});
+  Social({
+    this.reactions = const [],
+    this.comments = const [],
+    this.media = const [],
+    this.relations = const [],
+    this.commentReactions = const [],
+  });
 
   final List<Reaction> reactions;
   final List<PageComment> comments;
   final List<MediaItem> media;
   final List<Relation> relations;
+  final List<CommentReaction> commentReactions;
 
   // Index par page, calculés une seule fois (avant : un parcours de toute la liste à chaque appel).
   late final Map<int, List<Reaction>> _reactionsByPage = _group(reactions, (r) => r.answerId);
   late final Map<int, List<PageComment>> _commentsByPage = _group(comments, (c) => c.answerId);
+  late final Map<int, List<CommentReaction>> _reactionsByComment = _group(commentReactions, (r) => r.commentId);
   late final Map<int, List<MediaItem>> _mediaByPage = {
     for (final e in _group(media, (m) => m.answerId).entries)
       e.key: e.value..sort((a, b) => a.position.compareTo(b.position)),
@@ -188,6 +196,7 @@ class Social {
 
   List<Reaction> reactionsOn(int answerId) => _reactionsByPage[answerId] ?? const [];
   List<PageComment> commentsOn(int answerId) => _commentsByPage[answerId] ?? const [];
+  List<CommentReaction> reactionsToComment(int commentId) => _reactionsByComment[commentId] ?? const [];
   List<MediaItem> mediaOf(int answerId) => _mediaByPage[answerId] ?? const [];
 
   String? relationOf(UserId me, UserId other) {
@@ -239,12 +248,14 @@ final socialProvider = FutureProvider<Social>((ref) async {
     safe(api.getComments()),
     safe(api.getMedia()),
     safe(api.getRelations()),
+    safe(api.getCommentReactions()),
   ]);
   return Social(
     reactions: results[0] as List<Reaction>,
     comments: results[1] as List<PageComment>,
     media: results[2] as List<MediaItem>,
     relations: results[3] as List<Relation>,
+    commentReactions: results[4] as List<CommentReaction>,
   );
 });
 
@@ -433,6 +444,11 @@ class BookActions {
 
   Future<void> react(int answerId, ReactionKind? kind) async {
     await _api.react(answerId, kind);
+    _ref.invalidate(socialProvider);
+  }
+
+  Future<void> reactToComment(int commentId, ReactionKind? kind) async {
+    await _api.reactToComment(commentId, kind);
     _ref.invalidate(socialProvider);
   }
 
