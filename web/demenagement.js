@@ -3,8 +3,8 @@
 // attachée à l'adresse : elle part avec le lecteur, après le « # » (aucun serveur ne la voit).
 // (Fichier à part : la règle de sécurité CSP du site refuse les scripts en ligne.)
 (function () {
-  // À passer à true une fois https://rmth.snibaw.com autorisée dans la connexion Google (client OAuth Web).
-  var ACTIF = false;
+  // https://rmth.snibaw.com est autorisée dans la connexion Google (client OAuth Web). false coupe le renvoi.
+  var ACTIF = true;
   var ANCIENNE = 'rmth.pages.dev';
   var NOUVELLE = 'rmth.snibaw.com';
 
